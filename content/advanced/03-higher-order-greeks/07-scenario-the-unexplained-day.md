@@ -90,9 +90,9 @@ steps:
           A booking check is on the list, but it comes after the cheap checks. A 7% gap with a 7-point vol rise is exactly when an explain missing its cross terms leaves a large residual. Adding vanna and volga explains {{ usd(-(A.vanna + A.volga), 0) }} of it in a minute; freezing the book delays hedging a position that is now far from flat.
       - text: >-
           Skip the explain; the repriced P&L is correct, so the number is what it is
-        grade: acceptable
+        grade: poor
         feedback: >-
-          The {{ signedUsd(A.actual, 0) }} is right, but without the attribution you do not know which risk produced it, and you are about to hedge. The explain is how you learn that the book was long vanna and short volga into a spot-down, vol-up move, which is what you need to fix.
+          The {{ signedUsd(A.actual, 0) }} is right, but the explain is not there to check the total; it is there to say which risk produced it. A residual of {{ usd(-A.res4, 0) }} is the method telling you the book ran a risk its Greeks did not show, and skipping the explain throws that signal away on the one day it matters. You are about to hedge, and without the attribution you would not learn that the book was long vanna and short volga into a spot-down, vol-up move, which is what you need to fix.
   - prompt: >-
       With vanna and volga added, {{ signedUsd(A.res6, 0) }} is still unexplained. The explain still applies the at-the-money move of 7 points to every option. What next?
     choices:

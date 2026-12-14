@@ -49,7 +49,7 @@ Steps of size \(dt\) would be too small: the variance would be \(n\,dt^2 = dt \t
 
 ## Brownian motion
 
-As \(n \to \infty\), the scaled random walk converges to [[Brownian motion]], written \(W_t\) (also called a Wiener process). By the central limit theorem, the position at time \(t\), a sum of many tiny independent steps, becomes exactly normal. Brownian motion is defined by four properties:
+As \(n \to \infty\), the scaled random walk converges to [[Brownian motion]], written \(W_t\) (also called a Wiener process). That the whole path converges, not just its value at each date, is Donsker's theorem, which we state without proof. By the central limit theorem, the position at time \(t\), a sum of many tiny independent steps, becomes exactly normal. Brownian motion is defined by four properties:
 
 1. \(W_0 = 0\).
 2. **Normal increments:** for \(s < t\), the change \(W_t - W_s\) is normal with mean 0 and variance \(t - s\).

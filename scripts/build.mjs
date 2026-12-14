@@ -32,7 +32,9 @@ function renderMath(tex, display, where) {
   // A bare % in TeX starts a comment; in this Course it always means "percent" (often from {{ pct() }}).
   tex = tex.replace(/(^|[^\\])%/g, '$1\\%');
   try {
-    return katex.renderToString(tex, { displayMode: display, output: 'mathml', throwOnError: true, strict: 'ignore' });
+    const html = katex.renderToString(tex, { displayMode: display, output: 'mathml', throwOnError: true, strict: 'ignore' });
+    // display math always gets its own scroll container, wherever it sits (lists, callouts, tables)
+    return display ? `<span class="math-display">${html}</span>` : html;
   } catch (e) {
     fail(where, `math error in "${tex.slice(0, 60)}": ${e.message}`);
     return `<code>${tex}</code>`;
@@ -95,7 +97,7 @@ function makeRenderer(glossary, where) {
       return `<aside class="callout callout-${type}"><div class="callout-label">${label}${t ? ` <span class="callout-title">${t}</span>` : ''}</div>\n\n${inner}\n\n</aside>\n`;
     });
     let html = inline ? marked.parseInline(s) : marked.parse(s);
-    html = html.replace(/<p>MATHTOKEN(\d+)X<\/p>/g, (_, i) => `<div class="math-display">${math[+i]}</div>`);
+    html = html.replace(/<p>MATHTOKEN(\d+)X<\/p>/g, (_, i) => math[+i].replace(/^<span class="math-display">([\s\S]*)<\/span>$/, '<div class="math-display">$1</div>'));
     html = html.replace(/MATHTOKEN(\d+)X/g, (_, i) => math[+i]);
     html = html.replace(/<table>/g, '<div class="table-wrap"><table>').replace(/<\/table>/g, '</table></div>');
     return html;

@@ -54,6 +54,8 @@ const hedgedLegs = [...legs, { kind: 'stock', qty: -Math.round(pg.delta), price:
 const gapFlat = payoff.pnlAt(hedgedLegs, 92, 1, env);
 const gapVol = payoff.pnlAt(hedgedLegs, 92, 1, { ...env, ivShift: 0.05 });
 const gapEst = 0.5 * pg.gamma * 64 + pg.theta;
+const gap0 = payoff.pnlAt(hedgedLegs, 92, 0, env);
+const gapGamma = 0.5 * pg.gamma * 64 - gap0, gapTime = gapFlat - gap0 - pg.theta;
 const daysRent = gapFlat / -pg.theta;
 const pgAfter = payoff.positionGreeks(legs, 92, 1, env);
 const gapCurve = Array.from({ length: 49 }, (_, i) => -12 + i * 0.5).map((m) => [m / 100, payoff.pnlAt(hedgedLegs, 100 * (1 + m / 100), 1, env)]);
@@ -154,7 +156,7 @@ Delta hedging needs the stock to trade through the prices in between. A gap skip
 :::example An 8% gap down
 Your 10 straddles are hedged with {{ int(Math.round(pg.delta)) }} shares sold short at $100, theta {{ signedUsd(pg.theta) }} a day. ACME opens at $92 the next morning.
 
-- With implied volatility unchanged, the position is up {{ usd(gapFlat) }}. The one-step estimate \(\tfrac12\Gamma\,\delta S^2 + \Theta\) = \(\tfrac12 \times {{ num(pg.gamma, 1) }} \times 8^2\) − {{ usd(-pg.theta) }} = {{ signedUsd(gapEst) }} overstates it, because gamma shrinks as ACME moves away from the strike; reprice for moves this large.
+- With implied volatility unchanged, the position is up {{ usd(gapFlat) }}. The one-step estimate \(\tfrac12\Gamma\,\delta S^2 + \Theta\) = \(\tfrac12 \times {{ num(pg.gamma, 1) }} \times 8^2\) − {{ usd(-pg.theta) }} = {{ signedUsd(gapEst) }} overstates it by {{ usd(gapEst - gapFlat) }}. The overstatement comes from gamma shrinking as ACME moves away from the strike, which alone is worth {{ usd(gapGamma) }}; theta and carry, which the estimate takes at their values at $100, give back {{ usd(gapTime) }} of it once measured at $92. Reprice for moves this large.
 - Implied volatility usually rises on a gap down. With it 5 points higher, the position is up {{ usd(gapVol) }}.
 - That gain is about {{ num(daysRent, 0) }} days of the position's rent, earned overnight.
 

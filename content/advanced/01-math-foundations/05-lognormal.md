@@ -107,7 +107,7 @@ Use the risk-neutral growth rate of Black-Scholes, \(\mu = r - q = 2\%\), with \
 
 - **Mean:** \(100\,e^{0.02 \times 394/365}\) = {{ usd(mean) }}, the [[forward price]].
 - **Median:** \(100\,e^{ {{ num(mT, 4) }} }\) = {{ usd(med) }}.
-- **Mode** (the peak of the density, \(S_0 e^{m - s^2}\)): {{ usd(mode) }}.
+- **Mode** (the peak of the density, \(S_0 e^{m - s^2}\)): {{ usd(mode) }}. To check the formula, set the derivative of the density to zero; \(f\) and \(\ln f\) peak at the same \(x\), and \(\ln f = -\ln x - \big(\ln(x/S_0) - m\big)^2/(2s^2)\) plus a constant has derivative \(-\frac{1}{x} - \frac{\ln(x/S_0) - m}{s^2 x}\), which is zero where \(\ln(x/S_0) = m - s^2\), that is at \(x = S_0 e^{m - s^2}\).
 - **Chance of finishing above the mean:** \(P(X > m + s^2/2) = N(-s/2)\) = {{ pct(pAbove, 1) }}, not 50%.
 
 Check with 20,000 simulated ACME prices drawn from this distribution: their average is {{ usd(simMean) }}, their median {{ usd(simMed) }}, and {{ pct(simAbove, 1) }} of them finish above {{ usd(mean) }}.

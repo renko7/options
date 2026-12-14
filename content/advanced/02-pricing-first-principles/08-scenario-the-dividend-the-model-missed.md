@@ -101,7 +101,7 @@ steps:
           Keep the share hedge and the 100 calls; expect assignment on the short 90 calls tonight and plan to deliver the shares you hold
         grade: best
         feedback: >-
-          The 90 calls would keep only about {{ usd(keep90, 3) }} of extrinsic value after the drop, less than the $0.50 dividend, so a rational customer exercises tonight. The long shares are exactly what you need to deliver. If the customer fails to exercise, the desk keeps its shares through the ex-date (the dividend makes up for their drop), while the calls it is short fall from $10.00 of exercise value to about {{ usd(after90) }}: a gain of roughly {{ usd(gainIfNotEx) }}. Either way, no naked exposure.
+          The 90 calls would keep only about {{ usd(keep90, 3) }} of extrinsic value after the drop, less than the $0.50 dividend, so a rational customer exercises tonight. The long shares are exactly what you need to deliver. If the customer fails to exercise, the desk keeps its shares through the ex-date (the dividend makes up for their drop), while the calls it is short fall from $10.00 of exercise value to about {{ usd(after90) }}: a gain of roughly {{ usd(gainIfNotEx) }}. Either way, the 90 calls and the shares against them leave no naked exposure; the {{ int(nLong) }} long December 100 calls are hedged separately and are not part of this pair.
       - text: >-
           Sell the share hedge now, since the 90 calls are about to be exercised and the shares will go anyway
         grade: poor

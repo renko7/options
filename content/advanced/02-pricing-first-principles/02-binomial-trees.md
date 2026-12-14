@@ -58,7 +58,7 @@ Each node with its two successors is a one-step model. So the value at every nod
 The tree needs three numbers: \(u\), \(d\) and the risk-neutral probability \(p\). John Cox, Stephen Ross and Mark Rubinstein proposed in 1979 the choice that is still the standard (CRR). It also has to handle ACME's dividend yield, which the previous Lesson left out.
 
 :::derivation The Cox-Ross-Rubinstein tree
-**Assumptions.** The stock pays a continuous dividend yield \(q\), reinvested in more shares, so \(\Delta\) shares held for one step become \(\Delta e^{q\Delta t}\) shares. Rates, volatility \(\sigma\) and yield are constant; trading is free and continuous at each node.
+**Assumptions.** The stock pays a continuous dividend yield \(q\), reinvested in more shares, so \(\Delta\) shares held for one step become \(\Delta e^{q\Delta t}\) shares. Rates, volatility \(\sigma\) and yield are constant; trading is free at each node.
 
 **Step 1: the risk-neutral probability with a yield.** Hold \(\Delta\) shares and bond \(B\). Matching the option's values \(V_u\), \(V_d\) after one step:
 \[ \Delta e^{q\Delta t} S u + B e^{r\Delta t} = V_u, \qquad \Delta e^{q\Delta t} S d + B e^{r\Delta t} = V_d . \]

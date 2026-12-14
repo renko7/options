@@ -162,7 +162,7 @@ So the choice comes down to this:
 |---|---|---|
 | Expected P&L (stock with no drift) | same | same |
 | Final P&L if the forecast is exactly right | depends on the path | locked in at \(V^h_0 - V^i_0\) |
-| Daily marks | smooth, delta-neutral by the market's measure | noisy, carry a delta of \(\Delta^i - \Delta^h\) |
+| Daily marks | smooth, delta-neutral by the market's measure | carry a delta of \(\Delta^i - \Delta^h\) against the market, so they wander and reach the locked-in profit only at expiration |
 | If the forecast is wrong | no extra damage | wider spread of outcomes |
 
 The equal averages are exact for a stock with no drift, as in these simulations. With a real-world drift the implied hedge's average shifts a little, because the drift changes where the path spends its time and so how much gamma its variance meets; the forecast hedge's locked-in amount does not depend on the drift.

@@ -91,6 +91,8 @@ A voice broker calls: a customer will buy {{ int(2 * nFly) }} December 105 calls
 
 The butterfly you could assemble costs \( a_{100} - 2\,b_{105} + a_{110} \) = {{ usd(a100) }} − 2 × {{ usd(bad) }} + {{ usd(a110) }} = {{ signedUsd(-credit) }} a share: you are *paid* {{ usd(credit) }} to own it. Sell all {{ int(2 * nFly) }} of the 105 calls to the broker and buy {{ int(nFly) }} 100 calls and {{ int(nFly) }} 110 calls on the screen. You collect {{ usd(credit * 100 * nFly) }} up front. At expiration the {{ int(nFly) }} butterflies pay a tent that is never negative and reaches $5 a share at $105. The worst case is keeping the {{ usd(credit * 100 * nFly) }}; the best is {{ usd((credit + 5) * 100 * nFly) }}.
 
+That worst case assumes no early assignment: ACME options are American and the stock goes ex-dividend on {{ longDate(ACME_EX_DIVIDEND) }}, so if ACME rallies the short 105 calls can be assigned the night before and leave you short shares that owe the $0.50 dividend, a risk the same trade on puts (as in this Module's [Scenario](#advanced-04-scenario-marking-after-a-gap)) or on HBR, whose options are European, does not carry.
+
 :::
 
 ```figure line

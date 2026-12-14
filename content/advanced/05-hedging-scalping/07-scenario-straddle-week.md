@@ -20,6 +20,7 @@ const rentT = -g0.theta * 365 / 252;
 const sdDay = (k) => Math.SQRT2 * rentT / Math.sqrt(k);
 const costDay = (k) => c * g0.gamma * beT * Math.sqrt(2 / Math.PI) * Math.sqrt(k);
 const edgeDay = rentT * (0.36 * 0.36 / (iv * iv) - 1);
+const nBand = (beT / 1.5) ** 2, kBand = Math.round(nBand) + 1;
 const unhedgedMove = Math.abs(g0.delta) * beT + 0.5 * g0.gamma * beT * beT;
 // step 2: Thursday open, ACME gaps to $106 and implied volatility rises 4 points
 const e1 = { ...env, ivShift: 0.04 };
@@ -65,7 +66,7 @@ steps:
           Re-hedge to neutral whenever ACME moves $1.50 from the last hedge, checked through the day, plus a re-hedge at every close.
         grade: best
         feedback: >-
-          A band close to the calendar-day break-even move of {{ usd(be) }} trades when the hedge is actually stale, typically a few times on a busy day and not at all on a quiet one. With around four re-hedges on an active day, the day's hedging noise is roughly {{ usd(sdDay(4), 0) }} (one standard deviation) for about {{ usd(costDay(4), 0) }} in costs, and the close re-hedge means each night starts flat. It also keeps the position ready for the investor-day move without trading into every tick.
+          A band close to the calendar-day break-even move of {{ usd(be) }} trades when the hedge is actually stale, more often on a busy day and not at all on a quiet one. Against a daily standard deviation of {{ usd(beT) }}, a $1.50 band is crossed about {{ num(nBand, 1) }} times on an average day (on average the stock takes (band ÷ daily standard deviation)² days to move a band's width from the last hedge), so expect one or two re-hedges plus the close. A clock schedule of {{ int(kBand) }} hedges a day would leave about {{ usd(sdDay(kBand), 0) }} of daily hedging noise (one standard deviation) for about {{ usd(costDay(kBand), 0) }} in costs; as [Lesson 05](#advanced-05-discrete-hedging) showed, a band of the same cost beats that clock schedule, because it spends its trades where the hedge has gone stale. The close re-hedge means each night starts flat. It also keeps the position ready for the investor-day move without trading into every tick.
       - text: >-
           Hedge once a day, at the close.
         grade: acceptable

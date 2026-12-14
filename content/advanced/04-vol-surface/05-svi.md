@@ -17,6 +17,7 @@ const quotes = (dte) => {
 };
 const T30 = 30 / 365, F30 = bs.forward({ S, T: T30, r, q });
 const pts30 = quotes(30);
+const n2 = quotes(2).length, n9 = quotes(9).length;
 const fit30 = surface.fitSVI(pts30, T30);
 const P = fit30.params;
 const sq = Math.sqrt(1 - P.rho * P.rho);
@@ -55,7 +56,7 @@ const ivAt = (px) => bs.impliedVol({ price: px, S, K: 100, T: T30, r, q, type: '
 const atmWidth = ivAt(atmQ.ask) - ivAt(atmQ.bid);
 ```
 
-Lesson 1 left the desk with a cloud of points per expiration: nine usable December quotes, each with a bid-ask range in volatility, and nothing at all beyond $80 or $120. A desk cannot price a $97.50 strike from that, cannot mark the far wing, and cannot test the cloud for arbitrage, because Lesson 4's conditions are about a continuous curve. It needs a formula: a smooth function of log-moneyness with a few parameters, fitted to the quotes, that is easy to check and that behaves sensibly where there are no quotes. The most widely used one in equity markets is [[SVI]], introduced at Merrill Lynch in 1999 and published by Jim Gatheral in 2004. The name stands for "stochastic volatility inspired": its shape matches what stochastic-volatility models produce for long expirations.
+Lesson 1 left the desk with a cloud of points per expiration: {{ int(pts30.length) }} usable December quotes, each with a bid-ask range in volatility, and nothing at all beyond $80 or $120. A desk cannot price a $97.50 strike from that, cannot mark the far wing, and cannot test the cloud for arbitrage, because Lesson 4's conditions are about a continuous curve. It needs a formula: a smooth function of log-moneyness with a few parameters, fitted to the quotes, that is easy to check and that behaves sensibly where there are no quotes. The most widely used one in equity markets is [[SVI]], introduced at Merrill Lynch in 1999 and published by Jim Gatheral in 2004. The name stands for "stochastic volatility inspired": its shape matches what stochastic-volatility models produce for long expirations.
 
 ## The formula and its five parameters
 
@@ -117,7 +118,7 @@ The parameters interact, so it helps to move one at a time. Below, the December 
 
 ## Fitting the December slice
 
-Fitting means choosing the five parameters that make \( w(k) \) as close as possible to the market's total variances. The December points are the nine strikes from Lesson 1 that have a bid, each converted to \( (k, w) \) with \( w = \sigma_{\text{mid} }^2 T \). The fit minimizes the sum of squared differences in \( w \), with three guard rails: \( b \) and \( s \) are kept positive and \( \rho \) inside (−1, 1) by construction, and the search starts from several different guesses, because a five-parameter fit can settle in a poor local minimum. Error is then reported in volatility points, the unit traders think in.
+Fitting means choosing the five parameters that make \( w(k) \) as close as possible to the market's total variances. The December points are the {{ int(pts30.length) }} strikes from Lesson 1 that have a bid, each converted to \( (k, w) \) with \( w = \sigma_{\text{mid} }^2 T \). The fit minimizes the sum of squared differences in \( w \), with three guard rails: \( b \) and \( s \) are kept positive and \( \rho \) inside (−1, 1) by construction, and the search starts from several different guesses, because a five-parameter fit can settle in a poor local minimum. Error is then reported in volatility points, the unit traders think in.
 
 :::example The ACME December fit
 {{ fitTbl }}
@@ -128,7 +129,7 @@ The density check from Lesson 4 evaluates \( g(k) \) across \( k \) from −0.8 
 :::
 
 ```figure line
-{ caption: `The SVI fit (line) through the nine December quotes that have a bid (dots). The fit error is ${num(fit30.rmse * 100, 3)} vol points, too small to see at this scale.`, alt: 'A smooth falling smile of implied volatility against strike from 75 to 125 passing through nine dots from 80 to 120.', x: { min: 75, max: 125, fmt: 'strike', label: 'December strike' }, y: { fmt: 'pct', label: 'Implied volatility' }, series: [{ name: 'SVI fit', tone: 'accent', points: kg(75, 125).map((K) => [K, vol(P, kOfK(K))]) }], dots: pts30.map((p) => ({ x: p.K, y: p.vol, tone: p.K < F30 ? 'put' : 'call' })) }
+{ caption: `The SVI fit (line) through the ${int(pts30.length)} December quotes that have a bid (dots). The fit error is ${num(fit30.rmse * 100, 3)} vol points, too small to see at this scale.`, alt: `A smooth falling smile of implied volatility against strike from 75 to 125 passing through ${int(pts30.length)} dots from ${pts30[0].K} to ${pts30[pts30.length - 1].K}.`, x: { min: 75, max: 125, fmt: 'strike', label: 'December strike' }, y: { fmt: 'pct', label: 'Implied volatility' }, series: [{ name: 'SVI fit', tone: 'accent', points: kg(75, 125).map((K) => [K, vol(P, kOfK(K))]) }], dots: pts30.map((p) => ({ x: p.K, y: p.vol, tone: p.K < F30 ? 'put' : 'call' })) }
 ```
 
 The fit is good inside the quotes. Outside them, the formula is all there is. At the $70 strike SVI gives {{ pct(vol(P, kOfK(70)), 1) }}, and at $60 {{ pct(vol(P, kOfK(60)), 1) }}; the surface the chain is built on has {{ pct(smileIV(ACME, 70, T30), 1) }} and {{ pct(smileIV(ACME, 60, T30), 1) }}. Neither is "right": nobody is bidding those strikes. A desk sets its wings by judgment, by trades when they happen, and by what longer expirations imply, and it uses a parameterization like SVI precisely because the wings it produces are straight lines that cannot break Lee's bound or curl into arbitrage.
@@ -159,7 +160,7 @@ The cure is to let the corner round off (a larger \( s \)) or to soften the left
 
 ## The whole surface
 
-Fitting every expiration the same way gives a surface of five-number slices. Here are ACME's fits for the five expirations with enough quotes (the 2-day and 9-day expirations have one and four usable strikes, too few for five parameters):
+Fitting every expiration the same way gives a surface of five-number slices. Here are ACME's fits for the five expirations with enough quotes (the 2-day and 9-day expirations have {{ int(n2) }} and {{ int(n9) }} usable strikes, too few for five parameters):
 
 {{ parTbl }}
 
@@ -199,7 +200,7 @@ Raw SVI fits each expiration with \( w(k) = a + b[\rho(k - m) + \sqrt{(k - m)^2 
   explain: >-
     The second derivative at \( k = m \) is \( b/s \), so halving \( s \) doubles it. Holding the minimum level fixed does not hold the shape fixed; the corner gets sharper. A sharp corner on a low level of variance is what pushed the hand-drawn slice's \( g \) to {{ num(chkB.min, 2) }}. The tempting answer confuses the level of the minimum with the shape around it.
 - q: >-
-    The December SVI fit matches the nine quoted strikes to {{ num(fit30.rmse * 100, 2) }} vol points. A client asks for a price on the December 65 put. What should the desk rely on?
+    The December SVI fit matches the {{ int(pts30.length) }} quoted strikes to {{ num(fit30.rmse * 100, 2) }} vol points. A client asks for a price on the December 65 put. What should the desk rely on?
   choices:
     - >-
       The SVI volatility at that strike, {{ pct(vol(P, kOfK(65)), 1) }}, without further thought, since the fit is excellent

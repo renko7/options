@@ -90,10 +90,10 @@ steps:
         feedback: >-
           January's total variance is below December's, which implies a negative forward variance between the two expirations: no real volatility can produce that. At your own marks, Lesson 4's trade is live: selling the December 90 put at {{ usd(Pdec, 3) }} and buying {{ num(N2, 4) }} January {{ num(K2, 2) }} puts at the stale {{ usd(PjanStale, 3) }} collects {{ usd(calCredit, 3) }} a share with no risk, {{ usd(calCredit * 100 * calSize, 0) }} on {{ int(calSize) }} contracts. A client who asks you for both prices takes that, less your bid-ask spread. "No quotes" is exactly when your marks become the quotes.
       - text: >-
-          Rebuild January from December: take the new December total variance and add at least yesterday's December-to-January forward variance ({{ num(fwdVarY, 5) }}, which includes the January earnings night), giving about {{ pct(janRebuilt, 1) }} at the money; then refine it as January quotes arrive
+          Rebuild January from December: take the new December total variance and add at least yesterday's December-to-January forward variance ({{ num(fwdVarY, 5) }}), giving about {{ pct(janRebuilt, 1) }} at the money; then refine it as January quotes arrive
         grade: best
         feedback: >-
-          This restores a positive forward variance and keeps the information the old surface carried: the Dec-to-Jan gap was the market's price for the earnings report on {{ longDate(ACME_EARNINGS) }}, and that event has not gone away. January at {{ pct(janRebuilt, 1) }} passes the calendar check with room to spare (the floor is {{ pct(janFloor, 1) }}). After a shock the forward volatility itself usually rises, so this is a floor for January rather than a forecast, and the first January trades will tell you how far above it the market sits.
+          This restores a positive forward variance and keeps the information the old surface carried: the variance the market expected to accumulate between December and January, which a re-mark of December does not erase. On a real chain that gap would also carry the premium for the earnings report on {{ longDate(ACME_EARNINGS) }} ([Earnings and the crush](#core-06-earnings-and-the-crush)), and rebuilding from it keeps that too; in the Course's smooth surface it is ordinary term structure. January at {{ pct(janRebuilt, 1) }} passes the calendar check with room to spare (the floor is {{ pct(janFloor, 1) }}). After a shock the forward volatility itself usually rises, so this is a floor for January rather than a forecast, and the first January trades will tell you how far above it the market sits.
       - text: >-
           Lower December until its total variance matches January's
         grade: poor
@@ -103,7 +103,7 @@ steps:
           Set January equal to December's {{ pct(decAtm, 1) }} at the money
         grade: acceptable
         feedback: >-
-          It passes the calendar check, since equal volatility means January's total variance is {{ num(TJ / T1, 2) }} times December's, and it is conservative. But it throws away what the old term structure said about earnings and assumes the shock lasts at full strength for two months, a forward volatility of {{ pct(decAtm, 1) }}. It is a defensible stopgap; a rebuilt forward variance is better reasoned.
+          It passes the calendar check, since equal volatility means January's total variance is {{ num(TJ / T1, 2) }} times December's, and it is conservative. But it throws away the December-to-January forward variance the old term structure carried and assumes the shock lasts at full strength for two months, a forward volatility of {{ pct(decAtm, 1) }}. It is a defensible stopgap; a rebuilt forward variance is better reasoned.
   - prompt: >-
       A voice broker calls: a customer will buy {{ int(nBroker) }} December 85 puts at {{ usd(bid85) }}. On the screen the December 80 put is offered at {{ usd(a80) }} and the 90 put at {{ usd(a90) }}. Your refitted December smile has the 85 strike at {{ pct(rowN(85).put.iv, 1) }}. What do you do?
     choices:

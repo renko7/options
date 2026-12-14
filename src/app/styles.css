@@ -551,3 +551,6 @@ table.chain { border-collapse: collapse; width: 100%; font-family: var(--font-mo
 .fig .xl { font-size: 12px; font-weight: 600; }
 .builds-on { font-size: 13.5px; color: var(--ink-2); margin: -16px 0 24px; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--surface); border-radius: 0 var(--radius) var(--radius) 0; }
 .builds-on span { font-weight: 650; color: var(--ink); }
+.math-display { display: block; overflow-x: auto; overflow-y: hidden; max-width: 100%; }
+.prose .katex { display: inline-block; max-width: 100%; overflow-x: auto; overflow-y: hidden; vertical-align: middle; }
+.prose .math-display .katex { display: block; }

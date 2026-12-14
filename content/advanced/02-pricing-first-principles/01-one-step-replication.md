@@ -35,7 +35,7 @@ Start with a deliberately crude model of ACME. The stock is at $100 today. In 30
 Take the December 100 [[call]]. In this world its payoff is easy: $10 if ACME goes to $110, nothing if it goes to $90. The question is what it should cost today.
 
 ```figure line
-{ caption: 'The one-step model: ACME at $100 today goes to $110 or $90 in 30 days. The December 100 call pays $10 in the first case and nothing in the second.', alt: 'A tree with one node at $100 on day 0 branching to $110 and $90 on day 30, labelled with the call payoff in each.', x: { min: -4, max: 46, fmt: 'num0', label: 'Day' }, y: { fmt: 'usd0', label: 'ACME', min: 84, max: 116 }, series: [{ name: 'Tree', tone: 'muted', points: [[0, 100], [30, 110], [0, 100], [30, 90]] }], dots: [{ x: 0, y: 100, label: 'ACME $100', tone: 'ink' }, { x: 30, y: 110, label: 'ACME $110, call pays $10', tone: 'call', below: false }, { x: 30, y: 90, label: 'ACME $90, call pays $0', tone: 'put', below: true }], height: 240 }
+{ caption: 'The one-step model: ACME at $100 today goes to $110 or $90 in 30 days. The December 100 call pays $10 in the first case and nothing in the second.', alt: 'A tree with one node at $100 on day 0 branching to $110 and $90 on day 30, labelled with the call payoff in each.', x: { min: -4, max: 46, fmt: 'num0', label: 'Day' }, y: { fmt: 'usd0', label: 'ACME', min: 84, max: 116 }, series: [{ name: 'Tree', tone: 'muted', points: [[0, 100], [30, 110], [0, 100], [30, 90]] }], dots: [{ x: 0, y: 100, label: 'ACME $100', tone: 'ink' }, { x: 30, y: 110, label: 'ACME $110, call pays $10', tone: 'call', below: false }, { x: 30, y: 90, label: 'ACME $90, call pays $0', tone: 'muted', below: true }], height: 240 }
 ```
 
 ## Copying the call with shares and a loan

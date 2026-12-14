@@ -73,7 +73,7 @@ So the yield model charges the December options for about a third of the dividen
 :::
 
 ```figure timeline
-{ caption: `The December options live through ACME's ex-dividend date. A holder of calls must exercise by Dec 9 to collect the $0.50; the shares open without it on ${exDate}, eight days before expiration.`, alt: 'Timeline from Nov 18 to Dec 18, 2026: today, the Nov 27 weekly expiration, the Dec 9 exercise cut-off, the Dec 10 ex-dividend date and the Dec 18 December expiration.', start: '2026-11-18', end: '2026-12-18', events: [{ date: TODAY, label: 'Today' }, { date: '2026-11-27', label: 'Weekly expires', tone: 'muted' }, { date: '2026-12-09', label: 'Exercise cut-off', tone: 'call' }, { date: ACME_EX_DIVIDEND, label: 'Ex-dividend $0.50', tone: 'put' }, { date: expiryDate(30), label: 'December expires', tone: 'accent' }], spans: [{ from: TODAY, to: expiryDate(30), label: '30 days' }] }
+{ caption: `The December options live through ACME's ex-dividend date. A holder of calls must [exercise by Dec 9 to collect the $0.50](#core-07); the shares open without it on ${exDate}, eight days before expiration.`, alt: 'Timeline from Nov 18 to Dec 18, 2026: today, the Nov 27 weekly expiration, the Dec 9 exercise cut-off, the Dec 10 ex-dividend date and the Dec 18 December expiration.', start: '2026-11-18', end: '2026-12-18', events: [{ date: TODAY, label: 'Today' }, { date: '2026-11-27', label: 'Weekly expires', tone: 'muted' }, { date: '2026-12-09', label: 'Exercise cut-off', tone: 'call' }, { date: ACME_EX_DIVIDEND, label: 'Ex-dividend $0.50', tone: 'put' }, { date: expiryDate(30), label: 'December expires', tone: 'accent' }], spans: [{ from: TODAY, to: expiryDate(30), label: '30 days' }] }
 ```
 
 ```figure line
@@ -222,5 +222,5 @@ A known cash dividend comes out of the share price on one day, not evenly. The e
       The model needs more tree steps
   answer: 1
   explain: >-
-    Parity forces a call and a put at the same strike to the same implied volatility once the forward is right, so a gap of {{ num((P[100].iv - C[100].iv) * 100, 1) }} points at one strike points at the forward, not at demand. Repriced in an American tree with the dividend included, both come back to the chain's {{ pct(sig, 0) }}. Trading the gap would be trading your own model error. More steps cannot fix a wrong input.
+    For European prices, parity forces a call and a put at the same strike to the same implied volatility once the forward is right (American ones nearly so), so a gap of {{ num((P[100].iv - C[100].iv) * 100, 1) }} points at one strike points at the forward, not at demand. Repriced in an American tree with the dividend included, both come back to the chain's {{ pct(sig, 0) }}. Trading the gap would be trading your own model error. More steps cannot fix a wrong input.
 ```
