@@ -235,6 +235,7 @@ function renderSession(main, mission) {
   const horizon = mission.chainHorizon || 100;
   const kicker = mission.number ? `Mission ${mission.number}` : mission.daily ? 'Daily Challenge' : `Generated · ${TEMPLATE_NAMES[mission.template] || ''}`;
   let expIdx = 0;
+  let briefOpen = true; // stays as the player left it across days
   const ticket = { legs: [], n: 1, limit: '' };
   let msg = '';
 
@@ -271,7 +272,7 @@ function renderSession(main, mission) {
             : [h('button', { class: 'btn primary', type: 'button', onclick: () => { M.step(s); after(); } }, 'Next day'),
               h('button', { class: 'btn', type: 'button', onclick: () => { M.stepToEvent(s); after(); } }, 'Next event'),
               h('button', { class: 'btn', type: 'button', onclick: () => { M.stepToEnd(s); after(); } }, 'To the end')])),
-      h('details', { class: 'fl-brief', open: s.i === 0 }, h('summary', {}, 'Mission brief'),
+      h('details', { class: 'fl-brief', open: briefOpen, ontoggle: (e) => { briefOpen = e.currentTarget.open; } }, h('summary', {}, 'Mission brief'),
         h('p', {}, mission.brief), h('p', {}, h('b', {}, 'Goal: '), mission.goal),
         Number.isFinite(mission.riskLimit) ? h('p', {}, h('b', {}, 'Risk limit: '), `worst case at most ${usd(mission.riskLimit, 0)}. Breaching it at any close caps your score at 40.`) : null,
         first && mission.hint ? h('p', { class: 'fl-hint' }, h('b', {}, 'First-play hint: '), mission.hint) : null,
