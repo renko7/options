@@ -166,7 +166,7 @@ function toastSlaps(host, list) {
  * net the signed limit for the whole order (positive = debit). Returns { node, refresh } so live
  * prices update without rebuilding the inputs.
  */
-function ticketView(t, { quoteFn, nameFn, onSubmit, onChange, idp }) {
+function ticketView(t, { quoteFn, nameFn, onSubmit, onChange, idp, impact }) {
   const single = t.legs.length === 1;
   const isStock = single && t.legs[0].ins.type === 'stock';
   const nIn = h('input', { type: 'number', id: `${idp}-n`, min: 1, step: 1, value: t.n, inputmode: 'numeric' });
@@ -178,6 +178,8 @@ function ticketView(t, { quoteFn, nameFn, onSubmit, onChange, idp }) {
   const summary = h('div', { class: 'fl-order-sum', 'aria-live': 'polite' },
     box(single ? (isStock ? 'Price per share' : 'Price per contract') : 'Net price per spread', cPrice),
     box('Premium', cPrem), box('Fees', cFees), box('Order total', cTotal, 'total'));
+  const impBox = h('div', { class: 'fl-impact', 'aria-live': 'polite' });
+  let node = null;
   const sendBtn = h('button', { class: 'btn primary', type: 'button' }, 'Send order');
   // per one spread, in per-option dollars (100 shares count as one unit of the share price)
   const net = () => t.legs.reduce((a, l) => {
@@ -210,6 +212,15 @@ function ticketView(t, { quoteFn, nameFn, onSubmit, onChange, idp }) {
         : a >= 0.5 ? 'At this limit it fills now.'
           : a >= 0 ? 'Between the mid and halfway to the natural price: it may fill now or rest.'
             : `Better than the mid: it rests until the market moves to it, and it may never fill.`);
+    // live quotes on the leg rows too (the 0DTE clock moves them every minute)
+    t.legs.forEach((l, k) => { const td = node?.querySelector(`[data-leg="${k}"]`); if (td) { const q = quoteFn(l.ins); td.textContent = `${usd(q.bid)} × ${usd(q.ask)}`; } });
+    if (impact) {
+      const im = impact(t.legs.map((l) => ({ ins: l.ins, qty: l.qty * t.n })));
+      impBox.replaceChildren(
+        h('div', { class: 'fl-impact-h' }, 'What this order ties up'),
+        h('div', { class: 'fl-order-sum' }, im.boxes.filter(Boolean).map(([label, value, small, cls]) => h('div', { class: `fl-stat ${cls || ''}` }, h('span', {}, label), h('b', { class: cls === 'total' ? '' : cls || '' }, value), small ? h('small', {}, small) : null))),
+        ...(im.error ? [h('p', { class: 'fl-alarm' }, im.error)] : []));
+    }
     sendBtn.textContent = `${single ? (t.legs[0].qty > 0 ? 'Buy' : 'Sell') : 'Send'} ${single ? (isStock ? `${t.n * 100} shares` : `${t.n} contract${t.n > 1 ? 's' : ''}`) : `${t.n} spread${t.n > 1 ? 's' : ''}`} · ${debit ? 'pay' : 'receive'} ${usd(total)}`;
   };
   nIn.addEventListener('input', refresh); limIn.addEventListener('input', refresh);
@@ -218,7 +229,7 @@ function ticketView(t, { quoteFn, nameFn, onSubmit, onChange, idp }) {
     return h('tr', {},
       h('td', {}, h('button', { class: `btn small side-${l.qty > 0 ? 'buy' : 'sell'}`, type: 'button', 'aria-label': `${l.qty > 0 ? 'Buying' : 'Selling'}: switch side`, onclick: () => { l.qty = -l.qty; t.limit = ''; onChange(); } }, l.qty > 0 ? 'Buy' : 'Sell')),
       h('td', {}, `${l.ins.type === 'stock' ? `${Math.abs(l.qty)} ` : ''}${nameFn(l.ins)}`),
-      h('td', { class: 'num' }, `${usd(q.bid)} × ${usd(q.ask)}`),
+      h('td', { class: 'num', 'data-leg': k }, `${usd(q.bid)} × ${usd(q.ask)}`),
       h('td', {}, h('button', { class: 'btn small', type: 'button', 'aria-label': 'Remove this leg', onclick: () => { t.legs.splice(k, 1); t.limit = ''; onChange(); } }, '×')));
   });
   const submit = () => {
@@ -229,7 +240,7 @@ function ticketView(t, { quoteFn, nameFn, onSubmit, onChange, idp }) {
     onSubmit(legs, { perUnit: typed, net: typed === undefined ? undefined : (mid >= 0 ? 1 : -1) * typed * t.n });
   };
   sendBtn.addEventListener('click', submit);
-  const node = h('div', { class: 'tool fl-ticket' },
+  node = h('div', { class: 'tool fl-ticket' },
     h('div', { class: 'tool-head' }, h('span', { class: 'tool-title' }, single ? 'Order ticket' : `Spread ticket · ${t.legs.length} legs`),
       h('span', { class: 'tool-kind' }, single ? 'click more quotes to build a spread' : 'all legs fill together')),
     h('div', { class: 'legs-wrap' }, h('table', { class: 'legs' }, h('tbody', {}, rows))),
@@ -237,6 +248,7 @@ function ticketView(t, { quoteFn, nameFn, onSubmit, onChange, idp }) {
       h('div', { class: 'ctl' }, h('label', { for: `${idp}-n` }, single ? (isStock ? 'Lots of 100 shares' : 'Contracts') : 'Spreads'), nIn),
       h('div', { class: 'ctl' }, h('label', { for: `${idp}-limit` }, single ? `Limit price${isStock ? ' per share' : ''} (blank = market)` : 'Net limit per spread (blank = market)'), limIn)),
     summary,
+    impBox,
     preview,
     h('div', { class: 'tool-actions' },
       sendBtn,
@@ -398,6 +410,27 @@ function renderSession(main, mission) {
     if (!ticket.legs.length || s.done) { ticketBox.replaceChildren(); return; }
     ticketBox.replaceChildren(ticketView(ticket, {
       quoteFn, nameFn, idp: 'fl', onChange: drawTicket,
+      impact: (legs) => {
+        // try the order at market on a copy of the account: what it holds back and what it can lose
+        const st = M.sessionState(s), trial = structuredClone(s.acct);
+        const r = legs.length === 1 ? F.placeOrder(trial, st, { ins: legs[0].ins, qty: legs[0].qty }) : F.placeCombo(trial, st, { legs });
+        const bp0 = F.buyingPower(s.acct, st), req0 = F.requirement(s.acct, st), w0 = F.worstCase(s.acct, st);
+        if (!r.ok) return { boxes: [['Buying power you have', usd(bp0, 0), '', '']], error: `Your broker would refuse this order: ${r.reason}` };
+        const bp1 = F.buyingPower(trial, st), req1 = F.requirement(trial, st), w1 = F.worstCase(trial, st);
+        const used = bp0 - bp1;
+        // long options are paid in full (part of the requirement); margin is what is held beyond that
+        const longPaid = legs.reduce((a, l) => a + (l.ins.type !== 'stock' && l.qty > 0 ? l.qty * F.MULT * quoteFn(l.ins).mid : 0), 0);
+        const held = req1 - req0 - longPaid;
+        const lim = s.mission.riskLimit;
+        return {
+          boxes: [
+            ['Buying power used', usd(Math.max(0, used), 0), used > 0 ? `${usd(bp0, 0)} → ${usd(bp1, 0)} left` : `frees ${usd(-used, 0)}`, 'total'],
+            held > 0.5 ? ['Margin held', usd(held, 0), 'cash set aside while the position is open', ''] : held < -0.5 && legs.every((l) => l.qty < 0 || l.ins.type === 'stock') ? ['Margin released', usd(-held, 0), 'no longer set aside', ''] : null,
+            ['Account worst case', Number.isFinite(w1) ? usd(w1, 0) : 'Unlimited', Number.isFinite(lim) ? `limit ${usd(lim, 0)}; now ${Number.isFinite(w0) ? usd(w0, 0) : 'unlimited'}` : `now ${Number.isFinite(w0) ? usd(w0, 0) : 'unlimited'}`, !Number.isFinite(w1) || (Number.isFinite(lim) && w1 > lim) ? 'neg' : ''],
+          ],
+          error: !Number.isFinite(w1) ? 'Short calls without shares or a higher call: a big rise in ACME loses money without any limit.' : Number.isFinite(lim) && w1 > lim ? `This takes your worst case over the ${usd(lim, 0)} risk limit, which caps your score at 40.` : null,
+        };
+      },
       onSubmit: (legs, lim) => {
         const action = legs.length === 1
           ? { kind: 'order', order: { ins: legs[0].ins, qty: legs[0].qty, ...(lim.perUnit !== undefined ? { limit: lim.perUnit } : {}) } }
@@ -582,6 +615,27 @@ function renderZeroDTE(main) {
     if (!ticket.legs.length || s.done) { ticketBox.replaceChildren(); ticketRefresh = null; return; }
     const v = ticketView(ticket, {
       quoteFn, nameFn, idp: 'zd', onChange: drawTicket,
+      impact: (legs) => {
+        const st = Z.state(s), trial = structuredClone(s.acct);
+        const r = I.placeOrder(trial, st, { legs });
+        const w0 = I.worstCase(s.acct, st), eq = I.equity(s.acct, st);
+        if (!r.ok) {
+          // what the worst case would have been, so the refusal has a number
+          const hyp = structuredClone(s.acct);
+          for (const l of legs) { const k = `${l.ins.type}:${l.ins.K}`; hyp.positions[k] = { ins: l.ins, qty: (hyp.positions[k]?.qty || 0) + l.qty }; }
+          const wh = I.worstCase(hyp, st);
+          return { boxes: [['Equity', usd(eq, 0), 'what you can lose at most', ''], Number.isFinite(wh) ? ['Worst case with this order', usd(wh, 0), `limit ${usd(mission.riskLimit, 0)}`, 'neg'] : null],
+            error: `This order would be refused: ${r.reason}${Number.isFinite(wh) && wh > eq ? ' Buy a further out-of-the-money option in the same order to cap the loss.' : ''}` };
+        }
+        const w1 = I.worstCase(trial, st);
+        return {
+          boxes: [
+            ['Account worst case', usd(w1, 0), `now ${usd(w0, 0)}; limit ${usd(mission.riskLimit, 0)}`, w1 > mission.riskLimit ? 'neg' : 'total'],
+            ['Cash after', usd(trial.cash, 0), `now ${usd(s.acct.cash, 0)}`, ''],
+          ],
+          error: w1 > mission.riskLimit ? `This takes your worst case over the ${usd(mission.riskLimit, 0)} limit, which caps your score at 40.` : null,
+        };
+      },
       onSubmit: (legs, lim) => {
         const r = Z.act(s, { legs, ...(lim.net !== undefined ? { limit: lim.net } : {}) });
         msg = !r.ok ? r.reason

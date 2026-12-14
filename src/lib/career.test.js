@@ -152,3 +152,25 @@ test('career: the saved record stays small', () => {
   assert.ok(c.history.length <= C.HISTORY_MAX);
   assert.ok(JSON.stringify(c).length < 60000, `career is ${JSON.stringify(c).length} bytes`);
 });
+
+test('a spread ties up only its maximum loss: the debit, or the width less the credit', () => {
+  const path = F.generatePath({ start: '2026-11-18', end: '2026-12-18', seed: 5 });
+  const st = F.stateAt(path, 0);
+  const exp = F.chainAt(st)[2].expiry;
+  const call = (K) => ({ type: 'call', K, expiry: exp });
+  for (const [lo, hi, debit] of [[100, 110, true], [110, 100, false]]) {
+    const acct = F.newAccount({ cash: 10000 });
+    const bp0 = F.buyingPower(acct, st);
+    const r = F.placeCombo(acct, st, { legs: [{ ins: call(lo), qty: 1 }, { ins: call(hi), qty: -1 }] });
+    assert.ok(r.ok && r.filled);
+    const used = bp0 - F.buyingPower(acct, st);
+    const fees = 2 * F.PER_CONTRACT_FEE;
+    const cash = 10000 - acct.cash; // the debit paid (negative: the credit received), with fees
+    if (debit) assert.ok(Math.abs(used - cash) < 1, `debit spread used ${used}, paid ${cash}`);
+    else {
+      const credit = -cash - fees;
+      const slip = Math.abs(F.marketValue(acct, st) + credit); // mark versus fill
+      assert.ok(Math.abs(used - (1000 - credit) - fees) <= slip + 1 + fees, `credit spread used ${used}, width less credit ${1000 - credit}`);
+    }
+  }
+});

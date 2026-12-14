@@ -201,13 +201,17 @@ export function requirement(acct, state) {
     if (p.qty > 0) { req += p.qty * MULT * quote(state, p.ins.K, p.ins.expiry, p.ins.type).mid; continue; }
     let n = -p.qty;
     const { K, type, expiry } = p.ins;
+    const shortMid = quote(state, K, expiry, type).mid;
     if (type === 'call') { const cov = Math.min(n, Math.floor(stockFree / MULT)); stockFree -= cov * MULT; n -= cov; }
     for (const l of longs[type].filter((x) => x.expiry >= expiry).sort((a, b) => (type === 'call' ? a.K - b.K : b.K - a.K))) {
       if (!n) break;
       const use = Math.min(n, l.n);
       if (!use) continue;
       l.n -= use; n -= use;
-      req += use * MULT * Math.max(0, type === 'call' ? l.K - K : K - l.K);
+      // a spread needs only its maximum loss: the strike gap, plus the long leg's value (paid in full
+      // above) less the short leg's, whose mark already comes off equity. A debit spread then ties up
+      // its debit and a credit spread its width less the credit, as at a broker.
+      req += use * MULT * (Math.max(0, type === 'call' ? l.K - K : K - l.K) - shortMid);
     }
     if (n) {
       const otm = Math.max(type === 'call' ? K - state.S : state.S - K, 0);
@@ -219,7 +223,7 @@ export function requirement(acct, state) {
   }
   // uncovered short calls and puts together (a short straddle or strangle) are margined on the
   // greater side only: the stock cannot be far above the calls and far below the puts at once
-  return req + (naked.call && naked.put ? Math.max(naked.call, naked.put) : naked.call + naked.put);
+  return Math.max(0, req + (naked.call && naked.put ? Math.max(naked.call, naked.put) : naked.call + naked.put));
 }
 /** Equity left after the margin requirement; orders that would push it below zero are refused. */
 export const buyingPower = (acct, state) => equity(acct, state) - requirement(acct, state);

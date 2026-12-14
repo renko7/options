@@ -627,6 +627,9 @@ a.mission-card:hover { border-color: var(--accent); }
 .fl-order-sum .fl-stat { min-width: 0; }
 .fl-order-sum .fl-stat.total { border-color: var(--ink-2); }
 .fl-order-sum .fl-stat b { font-size: 15px; }
+.fl-impact { margin-top: 10px; }
+.fl-impact-h { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-family: var(--font-mono); }
+.fl-impact .fl-alarm { margin: 8px 0 0; font-weight: 600; }
 .fl-rowbtns { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
 .slap-toast { cursor: pointer; }
 .fl-resting { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
