@@ -36,6 +36,10 @@ const credit = -colNet;
 const needPerShare = 45000 / sh;
 const shOnly = [{ kind: 'stock', qty: sh, price: 100 }];
 const endVal = (l, x) => 50000 + payoff.pnlAtExpiry(l, x);
+const gr = (a, b, st = 0.5) => Array.from({ length: Math.round((b - a) / st) + 1 }, (_, i) => a + i * st);
+const keepShares = (x) => x * sh + p3 * 100 * n;
+const holdPuts = (x) => Math.max(x, 95) * sh;
+const keepBreak = needPerShare - p3;
 const earnLead = Math.round((Date.parse(expiryDate(58)) - Date.parse(ACME_EARNINGS)) / 864e5);
 ```
 
@@ -122,9 +126,19 @@ The first decision in pictures: each panel is one of the four answers on the 500
 ```figure payoffs
 { caption: `The four hedges from the first decision, on 500 ACME shares from $75 to $125. A stop order leaves you with the shares alone after an overnight gap (top left). Only the panels with puts keep the January sale above the $45,000 you need when ACME opens at $${gap}: ${usd(endVal(pp, gap), 0)} with the puts, ${usd(endVal(col, gap), 0)} with the collar.`, alt: 'Four small payoff charts on 500 shares: shares alone (what a stop gives after a gap), covered calls, protective puts, and the 95/105 collar.', cols: 2, panels: [
   { title: 'Stop at $92: shares alone after a gap', tone: 'ink', legs: shOnly, range: [75, 125], notes: [`Gap to $${gap}: the stop sells near $${gap}`, `Sale raises about ${usd(endVal(shOnly, gap), 0)}: too little`], openTop: true },
-  { title: 'Five short 105 calls', tone: 'call', legs: cc, range: [75, 125], notes: [`Premium in ${usd(c105.bid * 100 * n, 0)}; no floor`, `At $${gap}: about ${usd(endVal(cc, gap), 0)}: too little`] },
-  { title: 'Five long 95 puts', tone: 'put', legs: pp, range: [75, 125], notes: [`Cost ${usd(p95.ask * 100 * n, 0)}; floor at $95`, `At $${gap}: ${usd(endVal(pp, gap), 0)}`], openTop: true },
+  { title: '500 shares + five short 105 calls', tone: 's4', legs: cc, range: [75, 125], notes: [`Premium in ${usd(c105.bid * 100 * n, 0)}; no floor`, `At $${gap}: about ${usd(endVal(cc, gap), 0)}: too little`] },
+  { title: '500 shares + five long 95 puts', tone: 's3', legs: pp, range: [75, 125], notes: [`Cost ${usd(p95.ask * 100 * n, 0)}; floor at $95`, `At $${gap}: ${usd(endVal(pp, gap), 0)}`], openTop: true },
   { title: '95/105 collar', tone: 'accent', legs: col, range: [75, 125], notes: [`Net ${colNet < 0 ? usd(-colNet * sh, 0) + ' credit' : usd(colNet * sh, 0) + ' debit'}; floor $95, cap $105`, `At $${gap}: ${usd(endVal(col, gap), 0)}`] }] }
+```
+
+The second decision turns on one comparison, and the third on what the puts are still doing for the sale.
+
+```figure stack
+{ caption: `The call holder's choice on December 9, per share, with ACME at $112. Exercising collects the ${usd(ACME.dividend)} dividend; keeping the call keeps the time value it will still have after the ex-date, about the January 105 put (${usd(put2)}) plus the interest on $105 to expiration (${usd(carry2)}), ${usd(extr2)} in all. Keeping is worth more, so early assignment is unlikely.`, alt: `Two bars per share: exercise and collect the dividend, ${usd(ACME.dividend)}; keep the call, about ${usd(extr2)} made of the 105 put and interest on the strike.`, fmt: 'usd', labelWidth: 170, bars: [{ label: 'Exercise: dividend', parts: [{ label: 'Dividend', value: ACME.dividend, tone: 'accent' }] }, { label: 'Keep: value after ex', parts: [{ label: '105 put', value: put2, tone: 'put' }, { label: 'Interest', value: carry2, tone: 's4' }], total: usd(extr2) }] }
+```
+
+```figure line
+{ caption: `What the 500 shares raise at the January sale, by where ACME ends; dashed grey is the ${usd(45000, 0)} you need. Green holds the puts to exercise: the shares go at $95, ${usd(holdPuts(93), 0)}, however far ACME falls. Purple sells the puts on January 14 for ${usd(p3 * 100 * n, 0)} and keeps the shares: ${usd(keepShares(93), 0)} at $93, and below ${usd(keepBreak)} the sale falls short.`, alt: `Two lines of sale proceeds against ACME's price from $85 to $100: holding the puts is flat at ${usd(holdPuts(93), 0)} below $95; selling the puts and keeping the shares falls in a straight line and crosses the ${usd(45000, 0)} need at ${usd(keepBreak)}.`, x: { min: 85, max: 100, fmt: 'strike', label: 'ACME price at the sale' }, y: { fmt: 'usd0' }, series: [{ name: 'Hold the puts to exercise', tone: 'accent', points: gr(85, 100).map((x) => [x, holdPuts(x)]) }, { name: 'Sell the puts, keep the shares', tone: 's4', points: gr(85, 100).map((x) => [x, keepShares(x)]) }, { name: 'What you need', tone: 'muted', dash: true, points: [[85, 45000], [100, 45000]] }], dots: [{ x: 93, y: holdPuts(93), label: `ACME $93: hold ${usd(holdPuts(93), 0)}, sell puts ${usd(keepShares(93), 0)}`, tone: 'ink', below: false, anchor: 'end', dy: -6 }, { x: keepBreak, y: 45000, label: `Short of ${usd(45000, 0)} below ${usd(keepBreak)}`, tone: 'loss', below: true, anchor: 'start' }] }
 ```
 
 The builder holds the collar from the best answer; move the price to $84, $93 and $112 to retrace the three decisions.

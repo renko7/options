@@ -48,6 +48,15 @@ function hash01(s) {
 
 function tick(p) { return p < 3 ? 0.01 : 0.05; }
 
+/** Bid and ask around a theoretical price, with the Course's spread rule (penny ticks under $3). */
+export function spreadQuote(theo, { index = false } = {}) {
+  const half = Math.max(0.01, theo * 0.02) + (index ? 0.2 : 0.02);
+  const t = tick(theo);
+  const bid = Math.max(0, Math.floor((theo - half) / t) * t);
+  const ask = Math.ceil((theo + half) / t) * t;
+  return { bid: Number(bid.toFixed(2)), ask: Number(ask.toFixed(2)) };
+}
+
 /**
  * Build an options chain for one expiration.
  * @returns {{dte:number, T:number, rows:{strike:number, call:object, put:object}[]}}
@@ -63,10 +72,7 @@ export function chain(u = ACME, { dte = 30, strikes, spot = u.spot, r = RATE } =
       const g = bs.greeks({ S, K, T, r, q: u.q, sigma, type });
       // American options (ACME) can never trade below intrinsic value; European index options can.
       if (u.style !== 'european') g.price = Math.max(g.price, bs.intrinsic({ S, K, type }));
-      const half = Math.max(0.01, g.price * 0.02) + (u === HBR ? 0.2 : 0.02);
-      const t = tick(g.price);
-      const bid = Math.max(0, Math.floor((g.price - half) / t) * t);
-      const ask = Math.ceil((g.price + half) / t) * t;
+      const { bid, ask } = spreadQuote(g.price, { index: u === HBR });
       const dist = Math.abs(Math.log(K / S));
       const seed = `${u.symbol}${dte}${K}${type}`;
       const oi = Math.round((8000 * Math.exp(-dist * 18) + 300) * (0.6 + hash01(seed) * 0.8));

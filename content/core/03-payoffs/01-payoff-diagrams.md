@@ -137,6 +137,11 @@ The position builder below draws the December 105 call. The solid line is the P&
 :::warning A diagram is only as good as its premium
 The diagram depends on what you actually paid. If you buy at the ask instead of the mid, the whole line shifts down by the difference and the break-even moves away from you. Always draw with the price you will really get, and remember the diagram shows expiration only: before then the position is worth something different.
 :::
+
+```figure ladder
+{ caption: `The warning on the December 105 call, zoomed to a few cents of ACME's price at expiration around the break-even. Grey is where the call would break even if you bought it at the ${usd(row(105).call.mid, 3)} mid; blue is where it breaks even at the ${usd(prem)} ask you actually pay. Paying the ask moves the whole P&L line ${usd((prem - row(105).call.mid) * 100)} lower per contract, so ACME has to finish ${usd(prem - row(105).call.mid, 3)} higher before you profit.`, alt: `Price line around the break-even: break-even ${usd(105 + row(105).call.mid, 3)} if bought at the mid and ${usd(be, 3)} at the ask, with the gap between them shaded.`, min: 105 + row(105).call.mid - 0.04, max: be + 0.04, fmt: 'usd3', points: [{ x: 105 + row(105).call.mid, label: 'Break-even at the mid', tone: 'muted' }, { x: be, label: 'Break-even at the ask', tone: 'call' }], zones: [{ from: 105 + row(105).call.mid, to: be, label: `${usd(prem - row(105).call.mid, 3)} more rise needed`, tone: 'warn' }] }
+```
+
 :::key
 A payoff diagram plots your profit or loss at expiration against the stock price. Option P&L lines are straight except for a kink at each strike, so you can draw any position by computing P&L at the strikes and one point beyond them on each side. Read off the break-even where the line crosses zero, and the best and worst cases from the flat parts and the far ends.
 :::

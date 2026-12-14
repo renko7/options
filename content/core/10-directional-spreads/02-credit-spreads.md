@@ -141,7 +141,7 @@ or an [[arbitrage]] exists. This is [[put-call parity]] applied to each strike a
 :::
 
 ```figure line
-{ caption: `The identity drawn: at expiration the 100/105 call spread (long 100 call, short 105 call) is always worth exactly W = ${usd(W100, 0)} more than the 100/105 put spread (long 100 put, short 105 put), wherever ACME ends.`, alt: `Two parallel lines of value at expiration, both flat, rising between $100 and $105, then flat; the call spread line sits ${usd(W100, 0)} above the put spread line everywhere.`, x: { min: 90, max: 115, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true, label: 'Value at expiration' }, series: [{ name: 'Call spread value, X', tone: 'call', points: gr(90, 115).map((S) => [S, valCS(S)]) }, { name: 'Put spread value, X − W', tone: 'put', points: gr(90, 115).map((S) => [S, valPS(S)]) }], dots: [{ x: 95, y: valCS(95), label: `X = ${usd(valCS(95), 0)}`, tone: 'call', below: false, anchor: 'middle' }, { x: 95, y: valPS(95), label: `X − W = ${signedUsd(valPS(95), 0)}`, tone: 'put', below: false, anchor: 'middle' }] }
+{ caption: `The identity drawn. Blue is what the 100/105 call spread is worth at expiration, X; orange is what the 100/105 put spread is worth, X − W. At expiration the 100/105 call spread (long 100 call, short 105 call) is always worth exactly W = ${usd(W100, 0)} more than the 100/105 put spread (long 100 put, short 105 put), wherever ACME ends.`, alt: `Two parallel lines of value at expiration, both flat, rising between $100 and $105, then flat; the call spread line sits ${usd(W100, 0)} above the put spread line everywhere.`, x: { min: 90, max: 115, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true, label: 'Value at expiration' }, series: [{ name: 'Call spread value, X', tone: 'call', points: gr(90, 115).map((S) => [S, valCS(S)]) }, { name: 'Put spread value, X − W', tone: 'put', points: gr(90, 115).map((S) => [S, valPS(S)]) }], dots: [{ x: 95, y: valCS(95), label: `X = ${usd(valCS(95), 0)}`, tone: 'call', below: false, anchor: 'middle' }, { x: 95, y: valPS(95), label: `X − W = ${signedUsd(valPS(95), 0)}`, tone: 'put', below: false, anchor: 'middle' }] }
 ```
 
 
@@ -186,6 +186,10 @@ Credit spreads collect most of their profit through time decay, slowly. Ten days
 
 
 The failure mode is the reverse of the debit spread's: many small wins and an occasional full loss. A trader who sells credit spreads with a {{ usd(bups.maxProfit) }} target and a {{ usd(-bups.maxLoss) }} risk needs to win more than {{ pct(-bups.maxLoss / (bups.maxProfit - bups.maxLoss), 0) }} of the time just to break even. Judge credit spreads by that arithmetic, not by how often they win.
+
+```figure stack
+{ caption: `The break-even arithmetic over 100 trades of the 95/100 bull put spread. The top bar is what ${int(100 * beWin)} wins of ${usd(bups.maxProfit, 0)} each bring in; the bottom bar is what the other ${int(100 - 100 * beWin)} full losses of ${usd(-bups.maxLoss, 0)} each take away. The two bars are the same length, ${usd(100 * beWin * bups.maxProfit, 0)}: winning ${pct(beWin, 0)} of the time only breaks even.`, alt: `Two equal bars: ${int(100 * beWin)} wins at ${usd(bups.maxProfit, 0)} and ${int(100 - 100 * beWin)} losses at ${usd(-bups.maxLoss, 0)}, both ${usd(100 * beWin * bups.maxProfit, 0)}.`, withTool: true, fmt: 'usd0', labelWidth: 170, bars: [{ label: `${int(100 * beWin)} wins`, parts: [{ label: `${signedUsd(bups.maxProfit, 0)} each`, value: 100 * beWin * bups.maxProfit, tone: 'gain' }] }, { label: `${int(100 - 100 * beWin)} full losses`, parts: [{ label: `${signedUsd(bups.maxLoss, 0)} each`, value: -(100 - 100 * beWin) * bups.maxLoss, tone: 'loss' }] }] }
+```
 
 ```tool position-builder
 { title: 'December 95/100 bull put spread', legs: bup, range: [88, 110] }
