@@ -14,6 +14,7 @@ const exp = expiryDate(30);
 const tabs = EXPIRATIONS.map((e) => `${longDate(e.date)} (${e.dte}d)`).join(' · ');
 const ks = q.rows.map((r) => r.strike).filter((k) => k >= 75 && k <= 125);
 const intr105 = bs.intrinsic({ S: ACME.spot, K: 105, type: 'put' });
+const m = (x) => usd(x, Math.abs(x * 100 - Math.round(x * 100)) < 1e-6 ? 2 : 3);
 ```
 
 A stock quote is one line: one price to buy, one to sell. An options chain is a grid, because a single stock has dozens of option contracts: every combination of expiration, strike and type. The first time you open one it looks like a spreadsheet exploded. It is in fact laid out very consistently, and once you know where to look, you can find what you need in seconds.
@@ -81,7 +82,7 @@ The put is $5 in the money, so this half is shaded. Its price is far higher than
 :::
 
 ```figure stack
-{ caption: `The two halves of the 105 row at their midpoints. The put's ${usd(r105.put.mid)} holds ${usd(intr105)} of intrinsic value plus ${usd(r105.put.mid - intr105)} of time; the call's ${usd(r105.call.mid)} is all time value.`, alt: `Two bars: the December 105 put, intrinsic ${usd(intr105)} plus extrinsic ${usd(r105.put.mid - intr105)}; the December 105 call, all extrinsic ${usd(r105.call.mid)}.`, fmt: 'usd', labelWidth: 110, bars: [{ label: '105 call', parts: [{ label: 'Extrinsic', value: r105.call.mid, tone: 'accent' }] }, { label: '105 put', parts: [{ label: 'Intrinsic', value: intr105, tone: 's4' }, { label: 'Extrinsic', value: r105.put.mid - intr105, tone: 'accent' }] }] }
+{ caption: `The two halves of the 105 row at their midpoints. The put's ${m(r105.put.mid)} holds ${usd(intr105)} of intrinsic value plus ${m(r105.put.mid - intr105)} of time; the call's ${m(r105.call.mid)} is all time value.`, alt: `Two bars: the December 105 put, intrinsic ${usd(intr105)} plus extrinsic ${m(r105.put.mid - intr105)}; the December 105 call, all extrinsic ${m(r105.call.mid)}.`, fmt: 'usd', labelWidth: 110, bars: [{ label: '105 call', total: m(r105.call.mid), parts: [{ label: 'Extrinsic', value: r105.call.mid, tone: 'accent' }] }, { label: '105 put', total: m(r105.put.mid), parts: [{ label: 'Intrinsic', value: intr105, tone: 's4' }, { label: 'Extrinsic', value: r105.put.mid - intr105, tone: 'accent' }] }] }
 ```
 
 
@@ -91,12 +92,11 @@ The [[implied volatility]] (IV) column shows, for each option, how much movement
 
 1. **Comparing prices fairly.** A $3.50 option and a $0.55 option cannot be compared on price, but their IVs can. IV is the "price per unit of movement".
 2. **Seeing the skew.** On the December chain the 90 put shows an IV of {{ ivs(90, 'put') }}, the 100 strike {{ ivs(100, 'call') }}, and the 110 call {{ ivs(110, 'call') }}. Downside strikes are priced at higher implied volatility than upside strikes. That pattern, the [[volatility skew]], is normal for stocks and indexes.
+3. **Spotting events.** IV rises ahead of known events such as earnings and drops afterwards. A strike or an expiration with unusually high IV is often telling you about something on the calendar.
 
 ```figure line
-{ caption: `The IV column across the December strikes. It falls from ${ivs(80, 'put')} at 80 through ${ivs(100, 'call')} at the money to ${ivs(115, 'call')} at 115: downside strikes cost more per unit of movement.`, alt: 'Line chart of implied volatility against strike from $75 to $125, sloping down from the low strikes and flattening above $110.', x: { min: 75, max: 125, fmt: 'strike', label: 'Strike (ACME at $100)' }, y: { fmt: 'pct', label: 'Implied volatility' }, series: [{ name: 'December IV', tone: 'accent', points: ks.map((k) => [k, row(k).call.iv]) }], dots: [80, 100, 115].map((k) => ({ x: k, y: row(k).call.iv, label: `${k}: ${ivs(k, 'call')}`, tone: 'accent', below: false, anchor: 'start' })) }
+{ caption: `The IV column across the December strikes. It falls from ${ivs(90, 'put')} at 90 through ${ivs(100, 'call')} at the money to ${ivs(110, 'call')} at 110: downside strikes cost more per unit of movement, the skew of use 2.`, alt: 'Line chart of implied volatility against strike from $75 to $125, sloping down from the low strikes and flattening above $110.', x: { min: 75, max: 125, fmt: 'strike', label: 'Strike (ACME at $100)' }, y: { fmt: 'pct', label: 'Implied volatility' }, series: [{ name: 'December IV', tone: 'accent', points: ks.map((k) => [k, row(k).call.iv]) }], dots: [90, 100, 110].map((k) => ({ x: k, y: row(k).call.iv, label: `${k}: ${ivs(k, 'call')}`, tone: 'accent', below: false, anchor: 'start' })) }
 ```
-
-3. **Spotting events.** IV rises ahead of known events such as earnings and drops afterwards. A strike or an expiration with unusually high IV is often telling you about something on the calendar.
 
 ## The delta column
 

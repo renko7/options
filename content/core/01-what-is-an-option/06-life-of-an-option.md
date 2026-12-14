@@ -57,7 +57,7 @@ When an option is exercised, the OCC assigns the obligation to a writer of the s
 | Put | sells 100 shares at the strike | buys 100 shares at the strike |
 
 ```figure flow
-{ caption: 'How an exercise finds a writer. The OCC picks a clearing firm at random, the firm picks one of its short customers, and the shares move one business day later.', alt: 'Flowchart: holder exercises, OCC assigns a clearing firm at random, the firm assigns a customer who is short the option, the writer gets the notice the next morning, the shares settle T+1.', steps: [{ label: 'Holder exercises', tone: 'call' }, { label: 'OCC', sub: 'picks a clearing firm at random', tone: 'accent' }, { label: 'Clearing firm', sub: 'picks a short customer' }, { label: 'Writer assigned', sub: 'notice next morning', tone: 'put' }, { label: 'Shares settle', sub: 'one business day (T+1)' }], perRow: 5 }
+{ caption: 'How an exercise finds a writer. The OCC picks a clearing firm at random, the firm picks one of its short customers, and the shares move one business day later.', alt: 'Flowchart: holder exercises, OCC assigns a clearing firm at random, the firm assigns a customer who is short the option, the writer gets the notice the next morning, the shares settle T+1.', steps: [{ label: 'Holder exercises' }, { label: 'OCC', sub: 'picks a clearing firm at random', tone: 'accent' }, { label: 'Clearing firm', sub: 'picks a short customer' }, { label: 'Writer assigned', sub: 'notice next morning', tone: 'warn' }, { label: 'Shares settle', sub: 'one business day (T+1)' }], perRow: 5 }
 ```
 
 
@@ -92,7 +92,7 @@ On {{ longDate(TODAY) }}, with ACME at $100, three traders each buy one ACME Dec
 Notice that Cara and Dan each ended up with a stock position they did not plan for. That is the main practical risk of letting in-the-money options reach expiration.
 
 ```figure exchange
-{ caption: `Suppose Dan is the writer assigned against Cara's exercise. Cara pays ${usd(100 * 100, 0)} and receives 100 shares; Dan, who owns none, must deliver them anyway and ends up short 100 shares at $100 with ACME at $106.`, alt: 'Exchange diagram: on exercise Cara pays Dan $10,000 and Dan delivers 100 ACME shares; afterwards Cara is long 100 shares and Dan is short 100 shares.', left: 'Cara', right: 'Dan', rows: [{ stages: [{ title: 'Exercise and assignment', flows: [{ dir: 'right', label: '$10,000 cash', kind: 'cash' }, { dir: 'left', label: '100 ACME shares', kind: 'shares' }] }, { title: 'Next business day', flows: [], note: 'Long 100 · Short 100' }] }] }
+{ caption: `Suppose Dan is the writer assigned against Cara's exercise. Cara pays ${usd(100 * 100, 0)} and receives 100 shares; Dan, who owns none, must deliver them anyway and ends up short 100 shares at $100 with ACME at $106.`, alt: `Exchange diagram: on exercise Cara pays Dan ${usd(100 * 100, 0)} and Dan delivers 100 ACME shares; afterwards Cara is long 100 shares and Dan is short 100 shares.`, left: 'Cara', right: 'Dan', rows: [{ stages: [{ title: 'Exercise and assignment', flows: [{ dir: 'right', label: `${usd(100 * 100, 0)} cash`, kind: 'cash' }, { dir: 'left', label: '100 ACME shares', kind: 'shares' }] }, { title: 'Next business day', flows: [], note: 'Long 100 · Short 100' }] }] }
 ```
 
 
@@ -101,7 +101,7 @@ An in-the-money long call that reaches expiration becomes a stock purchase of 10
 :::
 
 ```figure stack
-{ caption: `Five December 100 calls cost ${usd(5 * buy * 100, 0)}. Let them be exercised and the bill becomes ${usd(5 * 100 * 100, 0)} for 500 shares.`, alt: `Two bars to scale: premium for five calls ${usd(5 * buy * 100, 0)}; cash needed if all five are exercised ${usd(5 * 100 * 100, 0)}.`, fmt: 'usd0', labelWidth: 170, bars: [{ label: 'Premium, 5 calls', parts: [{ value: 5 * buy * 100, tone: 'call' }] }, { label: 'Cash if exercised', parts: [{ value: 5 * 100 * 100, tone: 'loss' }], total: '' }] }
+{ caption: `Five December 100 calls cost ${usd(5 * buy * 100, 0)}. Let them be exercised and the bill becomes ${usd(5 * 100 * 100, 0)} for 500 shares.`, alt: `Two bars to scale: premium for five calls ${usd(5 * buy * 100, 0)}; cash needed if all five are exercised ${usd(5 * 100 * 100, 0)}.`, fmt: 'usd0', labelWidth: 170, bars: [{ label: 'Premium, 5 calls', parts: [{ value: 5 * buy * 100, tone: 'call' }] }, { label: 'Cash if exercised', parts: [{ value: 5 * 100 * 100, tone: 'accent' }], total: '' }] }
 ```
 
 

@@ -126,11 +126,6 @@ Look closely at \(d_2\) and you will see the stock's expected return is missing.
 
 The real-world probability uses the stock's actual expected return, which nobody knows. If you believed ACME would return 10% a year:
 
-```figure compare
-{ caption: `Chance of finishing in the money, risk-neutral against a 10% real-world return. A month out the two barely differ, ${pct(pRN, 1)} against ${pct(pRW, 1)}; a year out the gap is large, ${pct(lRN, 1)} against ${pct(lRW, 1)}.`, alt: 'Grouped bar chart of risk-neutral and real-world probabilities of finishing in the money for a 30-day 105 call and a 394-day 120 call.', fmt: 'pct1', axisFmt: 'pct', series: [{ name: 'Risk-neutral (4%)', tone: 's4' }, { name: 'Real-world (10%)', tone: 'call' }], groups: [{ label: 'December 105 call', values: [pRN, pRW] }, { label: '394-day 120 call', values: [lRN, lRW] }] }
-```
-
-
 | | Risk-neutral (grows at 4%) | Real-world (grows at 10%) |
 |---|---|---|
 | December 105 call, 30 days | {{ pct(pRN, 1) }} | {{ pct(pRW, 1) }} |

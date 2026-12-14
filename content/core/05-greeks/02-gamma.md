@@ -25,7 +25,7 @@ const sG2 = Array.from({ length: 81 }, (_, i) => 90 + i * 0.25);
 const d99 = dl(99);
 const gD = (K, d) => bs.greeks({ S: 100, K, T: d / 365, r: RATE, q: ACME.q, sigma: smileIV(ACME, K, d / 365), type: 'call' }).gamma;
 const dayG2 = Array.from({ length: 119 }, (_, i) => 60 - i * 0.5);
-const dg = (S0, Sx) => 0.05 * S0 * S0 / 100;
+const dg = (S0) => 0.05 * S0 * S0 / 100;
 ```
 
 Delta tells you how an option moves for the next small step in the stock. It does not stay put. As the stock moves, delta changes, and the rate at which it changes is [[gamma]]. Gamma is what makes options different from stock: a share always has a delta of exactly 1, so it has no gamma at all.
@@ -35,7 +35,7 @@ Delta tells you how an option moves for the next small step in the stock. It doe
 Gamma is the change in delta for a $1 move in the underlying. The ACME December 100 call has a delta of {{ num(g.delta, 3) }} and a gamma of {{ num(g.gamma, 4) }}. If ACME rises to $101, delta should rise by about {{ num(g.gamma, 3) }} to {{ num(g.delta + g.gamma, 3) }}; recomputing at $101 gives {{ num(d101, 3) }}. If ACME falls to $99, delta falls by about the same amount.
 
 ```figure line
-{ caption: `The December 100 call's delta across ACME prices. One dollar either side of $100 it moves from ${num(d99, 3)} to ${num(d101, 3)}: that slope, about ${num(g.gamma, 3)} per $1, is gamma.`, alt: 'S-shaped curve of the call delta against ACME price, with dots at $99, $100 and $101.', x: { min: 90, max: 110, fmt: 'strike', label: 'ACME price' }, y: { fmt: 'num', label: 'Call delta', min: 0, max: 1 }, series: [{ name: 'December 100 call delta', tone: 'call', points: sG2.map((s) => [s, dl(s)]) }], dots: [{ x: 99, y: d99, label: `$99: ${num(d99, 3)}`, anchor: 'start', below: true }, { x: 101, y: d101, label: `$101: ${num(d101, 3)}`, anchor: 'end', below: false }] }
+{ caption: `The December 100 call's delta across ACME prices. One dollar either side of $100 it moves from ${num(d99, 3)} to ${num(d101, 3)}: that slope, about ${num(g.gamma, 3)} per $1, is gamma.`, alt: 'S-shaped curve of the call delta against ACME price, with dots at $99 and $101.', x: { min: 90, max: 110, fmt: 'strike', label: 'ACME price' }, y: { fmt: 'num', label: 'Call delta', min: 0, max: 1 }, series: [{ name: 'December 100 call delta', tone: 'call', points: sG2.map((s) => [s, dl(s)]) }], dots: [{ x: 99, y: d99, label: `$99: ${num(d99, 3)}`, anchor: 'start', below: true }, { x: 101, y: d101, label: `$101: ${num(d101, 3)}`, anchor: 'end', below: false }] }
 ```
 
 
@@ -99,7 +99,7 @@ Two patterns:
 - **At-the-money gamma grows as expiration nears**, and away-from-the-money gamma shrinks. With two days left the at-the-money 100 call has a gamma of {{ num(row(2, 100).call.gamma, 3) }}: a $1 move swings its delta by about {{ num(row(2, 100).call.gamma, 2) }}, or {{ int(row(2, 100).call.gamma * 100) }} shares per contract. Four months out the same strike's gamma is only {{ num(row(121, 100).call.gamma, 3) }}.
 
 ```figure line
-{ caption: `Gamma over the last 60 days with ACME fixed at $100. The at-the-money 100 call's gamma climbs steeply in the final days (${num(row(2, 100).call.gamma, 3)} with 2 days left); the 90 and 110 calls' gamma fades toward zero.`, alt: 'Three lines of gamma against days to expiration: the 100 call rising sharply near expiration, the 90 and 110 calls falling to zero.', x: { min: 60, max: 0, fmt: 'days', label: 'Days to expiration' }, y: { fmt: 'num', label: 'Gamma per $1', min: 0 }, series: [{ name: '100 call', tone: 'ink', points: dayG2.map((d) => [d, gD(100, d)]) }, { name: '90 call', tone: 'call', points: dayG2.map((d) => [d, gD(90, d)]) }, { name: '110 call', tone: 's3', dash: true, points: dayG2.map((d) => [d, gD(110, d)]) }] }
+{ caption: `Gamma over the last 60 days with ACME fixed at $100. The at-the-money 100 call's gamma climbs steeply in the final days (${num(row(2, 100).call.gamma, 3)} with 2 days left); the 90 and 110 calls' gamma fades toward zero.`, alt: 'Three lines of gamma against days to expiration: the 100 call rising sharply near expiration, the 90 and 110 calls falling to zero.', x: { min: 60, max: 0, fmt: 'days', label: 'Days to expiration' }, y: { fmt: 'num', label: 'Gamma per $1', min: 0 }, series: [{ name: '100 call', tone: 'ink', points: dayG2.map((d) => [d, gD(100, d)]) }, { name: '90 call', tone: 'call', points: dayG2.map((d) => [d, gD(90, d)]) }, { name: '110 call', tone: 's3', dash: true, points: dayG2.map((d) => [d, gD(110, d)]) }], dots: [{ x: 2, y: row(2, 100).call.gamma, label: `2 days: ${num(row(2, 100).call.gamma, 3)}`, anchor: 'end', below: false }] }
 ```
 
 
@@ -137,14 +137,14 @@ Selling at-the-money options in the last few days collects the fastest time deca
 
 A gamma of 0.05 on a $20 stock and on a $500 stock are very different risks, because a $1 move is 5% of one and 0.2% of the other. To compare, desks convert gamma to [[dollar gamma]]: the change in the position's dollar delta for a 1% move in the underlying,
 
+\[ \text{dollar gamma} = \Gamma_{\text{position} } \times S \times (1\% \times S) = \frac{\Gamma_{\text{position} }\,S^2}{100} , \]
+
+where \(\Gamma_{\text{position} }\) is gamma in shares (per-share gamma × contracts × 100).
+
 ```figure compare
 { caption: `The same per-share gamma of 0.05 on two stocks. On a $20 stock a 1% move changes dollar delta by ${usd(dg(20), 2)}; on a $500 stock by ${usd(dg(500), 2)}. Dollar gamma scales with the square of the price.`, alt: 'Bar chart of dollar gamma per share for a gamma of 0.05 on a $20 stock and on a $500 stock, the second far larger.', fmt: 'usd', axisFmt: 'usd0', series: [{ name: 'Dollar gamma per share (1% move)', tone: 'accent' }], groups: [{ label: '$20 stock', values: [dg(20)] }, { label: '$500 stock', values: [dg(500)] }] }
 ```
 
-
-\[ \text{dollar gamma} = \Gamma_{\text{position} } \times S \times (1\% \times S) = \frac{\Gamma_{\text{position} }\,S^2}{100} , \]
-
-where \(\Gamma_{\text{position} }\) is gamma in shares (per-share gamma × contracts × 100).
 
 For 10 December 100 calls, position gamma is {{ num(posGamma, 1) }} shares per $1. A 1% move in ACME is $1, so the position's delta changes by {{ num(posGamma, 1) }} shares, worth {{ usd(dollarGamma, 0) }} of stock: that is the dollar gamma. Some desks quote instead the profit from gamma on a 1% move, \(\tfrac12\Gamma_{\text{position} }(0.01S)^2\), which here is {{ usd(gammaPnl1) }}. Check which convention a risk report uses before comparing numbers.
 

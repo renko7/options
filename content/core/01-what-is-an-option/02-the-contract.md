@@ -75,7 +75,7 @@ Order tickets, chains and fills all show per-share prices. Your account balance 
 Exchanges list strikes at standard intervals, centered on the current stock price, and add new ones as the stock moves so there are always strikes above and below it. ACME's strikes are $5 apart ({{ fives }} and so on). Busier stocks often have $1 or $2.50 intervals near the money, and long-dated expirations usually have wider gaps. You cannot choose an arbitrary strike such as $103.17; you pick from the list. [Reading an options chain](#core-02) covers strike intervals in detail.
 
 ```figure ladder
-{ caption: 'ACME strikes sit $5 apart around the stock price. You choose from these listed prices; a strike such as $103.17 does not exist.', alt: 'Price line from $87 to $113 with listed strikes at $90, $95, $100, $105 and $110, ACME trading at $100, and $103.17 marked as not listed.', min: 87, max: 113, points: [{ x: 90, label: '' }, { x: 95, label: '' }, { x: 100, label: 'ACME and strike', tone: 'accent' }, { x: 103.17, label: 'Not listed', tone: 'loss' }, { x: 105, label: '' }, { x: 110, label: '' }] }
+{ caption: 'ACME strikes sit $5 apart around the stock price. You choose from these listed prices; a strike such as $103.17 does not exist.', alt: 'Price line from $87 to $113 with listed strikes at $90, $95, $100, $105 and $110, ACME trading at $100, and $103.17 marked as not listed.', min: 87, max: 113, points: [{ x: 90, label: '' }, { x: 95, label: '' }, { x: 100, label: 'ACME and strike', tone: 'accent' }, { x: 103.17, label: 'Not listed', tone: 'warn' }, { x: 105, label: '' }, { x: 110, label: '' }] }
 ```
 
 
@@ -99,7 +99,7 @@ Two more terms decide what happens when an option is used.
 **Exercise style.** An [[American-style option]] can be exercised on any business day up to and including expiration. A [[European-style option]] can be exercised only at expiration. Every US single-stock and ETF option is American-style, so ACME options are American. Most cash-settled index options, such as SPX, are European. The difference matters mainly to writers, who can be assigned early on an American option. [Exercise, assignment and expiration](#core-07) covers when early exercise actually happens and why it is rare.
 
 ```figure timeline
-{ caption: `For the December options: an American-style option, like ACME's, can be exercised on any business day from today to ${md(exp)}; a European-style option can be exercised only on the last day.`, alt: `Timeline from November 18 to December 18. A bracket over the whole period marks when an American option can be exercised; a single dot at December 18 marks the only day a European option can.`, start: TODAY, end: exp, spans: [{ from: TODAY, to: exp, label: 'American: exercise on any business day' }], events: [{ date: TODAY, label: 'You buy', tone: 'muted' }, { date: exp, label: 'European: only now', tone: 'call' }] }
+{ caption: `For the December options: an American-style option, like ACME's, can be exercised on any business day from today to ${md(exp)}; a European-style option can be exercised only on the last day.`, alt: `Timeline from November 18 to December 18. A bracket over the whole period marks when an American option can be exercised; a single dot at December 18 marks the only day a European option can.`, start: TODAY, end: exp, spans: [{ from: TODAY, to: exp, label: 'American: exercise on any business day' }], events: [{ date: TODAY, label: 'You buy', tone: 'muted' }, { date: exp, label: 'European: only now', tone: 'accent' }] }
 ```
 
 

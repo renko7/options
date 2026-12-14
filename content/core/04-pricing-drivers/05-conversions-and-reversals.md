@@ -58,7 +58,7 @@ A [[reversal]] (also called a reverse conversion) is the mirror image:
 At expiration you buy back 100 shares at \(K\), whichever option is in the money, and you owe any dividends paid in the meantime to the lender of the shares. You collect the stock and put proceeds and pay the call premium today. A reversal is profitable if what you collect today is *more* than the fair value above, which happens when calls are cheap relative to puts.
 
 ```figure exchange
-{ caption: `Both trades are loans in disguise. A conversion pays about ${usd(fair * 100, 0)} today, collects the dividends along the way and gets back exactly $10,000 for its shares at expiration; a reversal receives the money today and pays $10,000 to buy the shares back.`, alt: 'Exchange diagram between you and the market. Conversion: today you pay cash for shares and a put while selling a call; at expiration you deliver 100 shares and receive $10,000. Reversal: the same flows reversed.', left: 'You', right: 'Market', repeatTitles: true, rows: [{ stages: [{ title: 'Conversion: today', flows: [{ dir: 'right', label: `pay ${usd(fair * 100, 0)}`, kind: 'cash' }, { dir: 'left', label: 'shares, put', kind: 'shares' }] }, { title: 'Conversion: at expiration', flows: [{ dir: 'right', label: '100 shares', kind: 'shares' }, { dir: 'left', label: '$10,000', kind: 'cash' }] }] }, { stages: [{ title: 'Reversal: today', flows: [{ dir: 'left', label: `receive ${usd(fair * 100, 0)}`, kind: 'cash' }, { dir: 'right', label: 'short shares', kind: 'shares' }] }, { title: 'Reversal: at expiration', flows: [{ dir: 'right', label: '$10,000', kind: 'cash' }, { dir: 'left', label: '100 shares', kind: 'shares' }] }] }] }
+{ caption: `Both trades are loans in disguise. A conversion pays about ${usd(fair * 100, 0)} today, collects the dividends along the way and gets back exactly $10,000 for its shares at expiration; a reversal receives the money today and pays $10,000 to buy the shares back.`, alt: 'Exchange diagram between you and the market. Conversion: today you pay cash for 100 shares and a put while selling a call; at expiration you deliver 100 shares and receive $10,000. Reversal: today you sell borrowed shares and a put and buy a call, receiving cash; at expiration you pay $10,000 for 100 shares.', left: 'You', right: 'Market', repeatTitles: true, rows: [{ stages: [{ title: 'Conversion: today', flows: [{ dir: 'right', label: `pay ${usd(fair * 100, 0)} net`, kind: 'cash' }, { dir: 'left', label: '100 shares', kind: 'shares' }, { dir: 'left', label: '1 put', kind: 'option' }, { dir: 'right', label: '1 call (sold)', kind: 'option' }] }, { title: 'Conversion: at expiration', flows: [{ dir: 'right', label: '100 shares', kind: 'shares' }, { dir: 'left', label: '$10,000', kind: 'cash' }] }] }, { stages: [{ title: 'Reversal: today', flows: [{ dir: 'left', label: `receive ${usd(fair * 100, 0)} net`, kind: 'cash' }, { dir: 'right', label: 'borrowed shares', kind: 'shares' }, { dir: 'right', label: '1 put (sold)', kind: 'option' }, { dir: 'left', label: '1 call', kind: 'option' }] }, { title: 'Reversal: at expiration', flows: [{ dir: 'right', label: '$10,000', kind: 'cash' }, { dir: 'left', label: '100 shares', kind: 'shares' }] }] }] }
 ```
 
 
@@ -107,11 +107,6 @@ Here is the conversion in the position builder. The expiration line is flat: wha
 
 Suppose a stale order sits in the book: someone is bidding {{ usd(stale) }} for the December 100 call while everything else is unchanged. Now the conversion costs
 
-```figure ladder
-{ caption: `With a stale ${usd(stale)} call bid, the conversion costs ${usd(staleCost)}, below its fair value of ${usd(fair, 3)}: a paper edge of ${usd(staleEdge, 3)} a share, before the costs listed below.`, alt: 'Price ladder with the conversion cost using the stale bid below fair value, the gap shaded as the paper edge.', min: staleCost - 0.1, max: fair + 0.1, fmt: 'usd', points: [{ x: staleCost, label: 'Conversion with stale bid', tone: 'accent' }, { x: fair, label: 'Fair value', tone: 'ink' }], zones: [{ from: staleCost, to: fair, label: 'Paper edge', tone: 'gain' }] }
-```
-
-
 \[ {{ num(sAsk) }} + {{ num(r100.put.ask) }} - {{ num(stale) }} = {{ num(staleCost) }} \]
 
 against a fair value of {{ usd(fair, 3) }}: an edge of {{ usd(staleEdge, 3) }} per share, {{ usd(staleEdge * 100) }} per conversion. Before you celebrate, count what stands between that number and a real profit:
@@ -122,6 +117,11 @@ against a fair value of {{ usd(fair, 3) }}: an edge of {{ usd(staleEdge, 3) }} p
 - **[[Pin risk]].** If ACME closes exactly at $100 on expiration day, you do not know whether your short call will be assigned, so you do not know whether you will own shares on Monday.
 - **Dividend changes.** The fair value counted a dividend. If ACME cuts it, the conversion is worth less.
 - **Capital and margin.** The conversion ties up $10,000 of stock for a month to make {{ usd(staleEdge * 100) }} before costs.
+
+```figure ladder
+{ caption: `With a stale ${usd(stale)} call bid, the conversion costs ${usd(staleCost)}, below its fair value of ${usd(fair, 3)}: a paper edge of ${usd(staleEdge, 3)} a share, before any of the costs above.`, alt: 'Price ladder with the conversion cost using the stale bid below fair value, the gap shaded as the paper edge.', min: staleCost - 0.1, max: fair + 0.1, fmt: 'usd', points: [{ x: staleCost, label: 'Conversion with stale bid', tone: 'accent' }, { x: fair, label: 'Fair value', tone: 'ink' }], zones: [{ from: staleCost, to: fair, label: 'Paper edge', tone: 'gain' }] }
+```
+
 
 The firms that do conversions and reversals for a living pay a fraction of a cent per share to trade, finance stock at institutional rates and run thousands of these at once. That is why parity violations on liquid options rarely last longer than it takes to type an order.
 
@@ -152,7 +152,7 @@ Traders run parity backwards. Solving \(C - P = e^{-rT}(F - K)\) for \(F\) gives
 :::
 
 ```figure ladder
-{ caption: `The forward read from the December 100 mids, ${usd(fImplied, 3)}, against the forward computed from 4% rates and a 2% yield, ${usd(fModel, 3)}. They differ by only ${usd(Math.abs(fImplied - fModel), 3)}: the market's carry matches the Course's.`, alt: 'Price ladder with spot at $100 and the implied and computed forwards almost on top of each other just above it.', min: 99.9, max: 100.3, fmt: 'usd', points: [{ x: 100, label: 'Spot', tone: 'muted' }, { x: fImplied, label: 'Implied forward', tone: 'accent' }, { x: fModel, label: 'Computed forward', tone: 'ink' }] }
+{ caption: `The forward read from the December 100 mids, ${usd(fImplied, 3)}, against the forward computed from 4% rates and a 2% yield, ${usd(fModel, 3)}. They differ by only ${usd(Math.abs(Number(fImplied.toFixed(3)) - Number(fModel.toFixed(3))), 3)}: the market's carry matches the Course's.`, alt: 'Price ladder with spot at $100 and the implied and computed forwards almost on top of each other just above it.', min: 99.9, max: 100.3, fmt: 'usd', points: [{ x: 100, label: 'Spot', tone: 'muted' }, { x: fImplied, label: 'Implied forward', tone: 'accent' }, { x: fModel, label: 'Computed forward', tone: 'ink' }] }
 ```
 
 

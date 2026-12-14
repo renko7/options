@@ -43,7 +43,7 @@ With ACME at $100 and 30 days to go:
 | 110 strike | {{ usd(c110) }} | $0.00 | {{ usd(c110) }} |
 
 ```figure stack
-{ caption: `The three December calls split into their two parts. The 90 call is mostly intrinsic value, with only ${usd(tv90)} of time value; the 100 call is all time value, ${usd(c100)}; the 110 call is all time value too, but only ${usd(c110)}.`, alt: 'Stacked bars for the December 90, 100 and 110 calls, each split into intrinsic value and time value.', fmt: 'usd', bars: [{ label: 'December 90 call', parts: [{ label: 'Intrinsic', value: 10, tone: 'call' }, { label: 'Time', value: tv90, tone: 's4' }] }, { label: 'December 100 call', parts: [{ label: 'Intrinsic', value: 0, tone: 'call' }, { label: 'Time', value: c100, tone: 's4' }] }, { label: 'December 110 call', parts: [{ label: 'Intrinsic', value: 0, tone: 'call' }, { label: 'Time', value: c110, tone: 's4' }] }] }
+{ caption: `The three December calls split into their two parts. The 90 call is mostly intrinsic value, with only ${usd(tv90)} of time value; the 100 call is all time value, ${usd(c100)}; the 110 call is all time value too, but only ${usd(c110)}.`, alt: 'Stacked bars for the December 90, 100 and 110 calls, each split into intrinsic value and time value.', fmt: 'usd', bars: [{ label: 'December 90 call', parts: [{ label: 'Intrinsic', value: c90 - tv90, tone: 'call' }, { label: 'Time', value: tv90, tone: 's4' }] }, { label: 'December 100 call', parts: [{ label: 'Intrinsic', value: 0, tone: 'call' }, { label: 'Time', value: c100, tone: 's4' }] }, { label: 'December 110 call', parts: [{ label: 'Intrinsic', value: 0, tone: 'call' }, { label: 'Time', value: c110, tone: 's4' }] }] }
 ```
 
 
@@ -92,7 +92,7 @@ So the typical size of the move over \(n\) days grows with \(\sqrt{n}\), not wit
 The last column of the table says the same thing as a cost. If you buy time by the day, long-dated options are cheap and short-dated ones are expensive.
 
 ```figure compare
-{ caption: `Price per day of life for the at-the-money call: ${usd(perDay(394), 3)} a day on the LEAPS, ${usd(perDay(30), 3)} on the December, ${usd(perDay(2), 3)} on the 2-day option.`, alt: 'Bar chart of the at-the-money call price divided by days to expiration, for each listed expiration, rising sharply for the shortest ones.', fmt: 'usd', axisFmt: 'usd', series: [{ name: 'Price per day of life', tone: 'call' }], groups: [394, 212, 121, 58, 30, 9, 2].map((d) => ({ label: `${d} d`, values: [perDay(d)] })) }
+{ caption: `The table's last column per contract: the at-the-money call costs ${usd(perDay(394) * 100)} per day of life on the LEAPS, ${usd(perDay(30) * 100)} on the December and ${usd(perDay(2) * 100)} on the 2-day option.`, alt: 'Bar chart of the at-the-money call price divided by days to expiration, for each listed expiration, rising sharply for the shortest ones.', fmt: 'usd', axisFmt: 'usd', series: [{ name: 'Price per day of life, per contract', tone: 'call' }], groups: [394, 212, 121, 58, 30, 9, 2].map((d) => ({ label: `${d} d`, values: [perDay(d) * 100] })) }
 ```
 
 
@@ -114,7 +114,7 @@ The same seven days cost about {{ num(Number(wk9.toFixed(2)) / Number(wk121.toFi
 For out-of-the-money options the end is even more abrupt. The December 105 call is $5 out of the money. With 9 days left it is worth {{ usd(otm9) }}; with 2 days left, if ACME has not moved, it is worth {{ usd(otm2) }}. It lost almost all of its value in one week, because there is too little time left for a $5 move to be likely.
 
 ```figure line
-{ caption: `The December 100 and 105 calls over their last 30 days with ACME stuck at $100. The 105 call goes from ${usd(otm9)} with 9 days left to ${usd(otm2)} with 2 days left.`, alt: 'Two curves of call value against days left, the 100 call falling steeply at the end and the 105 call collapsing to nearly zero in the final week.', x: { min: 30, max: 0, fmt: 'days', label: 'Days to expiration' }, y: { fmt: 'usd', label: 'Value per share', zero: true }, series: [{ name: '100 call (at the money)', tone: 'call', points: decayDays.map((d) => [d, v100(d)]) }, { name: '105 call ($5 out of the money)', tone: 's3', points: decayDays.map((d) => [d, v105(d)]) }], marks: [{ x: 9, label: `9 days: ${usd(otm9)}` }, { x: 2, label: `2 days: ${usd(otm2)}` }], dots: [{ x: 9, y: otm9, tone: 's3' }, { x: 2, y: otm2, tone: 's3' }] }
+{ caption: `The December 100 and 105 calls over their last 30 days with ACME stuck at $100. The 105 call goes from ${usd(otm9)} with 9 days left to ${usd(otm2)} with 2 days left.`, alt: 'Two curves of call value against days left, the 100 call falling steeply at the end and the 105 call collapsing to nearly zero in the final week.', x: { min: 30, max: 0, fmt: 'days', label: 'Days to expiration' }, y: { fmt: 'usd', label: 'Value per share', zero: true }, series: [{ name: '100 call (at the money)', tone: 'call', points: decayDays.map((d) => [d, v100(d)]) }, { name: '105 call ($5 out of the money)', tone: 'call', dash: true, points: decayDays.map((d) => [d, v105(d)]) }], marks: [{ x: 9, label: `9 days: ${usd(otm9)}` }, { x: 2, label: `2 days: ${usd(otm2)}` }], dots: [{ x: 9, y: otm9, tone: 'call' }, { x: 2, y: otm2, tone: 'call' }] }
 ```
 
 
