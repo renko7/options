@@ -2,6 +2,7 @@
 import { TOOLS, mountTool } from './tools/index.js';
 import { ACME, chain, occSymbol, expiryDate, pct } from './lib/index.js';
 import * as store from './store.js';
+import { renderFloorHome, renderMission } from './floor.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const h = (tag, attrs = {}, ...kids) => {
@@ -126,6 +127,8 @@ async function route() {
   try {
     if (!id || id === 'home') renderHome(main);
     else if (id === 'tools') renderToolsPage(main);
+    else if (id === 'floor') await renderFloorHome(main);
+    else if (id.startsWith('mission-')) renderMission(main, id.slice(8));
     else if (id.startsWith('tool-')) renderToolPage(main, id.slice(5));
     else if (lessonIndex.has(id)) await renderLesson(main, id, anchor);
     else if (findModule(id)) renderModulePage(main, findModule(id));

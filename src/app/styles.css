@@ -560,3 +560,51 @@ table.chain { border-collapse: collapse; width: 100%; font-family: var(--font-mo
 .fig .ptitle { font-family: var(--font-display); font-weight: 750; font-size: 14px; }
 .fig .pnote { font-size: 12px; fill: var(--ink-2); }
 .fig .pval { font-family: var(--font-mono); font-size: 11.5px; fill: var(--ink); font-weight: 600; }
+
+/* ---------- Trading Floor ---------- */
+.floor-home, .floor, .fl-end { max-width: 1240px; margin: 0 auto; }
+.floor-title { font-family: var(--font-display); font-stretch: 85%; font-weight: 780; font-size: var(--step-4); margin: 8px 0 10px; letter-spacing: -0.02em; }
+.floor-save { color: var(--ink-2); font-size: 14px; }
+.mission-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 14px; margin-top: 18px; }
+.mission-card { display: flex; flex-direction: column; gap: 6px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); text-decoration: none; min-width: 0; }
+a.mission-card:hover { border-color: var(--accent); }
+.mission-card.soon { opacity: 0.6; }
+.mc-num { font-family: var(--font-mono); font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.mission-card b { font-family: var(--font-display); font-stretch: 90%; font-size: 1.15rem; }
+.mc-brief { color: var(--ink-2); font-size: 13.5px; }
+.mc-meta { font-size: 12.5px; color: var(--muted); }
+.stars { color: var(--warn); letter-spacing: 2px; }
+.stars.big { font-size: 34px; }
+.fl-head { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+.fl-title { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font-size: 14px; color: var(--muted); }
+.fl-title b { font-family: var(--font-display); font-stretch: 88%; font-size: 1.6rem; color: var(--ink); margin-left: 6px; }
+.fl-clock { display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch; }
+.fl-stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px; display: flex; flex-direction: column; min-width: 120px; }
+.fl-stat span { font-size: 11.5px; color: var(--muted); }
+.fl-stat b { font-family: var(--font-mono); font-size: 16px; font-variant-numeric: tabular-nums; }
+.fl-stat small { font-family: var(--font-mono); font-size: 12px; color: var(--ink-2); }
+.fl-controls { display: flex; gap: 8px; align-items: center; margin-left: auto; flex-wrap: wrap; }
+.fl-brief { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px; font-size: 14.5px; }
+.fl-brief summary { cursor: pointer; font-weight: 650; }
+.fl-brief p { margin: 8px 0; max-width: 90ch; }
+.fl-small { font-size: 13px; color: var(--ink-2); }
+.fl-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 16px; }
+.fl-left, .fl-right { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+@media (max-width: 980px) { .fl-body { grid-template-columns: minmax(0, 1fr); } .fl-controls { margin-left: 0; } }
+.fl-chart { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; }
+.fl-chain td.q { font-weight: 600; }
+.fl-chain td.q.buy { color: var(--loss); }
+.fl-chain td.q.sell { color: var(--gain); }
+.fl-chain td.q:hover, .fl-chain td.q:focus { background: var(--accent-wash); outline: none; }
+.fl-chain td.dim { color: var(--muted); cursor: default; }
+.fl-chain tr.atm td.k { background: var(--accent-wash); }
+.fl-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; }
+.fl-items li { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 8px; }
+.fl-items li span { color: var(--muted); font-family: var(--font-mono); font-size: 12px; }
+.fl-items li.warn { color: var(--warn); font-weight: 600; }
+.fl-msg { background: var(--accent-wash); padding: 6px 10px; border-radius: 4px; font-size: 13.5px; }
+.fl-ticket .controls.row { align-items: flex-end; }
+.fl-score { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+.fl-big { font-family: var(--font-display); font-stretch: 80%; font-weight: 800; font-size: 72px; line-height: 1; }
+.fl-notes { font-family: var(--font-body); font-size: 16px; line-height: 1.6; max-width: 80ch; }
+.fl-h2 { font-family: var(--font-display); font-stretch: 88%; font-size: var(--step-2); margin: 24px 0 4px; }
