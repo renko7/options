@@ -171,7 +171,14 @@ function ticketView(t, { quoteFn, nameFn, onSubmit, onChange, idp }) {
   const isStock = single && t.legs[0].ins.type === 'stock';
   const nIn = h('input', { type: 'number', id: `${idp}-n`, min: 1, step: 1, value: t.n, inputmode: 'numeric' });
   const limIn = h('input', { type: 'number', id: `${idp}-limit`, step: 0.01, min: 0, placeholder: 'market', value: t.limit, inputmode: 'decimal' });
-  const preview = h('p', { class: 'fl-small', 'aria-live': 'polite' });
+  const preview = h('p', { class: 'fl-small' });
+  const cell = () => { const b = h('b', {}); const sm = h('small', {}); return { b, sm }; };
+  const cPrice = cell(), cPrem = cell(), cFees = cell(), cTotal = cell();
+  const box = (label, c, cls = '') => h('div', { class: `fl-stat ${cls}` }, h('span', {}, label), c.b, c.sm);
+  const summary = h('div', { class: 'fl-order-sum', 'aria-live': 'polite' },
+    box(single ? (isStock ? 'Price per share' : 'Price per contract') : 'Net price per spread', cPrice),
+    box('Premium', cPrem), box('Fees', cFees), box('Order total', cTotal, 'total'));
+  const sendBtn = h('button', { class: 'btn primary', type: 'button' }, 'Send order');
   // per one spread, in per-option dollars (100 shares count as one unit of the share price)
   const net = () => t.legs.reduce((a, l) => {
     const q = quoteFn(l.ins); const m = l.ins.type === 'stock' ? 0.01 : 1;
@@ -181,21 +188,38 @@ function ticketView(t, { quoteFn, nameFn, onSubmit, onChange, idp }) {
     t.n = Math.max(1, Math.round(+nIn.value || 1)); t.limit = limIn.value;
     const { mid, nat } = net();
     const debit = mid >= 0;
+    const market = limIn.value === '';
     const contracts = t.legs.filter((l) => l.ins.type !== 'stock').reduce((a, l) => a + Math.abs(l.qty), 0) * t.n;
-    const per = limIn.value === '' ? Math.abs(nat) : +limIn.value;
-    const near = limIn.value !== '' && Math.abs(per - Math.abs(mid)) < Math.abs(nat - mid) / 2;
-    preview.textContent = `${single ? 'Mid' : 'Net mid'} ${usd(Math.abs(mid), 2)} ${debit ? 'debit' : 'credit'}, natural ${usd(Math.abs(nat), 2)}. `
-      + `${limIn.value === '' ? 'Market order: fills at the natural price' : `Limit ${usd(per)} ${debit ? 'to pay' : 'to receive'}`}: about ${usd(per * 100 * t.n, 0)} ${debit ? 'paid' : 'received'}${contracts ? ` plus ${usd(contracts * F.PER_CONTRACT_FEE)} fees` : ''}.`
-      + (near ? ' Near the mid it may fill now or rest.' : '');
+    const per = market ? Math.abs(nat) : +limIn.value;
+    const premium = per * 100 * t.n, fees = contracts * F.PER_CONTRACT_FEE;
+    const total = debit ? premium + fees : premium - fees; // cash out if debit, cash in if credit
+    const units = isStock ? `${t.n * 100} shares` : `${t.n} × 100`;
+    cPrice.b.textContent = `${usd(per)} ${debit ? 'debit' : 'credit'}`;
+    cPrice.sm.textContent = market ? 'market: the natural price' : 'your limit';
+    cPrem.b.textContent = usd(premium);
+    cPrem.sm.textContent = `${units} × ${usd(per)}`;
+    cFees.b.textContent = usd(fees);
+    cFees.sm.textContent = contracts ? `${contracts} × ${usd(F.PER_CONTRACT_FEE)}` : 'none on shares';
+    cTotal.b.textContent = `${debit ? 'You pay' : 'You receive'} ${usd(total)}`;
+    cTotal.b.className = debit ? 'neg' : 'pos';
+    cTotal.sm.textContent = market && t.n > 1 ? 'estimate: a large order can walk the book' : market ? 'if filled now' : 'if filled at your limit';
+    // how far toward the natural price the limit sits: 0 at the mid, 1 at the natural price
+    const a = Math.abs(nat - mid) > 1e-9 ? (debit ? per - Math.abs(mid) : Math.abs(mid) - per) / Math.abs(Math.abs(nat) - Math.abs(mid)) : 1;
+    preview.textContent = `${single ? 'Mid' : 'Net mid'} ${usd(Math.abs(mid), Math.abs(mid * 100 - Math.round(mid * 100)) > 1e-6 ? 3 : 2)}, natural ${usd(Math.abs(nat))}. `
+      + (market ? 'A market order fills now at the natural price.'
+        : a >= 0.5 ? 'At this limit it fills now.'
+          : a >= 0 ? 'Between the mid and halfway to the natural price: it may fill now or rest.'
+            : `Better than the mid: it rests until the market moves to it, and it may never fill.`);
+    sendBtn.textContent = `${single ? (t.legs[0].qty > 0 ? 'Buy' : 'Sell') : 'Send'} ${single ? (isStock ? `${t.n * 100} shares` : `${t.n} contract${t.n > 1 ? 's' : ''}`) : `${t.n} spread${t.n > 1 ? 's' : ''}`} · ${debit ? 'pay' : 'receive'} ${usd(total)}`;
   };
   nIn.addEventListener('input', refresh); limIn.addEventListener('input', refresh);
   const rows = t.legs.map((l, k) => {
     const q = quoteFn(l.ins);
     return h('tr', {},
-      h('td', {}, h('button', { class: `btn small side-${l.qty > 0 ? 'buy' : 'sell'}`, type: 'button', 'aria-label': `${l.qty > 0 ? 'Buying' : 'Selling'}: switch side`, onclick: () => { l.qty = -l.qty; onChange(); } }, l.qty > 0 ? 'Buy' : 'Sell')),
+      h('td', {}, h('button', { class: `btn small side-${l.qty > 0 ? 'buy' : 'sell'}`, type: 'button', 'aria-label': `${l.qty > 0 ? 'Buying' : 'Selling'}: switch side`, onclick: () => { l.qty = -l.qty; t.limit = ''; onChange(); } }, l.qty > 0 ? 'Buy' : 'Sell')),
       h('td', {}, `${l.ins.type === 'stock' ? `${Math.abs(l.qty)} ` : ''}${nameFn(l.ins)}`),
       h('td', { class: 'num' }, `${usd(q.bid)} × ${usd(q.ask)}`),
-      h('td', {}, h('button', { class: 'btn small', type: 'button', 'aria-label': 'Remove this leg', onclick: () => { t.legs.splice(k, 1); onChange(); } }, '×')));
+      h('td', {}, h('button', { class: 'btn small', type: 'button', 'aria-label': 'Remove this leg', onclick: () => { t.legs.splice(k, 1); t.limit = ''; onChange(); } }, '×')));
   });
   const submit = () => {
     refresh();
@@ -204,6 +228,7 @@ function ticketView(t, { quoteFn, nameFn, onSubmit, onChange, idp }) {
     const typed = t.limit === '' ? undefined : +t.limit;
     onSubmit(legs, { perUnit: typed, net: typed === undefined ? undefined : (mid >= 0 ? 1 : -1) * typed * t.n });
   };
+  sendBtn.addEventListener('click', submit);
   const node = h('div', { class: 'tool fl-ticket' },
     h('div', { class: 'tool-head' }, h('span', { class: 'tool-title' }, single ? 'Order ticket' : `Spread ticket · ${t.legs.length} legs`),
       h('span', { class: 'tool-kind' }, single ? 'click more quotes to build a spread' : 'all legs fill together')),
@@ -211,9 +236,10 @@ function ticketView(t, { quoteFn, nameFn, onSubmit, onChange, idp }) {
     h('div', { class: 'controls row' },
       h('div', { class: 'ctl' }, h('label', { for: `${idp}-n` }, single ? (isStock ? 'Lots of 100 shares' : 'Contracts') : 'Spreads'), nIn),
       h('div', { class: 'ctl' }, h('label', { for: `${idp}-limit` }, single ? `Limit price${isStock ? ' per share' : ''} (blank = market)` : 'Net limit per spread (blank = market)'), limIn)),
+    summary,
     preview,
     h('div', { class: 'tool-actions' },
-      h('button', { class: 'btn primary', type: 'button', onclick: submit }, 'Send order'),
+      sendBtn,
       h('button', { class: 'btn', type: 'button', onclick: () => { t.legs.length = 0; onChange(); } }, 'Clear')));
   refresh();
   return { node, refresh };
@@ -223,7 +249,7 @@ function ticketView(t, { quoteFn, nameFn, onSubmit, onChange, idp }) {
 function pickLeg(ticket, leg, same) {
   const k = ticket.legs.findIndex(same);
   if (k >= 0) ticket.legs[k] = leg;
-  else if (ticket.legs.length && ticket.legs.length < 4) ticket.legs.push(leg);
+  else if (ticket.legs.length && ticket.legs.length < 4) { ticket.legs.push(leg); ticket.limit = ''; }
   else { ticket.legs = [leg]; ticket.n = 1; ticket.limit = ''; }
 }
 

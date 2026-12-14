@@ -623,6 +623,10 @@ a.mission-card:hover { border-color: var(--accent); }
 .fl-exps { flex-wrap: wrap; }
 .fl-hint { border-left: 3px solid var(--accent); padding-left: 10px; }
 .fl-alarm { background: color-mix(in srgb, var(--loss) 14%, transparent); color: var(--loss); border: 1px solid var(--loss); border-radius: 4px; padding: 8px 10px; font-weight: 700; font-size: 14px; }
+.fl-order-sum { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 12px 0 4px; }
+.fl-order-sum .fl-stat { min-width: 0; }
+.fl-order-sum .fl-stat.total { border-color: var(--ink-2); }
+.fl-order-sum .fl-stat b { font-size: 15px; }
 .fl-rowbtns { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
 .slap-toast { cursor: pointer; }
 .fl-resting { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
