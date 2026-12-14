@@ -180,7 +180,7 @@ The build refuses a Figure without either, and a Figure placed directly before a
 | `compare` | a few alternatives side by side (signed values allowed) | `series: [{name, tone}]`, `groups: [{label, values: […]}]`, `fmt`, `axisFmt` |
 | `exchange` | who gives what to whom: two parties and the cash, shares or options that pass between them, stage by stage | `left`, `right` (party names), `rows: [{label, tone, stages: [{title, flows: [{dir: 'right'\|'left', label, kind: 'cash'\|'shares'\|'option'\|'other'}], note}]}]` (up to 2 stages per row; keep flow labels under about 18 characters) |
 
-Formats (`fmt`, `axisFmt`, `x.fmt`, `y.fmt`): `usd`, `usd0`, `signed`, `strike`, `pct`, `pct1`, `num`, `num0`, `int`, `days`, `index`. Tones: `call` (always calls), `put` (always puts), `accent`, `gain`, `loss`, `ink`, `muted`, `s3`, `s4`, `warn`. Use `gain`/`loss` only for profit and loss, never as a series colour.
+Formats (`fmt`, `axisFmt`, `x.fmt`, `y.fmt`): `usd`, `usd0`, `signed`, `strike`, `pct`, `pct1`, `num`, `num0`, `int`, `days`, `index`. Tones: `call` (always calls), `put` (always puts), `accent`, `gain`, `loss`, `ink`, `muted`, `s3`, `s4`, `warn`; ladder zones also accept `neutral` (grey). Use `gain`/`loss` only for profit and loss, never as a series colour.
 
 ### Quiz
 
@@ -244,7 +244,8 @@ Advanced Lessons follow everything above, plus:
 
 - **Builds on.** Every Advanced Lesson lists what it assumes in its front matter: `builds_on: [core-05-gamma, advanced-01-ito]` (Lesson or Module ids). The page shows them as links above the Lesson. Nothing is locked.
 - **Derivations are complete and inline** (`:::derivation`), with every algebraic step shown and each new symbol defined at first use. State assumptions before using them. After a Derivation, check it numerically in a Worked Example against the library (e.g. a formula against `bs.price`, a tree against Black-Scholes).
-- **Length.** Up to about 2,500 words of body text where a Derivation needs it; split a Lesson rather than exceed that.
+- **Length.** Up to about 2,500 words of body text where a Derivation needs it; split a Lesson rather than exceed that. Advanced Modules may have up to 7 Lessons plus the Scenario Exercise.
+- **Stated results.** Where a result is quoted rather than derived (a theorem, a published formula), say so in the sentence that uses it and name its source.
 - **Notation.** \( S \) spot, \( K \) strike, \( T \) years to expiry, \( r \) rate, \( q \) dividend yield, \( \sigma \) volatility, \( N(\cdot) \) standard normal CDF, \( n(\cdot) \) its density, \( W_t \) Brownian motion, \( d_1, d_2 \) as in Black-Scholes. Use the same symbols as the Core Track's Black-Scholes Lesson (#core-04).
 - **Figures from the start**, at the density above. Derivation-heavy Lessons especially need them: paths, trees, distributions, surfaces, P&L decompositions.
 - **Scenario Exercises** are practitioner situations (a desk, a book of positions, a risk limit), still with graded choices.
