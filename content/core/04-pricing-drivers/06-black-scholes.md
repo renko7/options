@@ -90,8 +90,8 @@ ACME is at $100. The December 105 call has 30 days to run (\(T = 30/365\)), and 
 That matches the chain's theoretical value for the call, {{ usd(row.call.theo) }}, which sits between its bid of {{ usd(row.call.bid) }} and ask of {{ usd(row.call.ask) }}. The same inputs give the December 105 put at {{ usd(put) }}, and you can check that the two satisfy [put-call parity](#core-04-put-call-parity).
 :::
 
-```figure compare
-{ caption: `The call is a stock term minus a strike term: ${usd(sTerm)} of stock, less ${usd(kTerm)} of probable strike payment, leaves ${usd(sTerm - kTerm)}.`, alt: 'Bar chart: the stock term as a positive bar, the strike term as a negative bar, and the call price as their small difference.', fmt: 'usd', axisFmt: 'usd0', series: [{ name: 'December 105 call, per share', tone: 'call' }], groups: [{ label: 'Stock term', values: [sTerm] }, { label: 'Strike term', values: [-kTerm] }, { label: 'Call price', values: [sTerm - kTerm] }] }
+```figure flow
+{ caption: `The Worked Example as a chain of steps, per share. The six inputs give \\(d_1\\) and \\(d_2\\); the normal curve turns them into ${num(Nd1, 4)} and ${num(Nd2, 4)}; those scale a stock term (${usd(sTerm, 4)} of stock) and a strike term (${usd(kTerm, 4)} of probable strike payment); the call is the difference, ${usd(sTerm - kTerm)}, the chain's theoretical value.`, alt: `Flowchart: inputs S 100, K 105, 30 days, volatility ${pct(sig, 2)}; d1 ${num(g.d1, 4)} and d2 ${num(g.d2, 4)}; N(d1) ${num(Nd1, 4)} and N(d2) ${num(Nd2, 4)}; stock term ${usd(sTerm, 4)} minus strike term ${usd(kTerm, 4)}; call ${usd(sTerm - kTerm)}.`, steps: [{ label: 'Inputs', sub: `S $100, K 105, 30 days, σ ${pct(sig, 2)}, r 4%, q 2%` }, { label: 'd1 and d2', sub: `d1 = ${num(g.d1, 4)}, d2 = ${num(g.d2, 4)}` }, { label: 'Normal curve', sub: `N(d1) = ${num(Nd1, 4)}, N(d2) = ${num(Nd2, 4)}`, tone: 'accent' }, { label: 'Two terms', sub: `stock ${usd(sTerm, 4)}, strike ${usd(kTerm, 4)}` }, { label: `Call ${usd(sTerm - kTerm)}`, sub: `stock term − strike term; ${usd((sTerm - kTerm) * 100, 0)} a contract`, tone: 'call' }], perRow: 5 }
 ```
 
 
@@ -102,7 +102,7 @@ The formula reads like a sentence: *the call is worth some shares of stock, minu
 **\(N(d_2)\) is a probability.** In the model, it is the probability that the call finishes in the money, \(S_T > K\). The second term, \(K\,e^{-rT}N(d_2)\), is the strike you will have to pay at expiration, times the probability you will pay it, discounted to today. For the 105 call that probability is {{ pct(Nd2, 1) }}. For a put, the probability of finishing in the money is \(N(-d_2)\).
 
 ```figure line
-{ caption: `The model's spread of ACME prices on December 18, at ${pct(sig, 1)} volatility and growing at the risk-free rate. The share of outcomes to the right of the $105 strike is \\(N(d_2)\\) = ${pct(Nd2, 1)}.`, alt: 'Bell-shaped curve of possible ACME prices at the December expiration with the $105 strike marked; the area to its right is the probability of finishing in the money.', x: { min: 80, max: 128, fmt: 'strike', label: 'ACME price on Dec 18' }, y: { fmt: 'pct', label: 'Chance per $1 band', min: 0 }, series: [{ name: 'Risk-neutral distribution', tone: 's4', points: sG.map((s) => [s, rnPdf(s)]) }], marks: [{ x: 100, label: 'ACME today' }, { x: 105, label: `Strike 105: ${pct(Nd2, 1)} finish above` }] }
+{ caption: `The curve is the model's spread of ACME prices on December 18: the higher it is, the likelier that price. It assumes at ${pct(sig, 1)} volatility and growing at the risk-free rate. The share of outcomes to the right of the $105 strike is \\(N(d_2)\\) = ${pct(Nd2, 1)}.`, alt: 'Bell-shaped curve of possible ACME prices at the December expiration with the $105 strike marked; the area to its right is the probability of finishing in the money.', x: { min: 80, max: 128, fmt: 'strike', label: 'ACME price on Dec 18' }, y: { fmt: 'pct', label: 'Chance per $1 band', min: 0 }, series: [{ name: 'Risk-neutral distribution', tone: 's4', points: sG.map((s) => [s, rnPdf(s)]) }], marks: [{ x: 100, label: 'ACME today' }, { x: 105, label: `Strike 105: ${pct(Nd2, 1)} finish above` }] }
 ```
 
 
@@ -116,7 +116,7 @@ The formula reads like a sentence: *the call is worth some shares of stock, minu
 So \(N(d_1)\) and \(N(d_2)\) are not the same thing, and the gap between them, \(\sigma\sqrt{T}\), grows with volatility and time. For a call, delta is usually a little above the model's probability of finishing in the money. Traders often use delta as a quick probability estimate; it is a rough one, and roughest for long-dated, high-volatility options.
 
 ```figure line
-{ caption: `Delta and the risk-neutral chance of finishing in the money for an ACME 105 call, by time to expiration. At 30 days they are ${num(g.delta, 2)} and ${pct(Nd2, 0)}; at 394 days ${num(dAt(394), 2)} and ${pct(pAt(394), 0)}. The gap widens with time.`, alt: 'Two rising curves against days to expiration: delta above the probability of finishing in the money, with the gap growing for longer expirations.', x: { min: 0, max: 400, fmt: 'days', label: 'Days to expiration' }, y: { fmt: 'pct', label: 'Delta / probability', min: 0 }, series: [{ name: 'Delta', tone: 'call', points: dG.map((d) => [d, dAt(d)]) }, { name: 'Chance of finishing in the money', tone: 's4', dash: true, points: dG.map((d) => [d, pAt(d)]) }], marks: [{ x: 30, label: '30 days' }] }
+{ caption: `Blue is the delta of an ACME 105 call (ACME at $100), dashed purple the model's chance that it finishes in the money, \\(N(d_2)\\), for each time to expiration. At 30 days they are ${num(g.delta, 2)} and ${pct(Nd2, 0)}; at 394 days ${num(dAt(394), 2)} and ${pct(pAt(394), 0)}. The gap widens with time.`, alt: 'Two rising curves against days to expiration: delta above the probability of finishing in the money, with the gap growing for longer expirations.', x: { min: 0, max: 400, fmt: 'days', label: 'Days to expiration' }, y: { fmt: 'pct', label: 'Delta / probability', min: 0 }, series: [{ name: 'Delta', tone: 'call', points: dG.map((d) => [d, dAt(d)]) }, { name: 'Chance of finishing in the money', tone: 's4', dash: true, points: dG.map((d) => [d, pAt(d)]) }], dots: [{ x: 30, y: g.delta, tone: 'call' }, { x: 30, y: Nd2, tone: 's4', label: `30 days: delta ${num(g.delta, 2)}, chance ${pct(Nd2, 0)}`, anchor: 'start', below: true }, { x: 394, y: dAt(394), tone: 'call', label: `394 days: delta ${num(dAt(394), 2)}`, anchor: 'end', below: false }, { x: 394, y: pAt(394), tone: 's4', label: `chance ${pct(pAt(394), 0)}`, anchor: 'end', below: true }] }
 ```
 
 
@@ -131,6 +131,10 @@ The real-world probability uses the stock's actual expected return, which nobody
 | December 105 call, 30 days | {{ pct(pRN, 1) }} | {{ pct(pRW, 1) }} |
 | 394-day 120 call | {{ pct(lRN, 1) }} | {{ pct(lRW, 1) }} |
 
+```figure compare
+{ caption: `The table as bars: the chance each call finishes in the money, purple in the model's risk-neutral world (ACME grows at the 4% rate), green if ACME really grows at 10% a year. Over 30 days the two barely differ, ${pct(pRN, 1)} against ${pct(pRW, 1)}; over 394 days the 120 call's chance goes from ${pct(lRN, 1)} to ${pct(lRW, 1)}.`, alt: 'Bar chart of the probability of finishing in the money for the December 105 call and the 394-day 120 call, risk-neutral and real-world at 10% growth.', fmt: 'pct1', axisFmt: 'pct', series: [{ name: 'Risk-neutral (grows at 4%)', tone: 's4' }, { name: 'Real-world (grows at 10%)', tone: 's3' }], groups: [{ label: 'December 105 call, 30 days', values: [pRN, pRW] }, { label: '394-day 120 call', values: [lRN, lRW] }] }
+```
+
 Over 30 days the difference is small, because the stock's drift barely matters next to its volatility over a month. Over a year it is large. Two lessons follow. First, a probability shown on a broker's screen is the risk-neutral one, and for long-dated options it understates the chance of finishing in the money for a stock you expect to rise. Second, finishing in the money is not the same as making money: a call buyer also needs the stock to cover the premium. [Managing trades](#core-12) treats probability of profit properly.
 
 ## The assumptions, and where they fail
@@ -142,6 +146,11 @@ Black-Scholes is exact only in a world where:
 3. **You can trade continuously, without costs.** The formula's logic relies on rebalancing a stock hedge constantly. Real hedging happens in discrete steps and pays spreads; [Delta hedging and gamma scalping](#advanced-05) measures what that costs.
 4. **Rates and dividend yield are constant.** Real dividends are discrete, and rates change.
 5. **Exercise only at expiration.** ACME options are American. For most strikes this barely matters: the December 95 put is worth {{ usd(amer95, 3) }} American against {{ usd(euro95, 3) }} European. For a deep in-the-money put with a long life it can: the 394-day 130 put is worth {{ usd(amer) }} American against {{ usd(euro) }} European. Desks price American options with a tree model instead (the Advanced Track builds one).
+
+```figure compare
+{ caption: `What the model's European-only assumption misses, per contract: each bar is the American put's price minus the European put's, both at the chain's volatility. On the December 95 put it is ${usd((amer95 - euro95) * 100)}; on the deep in-the-money 394-day 130 put it is ${usd((amer - euro) * 100)}.`, alt: 'Bar chart of the early-exercise value per contract for the December 95 put, near zero, and the 394-day 130 put, much larger.', fmt: 'usd', axisFmt: 'usd0', series: [{ name: 'American minus European, per contract', tone: 'put' }], groups: [{ label: 'December 95 put (30 days)', values: [(amer95 - euro95) * 100] }, { label: '394-day 130 put', values: [(amer - euro) * 100] }] }
+```
+
 6. **Shares can be borrowed and shorted freely.** Hard-to-borrow stocks break this, as the [previous Lesson](#core-04-conversions-and-reversals) showed.
 
 :::practice Why everyone still uses it

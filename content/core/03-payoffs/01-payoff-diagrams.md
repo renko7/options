@@ -17,6 +17,8 @@ const putLegs = [{ kind: 'put', qty: 1, strike: 95, premium: pp }];
 const pbe = payoff.breakevens(putLegs)[0];
 const ps = payoff.summary(putLegs);
 const xsS = Array.from({ length: 81 }, (_, i) => 85 + i * 0.5);
+const g = (a, b, st = 0.5) => Array.from({ length: Math.round((b - a) / st) + 1 }, (_, i) => a + i * st);
+const sl = (k, t, qty) => [{ kind: t, qty, strike: k, premium: t === 'call' ? (qty > 0 ? row(k).call.ask : row(k).call.bid) : (qty > 0 ? row(k).put.ask : row(k).put.bid) }];
 const spreadLegs = [{ kind: 'call', qty: 1, strike: 100, premium: row(100).call.ask }, { kind: 'call', qty: -1, strike: 110, premium: row(110).call.bid }];
 ```
 
@@ -31,7 +33,7 @@ This Module is built around these diagrams. This Lesson shows how to read one an
 - The **zero line** separates profit (above) from loss (below). Where the P&L line crosses zero is a [[break-even]] price.
 
 ```figure payoff
-{ caption: `The three answers on one picture: the flat line is the most you can lose (${usd(prem * 100)}), the dot is the break-even (${usd(be)}), and the line still rising at the right edge means the gain has no cap.`, alt: `Payoff diagram of one long ACME December 105 call: flat at a loss of ${usd(prem * 100)} up to $105, then rising $100 per dollar, crossing zero at ${usd(be)}.`, legs: callLegs, range: [85, 125] }
+{ caption: `The three answers on one picture, for one ACME December 105 call bought at ${usd(prem)}. The horizontal axis is ACME's price at expiration, the vertical axis your P&L in dollars, and the line your P&L at each price; green shading is profit, red loss. The flat part is the most you can lose, ${usd(prem * 100)}; the dot on the zero line is the break-even, ${usd(be)}; the line still rising at the right edge means the gain has no cap (already ${signedUsd(payoff.pnlAtExpiry(callLegs, 125), 0)} at $125).`, alt: `Payoff diagram of one long ACME December 105 call: flat at a loss of ${usd(prem * 100)} up to $105, then rising $100 per dollar, crossing zero at ${usd(be)}, and at ${usd(payoff.pnlAtExpiry(callLegs, 125))} at $125.`, legs: callLegs, range: [85, 125], ymin: -700, dots: [{ x: 88, y: -prem * 100, label: `Most you can lose: ${signedUsd(-prem * 100, 0)}`, tone: 'loss', below: true, anchor: 'start' }, { x: 123, y: payoff.pnlAtExpiry(callLegs, 123), label: `No cap: ${signedUsd(payoff.pnlAtExpiry(callLegs, 123), 0)} at $123 and rising`, tone: 'gain', below: false, anchor: 'end' }] }
 ```
 
 
@@ -42,14 +44,14 @@ Strictly, a *payoff* is what the position is worth at expiration, and P&L is pay
 If you buy 100 ACME shares at $100, your P&L at any price \(S\) is \((S - 100) \times 100\). That is a straight line through $100 with a slope of $100 per dollar: at $110 you make {{ usd(payoff.pnlAtExpiry(stockLegs, 110), 0) }}, at $90 you lose {{ usd(-payoff.pnlAtExpiry(stockLegs, 90), 0) }}. There is no kink and no cap in either direction (down to zero, where the loss is the full {{ usd(10000, 0) }}).
 
 ```figure payoff
-{ caption: 'Owning 100 shares bought at $100 is a straight line: $100 gained or lost for every $1 ACME moves.', alt: 'Payoff diagram of 100 ACME shares bought at $100: a straight line crossing zero at $100.', legs: stockLegs, range: [80, 120], spot: false }
+{ caption: `Owning 100 shares bought at $100 is a straight line through the break-even at $100: $100 gained or lost for every $1 ACME moves, with no kink. At $110 you make ${signedUsd(payoff.pnlAtExpiry(stockLegs, 110), 0)}; at $90 you lose ${usd(-payoff.pnlAtExpiry(stockLegs, 90), 0)}.`, alt: 'Payoff diagram of 100 ACME shares bought at $100: a straight line crossing zero at $100, with $110 at +$1,000 and $90 at −$1,000 marked.', legs: stockLegs, range: [80, 120], spot: false, dots: [{ x: 110, y: payoff.pnlAtExpiry(stockLegs, 110), label: `ACME $110: ${signedUsd(payoff.pnlAtExpiry(stockLegs, 110), 0)}`, tone: 'gain', below: true, anchor: 'start' }, { x: 90, y: payoff.pnlAtExpiry(stockLegs, 90), label: `ACME $90: ${signedUsd(payoff.pnlAtExpiry(stockLegs, 90), 0)}`, tone: 'loss', below: false, anchor: 'end' }] }
 ```
 
 
 Options bend that line. An option's value at expiration is its intrinsic value, and intrinsic value is zero on one side of the strike and grows dollar for dollar on the other. So every option contributes a line with one kink, at its strike. That kink is the whole point.
 
 ```figure line
-{ caption: 'A 105 call at expiration is worth nothing below $105 and $1 more for every $1 above it. Every option line has this one kink, at its strike.', alt: 'Line chart of a 105 call value at expiration: zero up to $105, then rising one for one.', x: { min: 85, max: 125, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', label: 'Call value per share', zero: true }, series: [{ name: '105 call value', tone: 'call', points: xsS.map((x) => [x, Math.max(x - 105, 0)]).concat([[125, 20]]) }], marks: [{ x: 105, label: 'Strike $105' }] }
+{ caption: 'The blue line is what a 105 call is worth per share at expiration, its intrinsic value, before subtracting what you paid. It is worth nothing anywhere below $105 ($0 at $95) and $1 more for every $1 above it ($10 at $115). Every option line has this one kink, at its strike.', alt: 'Line chart of a 105 call value at expiration: zero up to $105, then rising one for one.', x: { min: 85, max: 125, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', label: 'Call value per share', zero: true }, series: [{ name: '105 call value', tone: 'call', points: xsS.map((x) => [x, Math.max(x - 105, 0)]).concat([[125, 20]]) }], marks: [{ x: 105, label: 'Strike $105' }], dots: [{ x: 95, y: 0, label: 'ACME $95: worth $0', tone: 'call', below: false, anchor: 'middle' }, { x: 115, y: 10, label: 'ACME $115: worth $10', tone: 'call', below: true, anchor: 'start' }] }
 ```
 
 
@@ -73,6 +75,10 @@ You buy one December 105 call at the ask, {{ usd(prem) }}, paying {{ usd(prem * 
 **Step 5: read the extremes.** The worst case is the flat part, a loss of {{ usd(prem * 100) }}. The best case is unlimited, because the line keeps rising.
 :::
 
+```figure line
+{ caption: `The table drawn out. Blue is the P&L of the December 105 call bought at ${usd(prem)}, dashed black the comparison column, 100 shares bought at $100. Each dot is a row of the table: the call is flat at ${signedUsd(-prem * 100, 0)} up to the $105 strike, breaks even at ${usd(be)} and then rises parallel to the shares, ${signedUsd(payoff.pnlAtExpiry(callLegs, 110), 0)} at $110 and ${signedUsd(payoff.pnlAtExpiry(callLegs, 120), 0)} at $120. The shares lose ${usd(1000, 0)} at $90 but make ${signedUsd(2000, 0)} at $120.`, alt: `Two P&L lines at expiration from $88 to $128: the call flat at ${signedUsd(-prem * 100)} to $105, then rising; 100 shares a straight line through $100. Dots at the table's prices.`, height: 380, x: { min: 88, max: 128, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true, min: -1800 }, series: [{ name: 'One December 105 call', tone: 'call', points: g(88, 128).map((x) => [x, payoff.pnlAtExpiry(callLegs, x)]) }, { name: '100 shares at $100', tone: 'ink', dash: true, points: g(88, 128).map((x) => [x, payoff.pnlAtExpiry(stockLegs, x)]) }], marks: [{ x: 105, label: 'Strike $105' }], dots: [{ x: 88.5, y: payoff.pnlAtExpiry(callLegs, 88.5), label: `Call ${signedUsd(-prem * 100, 0)}`, tone: 'call', below: true, anchor: 'start', dy: -4 }, { x: be, y: 0, label: `Break-even ${usd(be)}`, tone: 'ink', below: true, anchor: 'start' }, { x: 110, y: payoff.pnlAtExpiry(callLegs, 110), label: `${signedUsd(payoff.pnlAtExpiry(callLegs, 110), 0)}`, tone: 'call', below: false, anchor: 'end' }, { x: 120, y: payoff.pnlAtExpiry(callLegs, 120), label: `Call ${signedUsd(payoff.pnlAtExpiry(callLegs, 120), 0)}`, tone: 'call', below: true, anchor: 'start' }, { x: 90, y: -1000, label: `Shares ${signedUsd(-1000, 0)}`, tone: 'ink', below: true, anchor: 'start' }, { x: 120, y: 2000, label: `Shares ${signedUsd(2000, 0)}`, tone: 'ink', below: false, anchor: 'end' }] }
+```
+
 ```figure ladder
 { caption: `The same call as zones on a price line: below the strike you lose all ${usd(prem * 100)}, between the strike and the break-even you lose part of it, above ${usd(be)} you profit.`, alt: `Price ladder for the December 105 call: full loss below $105, partial loss from $105 to ${usd(be)}, profit above.`, min: 95, max: 115, points: [{ x: 100, label: 'ACME today', tone: 'muted' }, { x: 105, label: 'Strike', tone: 'call' }, { x: be, label: 'Break-even', tone: 'ink' }], zones: [{ to: 105, label: 'Lose the premium', tone: 'loss' }, { from: 105, to: be, label: 'Lose part', tone: 'warn' }, { from: be, label: 'Profit', tone: 'gain' }] }
 ```
@@ -89,8 +95,16 @@ These hold for every position made of options and stock, at expiration:
 3. **Quantities scale everything.** Two contracts double every P&L number on the vertical axis but leave the break-even where it is.
 4. **The ends tell you the risk.** If the line still slopes upward on the far right, profit is unlimited; if it slopes downward there, loss is unlimited. On the far left the stock can only fall to zero, so losses there are always finite.
 
+```figure payoffs
+{ caption: 'Rule 2 as four pictures: one contract of each basic leg on the December 100 strike, P&L at expiration from $85 to $115. Each panel is one leg; its notes give the slope on each side of the strike. A long call adds +$100 per $1 above the strike and nothing below; a short call is the reverse sign; a long put adds −$100 per $1 below the strike (it gains as ACME falls); a short put adds +$100 below. Add these slopes region by region and you have the shape of any combination.', alt: 'Four small payoff charts on the 100 strike: long call rising above $100, short call falling above $100, long put rising as ACME falls below $100, short put falling below $100.', cols: 2, panels: [
+  { title: 'Long call', tone: 'call', legs: sl(100, 'call', 1), range: [85, 115], openTop: true, notes: ['Below $100: slope 0', 'Above $100: +$100 per $1'] },
+  { title: 'Short call', tone: 'call', legs: sl(100, 'call', -1), range: [85, 115], openBottom: true, notes: ['Below $100: slope 0', 'Above $100: −$100 per $1'] },
+  { title: 'Long put', tone: 'put', legs: sl(100, 'put', 1), range: [85, 115], notes: ['Below $100: −$100 per $1 (gains as ACME falls)', 'Above $100: slope 0'] },
+  { title: 'Short put', tone: 'put', legs: sl(100, 'put', -1), range: [85, 115], notes: ['Below $100: +$100 per $1 (loses as ACME falls)', 'Above $100: slope 0'] } ] }
+```
+
 ```figure payoff
-{ caption: 'Rule 1 in action: long the December 100 call and short the 110 call. The line bends only at the two strikes, rises $100 per dollar between them, and is flat outside them.', alt: 'Payoff diagram of a 100/110 call spread: flat loss below $100, rising between $100 and $110, flat profit above $110.', legs: spreadLegs, range: [85, 125], marks: [{ x: 110, label: 'Strike $110' }] }
+{ caption: `Rule 1 in action: long the December 100 call at ${usd(spreadLegs[0].premium)} and short the 110 call at ${usd(spreadLegs[1].premium)}. The line bends only at the two strikes: flat at ${signedUsd(payoff.extremes(spreadLegs).maxLoss, 0)} below $100, rising $100 per dollar between the strikes, and flat again at ${signedUsd(payoff.extremes(spreadLegs).maxProfit, 0)} above $110.`, alt: 'Payoff diagram of a 100/110 call spread: flat loss below $100, rising between $100 and $110, flat profit above $110.', legs: spreadLegs, range: [85, 125], ymin: -650, ymax: 1000, marks: [{ x: 110, label: 'Strike $110' }], dots: [{ x: 100, y: payoff.extremes(spreadLegs).maxLoss, label: `Bends at $100: ${signedUsd(payoff.extremes(spreadLegs).maxLoss, 0)}`, tone: 'loss', below: true, anchor: 'end' }, { x: 110, y: payoff.extremes(spreadLegs).maxProfit, label: `Bends at $110: ${signedUsd(payoff.extremes(spreadLegs).maxProfit, 0)}`, tone: 'gain', below: false, anchor: 'start' }] }
 ```
 
 
@@ -103,8 +117,8 @@ You buy one December 95 put at {{ usd(pp) }}, paying {{ usd(pp * 100) }}.
 - The best case is ACME at zero: {{ usd(ps.maxProfit) }}. The worst case is the flat part, {{ usd(-ps.maxLoss) }}.
 :::
 
-```figure ladder
-{ caption: `A put turns the zones around: the profit zone is below the break-even, ${usd(pbe)}.`, alt: `Price ladder for the December 95 put: profit below ${usd(pbe)}, partial loss up to $95, full loss above.`, min: 85, max: 105, points: [{ x: pbe, label: 'Break-even', tone: 'ink' }, { x: 95, label: 'Strike', tone: 'put' }, { x: 100, label: 'ACME today', tone: 'muted' }], zones: [{ to: pbe, label: 'Profit', tone: 'gain' }, { from: pbe, to: 95, label: 'Lose part', tone: 'warn' }, { from: 95, label: 'Lose the premium', tone: 'loss' }] }
+```figure payoff
+{ caption: `The December 95 put drawn from the example. The line is your P&L at expiration: flat at ${signedUsd(-pp * 100, 0)} from $95 up (the worst case), crossing zero at the ${usd(pbe)} break-even, and rising $100 for every $1 ACME falls below that, to ${signedUsd(payoff.pnlAtExpiry(putLegs, 85), 0)} at $85. The zones are the call's turned around: the profit is on the left.`, alt: `Payoff of one long ACME December 95 put: flat loss of ${usd(pp * 100)} above $95, break-even ${usd(pbe)}, ${signedUsd(payoff.pnlAtExpiry(putLegs, 85))} at $85.`, legs: putLegs, range: [80, 110], ymin: -650, dots: [{ x: 85, y: payoff.pnlAtExpiry(putLegs, 85), label: `ACME $85: ${signedUsd(payoff.pnlAtExpiry(putLegs, 85), 0)}`, tone: 'gain', below: false, anchor: 'start' }, { x: 104, y: -pp * 100, label: `At or above $95: ${signedUsd(-pp * 100, 0)}`, tone: 'loss', below: true, anchor: 'end' }] }
 ```
 
 

@@ -23,6 +23,8 @@ const cAtV = (v) => bs.price({ S: 100, K: 100, T: 30 / 365, r: RATE, q: ACME.q, 
 const vegaAt = (d) => bs.greeks({ S: 100, K: 100, T: d / 365, r: RATE, q: ACME.q, sigma: smileIV(ACME, 100, d / 365), type: 'call' }).vega;
 const dG4 = Array.from({ length: 80 }, (_, i) => 2 + i * 5).filter((d) => d <= 394).concat([394]);
 const rhoAt = (d, type) => bs.greeks({ S: 100, K: 100, T: d / 365, r: RATE, q: ACME.q, sigma: smileIV(ACME, 100, d / 365), type }).rho;
+const ivG = Array.from({ length: 25 }, (_, i) => -0.06 + i * 0.005);
+const crushAt = (legs, x) => payoff.pnlAt(legs, 100, 0, { ...env, ivShift: x });
 const leapMove = { delta: leapC.delta * 5 * 100, vega: -leapC.vega * 4 * 100 };
 ```
 
@@ -35,7 +37,7 @@ Delta, gamma and theta describe what happens as the stock moves and the clock ru
 The ACME December 100 call has a vega of {{ usd(c100.vega, 4) }}. If implied volatility rises from {{ pct(c100.iv, 0) }} to {{ pct(c100.iv + 0.02, 0) }}, with the stock and time unchanged, vega predicts a gain of 2 × {{ usd(c100.vega, 4) }} = {{ usd(2 * c100.vega, 3) }}; repricing gives {{ usd(up2 - c100.theo, 3) }}. For at-the-money options the price is close to linear in volatility, so vega estimates are good over several points.
 
 ```figure line
-{ caption: `The December 100 call's price against implied volatility: almost a straight line, rising about ${usd(c100.vega)} per point. From ${pct(c100.iv, 0)} to ${pct(c100.iv + 0.02, 0)} the call gains ${usd(up2 - c100.theo, 3)}.`, alt: 'Nearly straight line of the December 100 call price against implied volatility from 15% to 45%, with dots at the current volatility and two points higher.', x: { min: 0.15, max: 0.45, fmt: 'pct', label: 'Implied volatility' }, y: { fmt: 'usd', label: 'Call price per share' }, series: [{ name: 'December 100 call', tone: 'call', points: vG.map((v) => [v, cAtV(v)]) }], dots: [{ x: c100.iv, y: c100.theo, label: `${pct(c100.iv, 0)}: ${usd(c100.theo)}`, anchor: 'end', below: false }, { x: c100.iv + 0.02, y: up2, label: `${pct(c100.iv + 0.02, 0)}: ${usd(up2)}`, anchor: 'start', below: true }] }
+{ caption: `Blue is the December 100 call's price at each implied volatility, with ACME at $100 and 30 days left: almost a straight line, rising about ${usd(c100.vega)} per point. From ${pct(c100.iv, 0)} to ${pct(c100.iv + 0.02, 0)} the call gains ${usd(up2 - c100.theo, 3)}.`, alt: 'Nearly straight line of the December 100 call price against implied volatility from 15% to 45%, with dots at the current volatility and two points higher.', x: { min: 0.15, max: 0.45, fmt: 'pct', label: 'Implied volatility' }, y: { fmt: 'usd', label: 'Call price per share' }, series: [{ name: 'December 100 call', tone: 'call', points: vG.map((v) => [v, cAtV(v)]) }], dots: [{ x: c100.iv, y: c100.theo, label: `${pct(c100.iv, 0)}: ${usd(c100.theo)}`, anchor: 'end', below: false }, { x: c100.iv + 0.02, y: up2, label: `${pct(c100.iv + 0.02, 0)}: ${usd(up2)}`, anchor: 'start', below: true }] }
 ```
 
 
@@ -54,7 +56,7 @@ Across strikes, at 30 days, from the chain:
 Vega peaks at the money and falls off on both sides: deep in-the-money and far out-of-the-money options have little time value, and volatility only affects time value.
 
 ```figure compare
-{ caption: `Vega of the 30-day calls by strike, per contract per vol point: ${usd(row(30, 100).call.vega * 100)} at the money, ${usd(row(30, 80).call.vega * 100)} at 80 and ${usd(row(30, 120).call.vega * 100)} at 120.`, alt: 'Bar chart of 30-day call vega across strikes from 80 to 120, peaking at the 100 strike.', fmt: 'usd', axisFmt: 'usd0', series: [{ name: 'Vega per contract', tone: 'accent' }], groups: strikes.map((k) => ({ label: `${k}`, values: [row(30, k).call.vega * 100] })) }
+{ caption: `Each bar is a 30-day ACME call's vega per contract: what one more vol point adds to it, with ACME at $100. It is ${usd(row(30, 100).call.vega * 100)} at the money, ${usd(row(30, 80).call.vega * 100)} at 80 and ${usd(row(30, 120).call.vega * 100)} at 120.`, alt: 'Bar chart of 30-day call vega across strikes from 80 to 120, peaking at the 100 strike.', fmt: 'usd', axisFmt: 'usd0', series: [{ name: 'Vega per contract', tone: 'accent' }], groups: strikes.map((k) => ({ label: `${k}`, values: [row(30, k).call.vega * 100] })) }
 ```
 
 
@@ -65,7 +67,7 @@ Across expirations, at the money:
 | Vega of the 100 call | {{ dtes.map((d) => usd(row(d, 100).call.vega, 4)).join(' | ') }} |
 
 ```figure line
-{ caption: `At-the-money vega against time to expiration, per contract: it climbs quickly at first and then flattens, like \\(\\sqrt{T}\\). ${usd(vegaAt(9) * 100)} at 9 days, ${usd(vegaAt(394) * 100)} at 394.`, alt: 'Curve of at-the-money call vega per contract against days to expiration, rising steeply at short maturities and flattening at long ones.', x: { min: 0, max: 400, fmt: 'days', label: 'Days to expiration' }, y: { fmt: 'usd0', label: 'Vega per contract', zero: true }, series: [{ name: '100 call vega', tone: 'accent', points: [[0, 0]].concat(dG4.map((d) => [d, vegaAt(d) * 100])) }], dots: [{ x: 9, y: vegaAt(9) * 100, label: `9 days: ${usd(vegaAt(9) * 100)}`, anchor: 'start', below: true }, { x: 394, y: vegaAt(394) * 100, label: `394 days: ${usd(vegaAt(394) * 100)}`, anchor: 'end', below: false }] }
+{ caption: `The line is the vega per contract of an at-the-money ACME 100 call at each time to expiration: it climbs quickly at first and then flattens, like \\(\\sqrt{T}\\). ${usd(vegaAt(9) * 100)} at 9 days, ${usd(vegaAt(394) * 100)} at 394.`, alt: 'Curve of at-the-money call vega per contract against days to expiration, rising steeply at short maturities and flattening at long ones.', x: { min: 0, max: 400, fmt: 'days', label: 'Days to expiration' }, y: { fmt: 'usd0', label: 'Vega per contract', zero: true }, series: [{ name: '100 call vega', tone: 'accent', points: [[0, 0]].concat(dG4.map((d) => [d, vegaAt(d) * 100])) }], dots: [{ x: 9, y: vegaAt(9) * 100, label: `9 days: ${usd(vegaAt(9) * 100)}`, anchor: 'start', below: true }, { x: 394, y: vegaAt(394) * 100, label: `394 days: ${usd(vegaAt(394) * 100)}`, anchor: 'end', below: false }] }
 ```
 
 
@@ -84,8 +86,8 @@ You buy 5 at-the-money ACME calls, either the December 100s (30 days) at {{ usd(
 If your view is about the *stock*, longer-dated options expose you to more volatility risk per contract. If your view is about *volatility* itself, longer-dated options are the cleaner way to express it, because they have more vega relative to their gamma and theta.
 :::
 
-```figure compare
-{ caption: `Five calls each way. The March position carries ${usd(mar.vega * 500)} of vega per point against ${usd(dec.vega * 500)} for the December, so the same 3-point drop costs it ${usd(-marCrush)} instead of ${usd(-decCrush)}.`, alt: 'Grouped bar chart: vega per point and loss from a 3-point fall in implied volatility, for five December and five March 100 calls.', fmt: 'signed', axisFmt: 'usd0', series: [{ name: 'Vega per vol point', tone: 'accent' }, { name: 'P&L if IV falls 3 points', tone: 'loss' }], groups: [{ label: '5 December 100 calls', values: [dec.vega * 500, decCrush] }, { label: '5 March 100 calls', values: [mar.vega * 500, marCrush] }] }
+```figure line
+{ caption: `Profit or loss on the evening of the trade if implied volatility moves and ACME stays at $100: blue is the five December 100 calls, purple the five March 100 calls. Each line's slope is the position's vega, ${usd(dec.vega * 500)} a point for the December and ${usd(mar.vega * 500)} for the March, so the same 3-point drop costs the March calls ${usd(-marCrush)} and the December calls ${usd(-decCrush)}.`, alt: 'Two straight lines of P&L against the change in implied volatility from minus 6 to plus 6 points: the March calls steeper than the December calls, with dots at minus 3 points.', x: { min: -0.06, max: 0.06, fmt: 'pct', label: 'Change in implied volatility (points)' }, y: { fmt: 'usd0', label: 'P&L, five calls', zero: true }, series: [{ name: '5 December 100 calls (30 days)', tone: 'call', points: ivG.map((x) => [x, crushAt(decLegs, x)]) }, { name: '5 March 100 calls (121 days)', tone: 's4', points: ivG.map((x) => [x, crushAt(marLegs, x)]) }], marks: [{ x: -0.03, label: 'IV falls 3 points' }], dots: [{ x: -0.03, y: decCrush, tone: 'call', label: `December: ${signedUsd(decCrush, 0)}`, anchor: 'start', below: false }, { x: -0.03, y: marCrush, tone: 's4', label: `March: ${signedUsd(marCrush, 0)}`, anchor: 'start', below: true }] }
 ```
 
 
@@ -98,7 +100,7 @@ A 3-point move across every expiration, as in the example, is a simplification. 
 [[Rho]] is the change in an option's price when the risk-free rate rises by one percentage point. Calls have positive rho (a higher rate raises the forward and the value of delaying payment of the strike) and puts have negative rho.
 
 ```figure line
-{ caption: `Rho of the ACME 100 call and put against time to expiration, per contract per rate point: both grow almost in a straight line with time, reaching ${signedUsd(leapC.rho * 100)} and ${signedUsd(leapP.rho * 100)} for the LEAPS.`, alt: 'Two nearly straight lines against days to expiration: call rho rising above zero and put rho falling below zero.', x: { min: 0, max: 400, fmt: 'days', label: 'Days to expiration' }, y: { fmt: 'usd0', label: 'Rho per contract', zero: true }, series: [{ name: 'Call rho', tone: 'call', points: [[0, 0]].concat(dG4.map((d) => [d, rhoAt(d, 'call') * 100])) }, { name: 'Put rho', tone: 'put', points: [[0, 0]].concat(dG4.map((d) => [d, rhoAt(d, 'put') * 100])) }] }
+{ caption: `Blue is the rho of an ACME 100 call, orange the 100 put's, per contract per rate point, at each time to expiration: both grow almost in a straight line with time, reaching ${signedUsd(leapC.rho * 100)} and ${signedUsd(leapP.rho * 100)} for the LEAPS.`, alt: 'Two nearly straight lines against days to expiration: call rho rising above zero and put rho falling below zero.', x: { min: 0, max: 400, fmt: 'days', label: 'Days to expiration' }, y: { fmt: 'usd0', label: 'Rho per contract', zero: true, min: -80 }, series: [{ name: 'Call rho', tone: 'call', points: [[0, 0]].concat(dG4.map((d) => [d, rhoAt(d, 'call') * 100])) }, { name: 'Put rho', tone: 'put', points: [[0, 0]].concat(dG4.map((d) => [d, rhoAt(d, 'put') * 100])) }], dots: [{ x: 30, y: decC.rho * 100, tone: 'call', label: `30 days: ${signedUsd(decC.rho * 100)}`, anchor: 'start', below: false }, { x: 394, y: leapC.rho * 100, tone: 'call', label: `LEAPS call ${signedUsd(leapC.rho * 100)}`, anchor: 'end', below: false }, { x: 394, y: leapP.rho * 100, tone: 'put', label: `LEAPS put ${signedUsd(leapP.rho * 100)}`, anchor: 'end', below: true }] }
 ```
 
 
@@ -114,8 +116,8 @@ Rho grows roughly in proportion to time (not its square root), because the rate 
 A Learner who buys LEAPS calls "as a stock replacement" often watches the stock rise and the calls lag. The reason is usually vega: if implied volatility falls a few points, a long-dated option's large vega takes back much of what delta earned. Before buying long-dated options, check vega × a plausible change in implied volatility alongside delta × a plausible move in the stock.
 :::
 
-```figure compare
-{ caption: `One LEAPS 100 call contract: a $5 rise in ACME earns about ${usd(leapMove.delta, 0)} through delta, but a 4-point fall in implied volatility takes back ${usd(-leapMove.vega, 0)} through vega, leaving ${signedUsd(leapMove.delta + leapMove.vega, 0)}.`, alt: 'Bar chart for one LEAPS call: a gain from the stock rising $5, a loss from implied volatility falling 4 points, and a smaller net.', fmt: 'signed', axisFmt: 'usd0', series: [{ name: 'One 394-day 100 call', tone: 'call' }], groups: [{ label: 'ACME +$5 (delta)', values: [leapMove.delta] }, { label: 'IV −4 points (vega)', values: [leapMove.vega] }, { label: 'Net', values: [leapMove.delta + leapMove.vega] }] }
+```figure flow
+{ caption: `The warning in numbers, for one 394-day 100 call contract, using its Greeks. A $5 rise in ACME earns about ${usd(leapMove.delta, 0)} through delta (${num(leapC.delta, 2)} × $5 × 100). A 4-point fall in implied volatility takes back about ${usd(-leapMove.vega, 0)} through vega (${usd(leapC.vega, 2)} × 4 × 100). The stock rose 5% and the call kept only ${signedUsd(leapMove.delta + leapMove.vega, 0)}.`, alt: `Flowchart: one LEAPS call bought at ${usd(leapC.price * 100, 0)}; ACME up $5 adds about ${usd(leapMove.delta, 0)}; implied volatility down 4 points takes about ${usd(-leapMove.vega, 0)}; net ${signedUsd(leapMove.delta + leapMove.vega, 0)}.`, steps: [{ label: `Buy at ${usd(leapC.price * 100, 0)}`, sub: `394-day 100 call, delta ${num(leapC.delta, 2)}, vega ${usd(leapC.vega * 100, 0)}`, tone: 'call' }, { label: `ACME +$5: ${signedUsd(leapMove.delta, 0)}`, sub: 'delta × $5 × 100', tone: 'gain' }, { label: `IV −4 pts: ${signedUsd(leapMove.vega, 0)}`, sub: 'vega × 4 × 100', tone: 'loss' }, { label: `Net ${signedUsd(leapMove.delta + leapMove.vega, 0)}`, sub: 'right on the stock, small gain', tone: 'accent' }], perRow: 4 }
 ```
 
 

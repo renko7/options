@@ -23,6 +23,8 @@ const gapLoss = 0.5 * -g.gamma * gap * gap - g.theta;
 const within = rets.filter((x) => Math.abs(x - mean) <= dailySd).length;
 const edgeAt = (s) => 0.5 * -g.gamma * 100 * 100 * (iv * iv - s * s) / 365;
 const rvG = Array.from({ length: 41 }, (_, i) => 0.10 + i * 0.01);
+const premium10 = (row.call.theo + row.put.theo) * 1000;
+const iMin = closes.indexOf(Math.min(...closes)), iMax = closes.indexOf(Math.max(...closes));
 const cum = Array.from({ length: 31 }, (_, d) => d < 20 ? d * edge : d * edge - gapLoss - edge);
 ```
 
@@ -37,6 +39,10 @@ The recipe has three steps.
 3. **Annualize.** Multiply by \(\sqrt{252}\), the square root of the number of trading days in a year. This is the square-root-of-time rule from [Time value and decay](#core-04-time-value): daily variances add, so a year's standard deviation is the daily one times the square root of the number of days.
 
 \[ \sigma_{\text{realized} } = \sqrt{252} \times \sqrt{\frac{1}{n-1}\sum_{t=1}^{n} (R_t - \bar R)^2} \]
+
+```figure flow
+{ caption: `The recipe with the numbers from the Worked Example below. ${int(n + 1)} closing prices give ${int(n)} daily log returns; their sample standard deviation is ${pct(dailySd, 2)} a day; times √252 that is ${pct(rv, 1)} a year, the realized volatility to set beside the options' ${pct(iv, 0)} implied.`, alt: `Flowchart: ${int(n + 1)} closes; ${int(n)} daily log returns; daily standard deviation ${pct(dailySd, 2)}; times the square root of 252 gives ${pct(rv, 1)} realized volatility.`, steps: [{ label: `${int(n + 1)} closes`, sub: 'ACME, last 21 trading days' }, { label: `${int(n)} daily returns`, sub: 'ln(today ÷ yesterday)' }, { label: `Daily SD ${pct(dailySd, 2)}`, sub: `sample standard deviation, ÷ ${int(n - 1)}` }, { label: `Realized ${pct(rv, 1)}`, sub: `× √252; implied is ${pct(iv, 0)}`, tone: 'accent' }], perRow: 4 }
+```
 
 :::example ACME's last 21 closes
 Here are ACME's closing prices over the last 21 trading days, ending today at $100.00, and the daily log returns:
@@ -55,7 +61,7 @@ So over the last month ACME has moved like a stock with {{ pct(rv, 1) }} volatil
 :::
 
 ```figure line
-{ caption: `ACME's last 21 closes: a wander between ${usd(Math.min(...closes))} and ${usd(Math.max(...closes))} that starts and ends at $100. Measured day to day, those swings come to ${pct(rv, 1)} realized volatility, against ${pct(iv, 0)} implied.`, alt: 'Line chart of ACME closing prices over 21 trading days, moving between about $97 and $103 and ending at $100.', x: { min: 0, max: 20, fmt: 'num0', label: 'Trading day' }, y: { fmt: 'usd' }, series: [{ name: 'ACME close', tone: 's4', points: closes.map((c, i) => [i, c]) }] }
+{ caption: `The purple line is ACME's closing price on each of the last 21 trading days: a wander between ${usd(Math.min(...closes))} and ${usd(Math.max(...closes))} that starts and ends at $100. Measured day to day, those swings come to ${pct(rv, 1)} realized volatility, against ${pct(iv, 0)} implied.`, alt: 'Line chart of ACME closing prices over 21 trading days, moving between about $97 and $103 and ending at $100.', x: { min: 0, max: 20, fmt: 'num0', label: 'Trading day' }, y: { fmt: 'usd', min: 96.8 }, series: [{ name: 'ACME close', tone: 's4', points: closes.map((c, i) => [i, c]) }], dots: [{ x: 0, y: closes[0], tone: 's4' }, { x: iMin, y: closes[iMin], tone: 'loss', label: `Low ${usd(closes[iMin])}`, below: true }, { x: iMax, y: closes[iMax], tone: 'gain', label: `High ${usd(closes[iMax])}`, below: false }, { x: 20, y: closes[20], tone: 's4' }] }
 ```
 
 ```figure line
@@ -85,6 +91,13 @@ If implied volatility were a fair forecast, it would be too high about half the 
 
 It exists for the same reason insurance premiums exceed the average claim. Investors want protection against crashes and pay for it, mostly by buying index puts. Whoever sells that protection takes on a risk that is small most days and enormous on a few, and demands to be paid for it. The premium is larger for index options than for single stocks, and it is not guaranteed: in a crash, realized volatility can exceed the implied volatility sold weeks earlier many times over.
 
+```figure exchange
+{ caption: `The insurance relationship, using the Worked Example below: 10 ACME December 100 straddles sold at ${pct(iv, 0)} implied, and delta-hedged by the seller. The buyer pays ${usd(premium10, 0)} up front for protection against big moves. On an ordinary day, with ACME moving at ${pct(rv, 1)}, the seller comes out about ${usd(edge, 0)} ahead; on a day ACME gaps ${usd(gap, 0)}, the seller loses about ${usd(gapLoss, 0)}, roughly ${num(gapLoss / edge, 0)} ordinary days' edge.`, alt: `Exchange diagram. At the sale: the protection buyer pays the seller ${usd(premium10, 0)} and receives 10 straddles. Ordinary day: the seller gains about ${usd(edge, 0)}. Gap day: the seller loses about ${usd(gapLoss, 0)} to the buyer.`, left: 'Protection buyer', leftSub: ['long 10 straddles', 'long gamma'], right: 'Option seller', rightSub: ['short, hedged', 'short gamma'], repeatTitles: true, rows: [
+  { stages: [{ title: `The sale, at ${pct(iv, 0)} implied volatility`, flows: [{ dir: 'right', label: `premium ${usd(premium10, 0)}`, kind: 'cash' }, { dir: 'left', label: '10 December 100 straddles', kind: 'option' }] }] },
+  { stages: [{ title: `An ordinary day, ACME moving at ${pct(rv, 1)}`, flows: [{ dir: 'right', label: `time decay outruns hedging gains: about ${usd(edge, 0)}`, kind: 'cash' }], foot: [`Seller: about ${signedUsd(edge, 0)} a day`], footTone: 'gain' }] },
+  { stages: [{ title: `A gap day: ACME jumps ${usd(gap, 0)} overnight`, flows: [{ dir: 'left', label: `gamma loss net of theta: about ${usd(gapLoss, 0)}`, kind: 'cash' }], foot: [`Seller: about ${signedUsd(-gapLoss, 0)}, ${num(gapLoss / edge, 0)} ordinary days' edge`], footTone: 'loss' }] } ], boxWidth: 116 }
+```
+
 How does that turn into profit or loss? [Estimating P&L with the Greeks](#core-05-greek-pnl) showed that a delta-hedged option position breaks even when the stock moves one day's standard deviation at the implied volatility. Put the two volatilities in and you get the daily edge.
 
 :::derivation The daily edge of a hedged option
@@ -104,7 +117,7 @@ The option holder makes money on average when realized volatility exceeds implie
 :::
 
 ```figure line
-{ caption: `The hedged seller's expected daily edge on 10 short December straddles, against the realized volatility ACME delivers. Zero at ${pct(iv, 0)}; about ${signedUsd(edge, 0)} a day at ${pct(rv, 1)}; and because the edge depends on squares, it falls away faster above ${pct(iv, 0)} than it rises below.`, alt: 'Downward-curving line of the short straddle daily edge against realized volatility, positive below 30% and increasingly negative above it.', x: { min: 0.10, max: 0.50, fmt: 'pct', label: 'Realized volatility' }, y: { fmt: 'usd0', label: 'Seller edge per day', zero: true }, series: [{ name: 'Daily edge', tone: 'accent', points: rvG.map((s) => [s, edgeAt(s)]) }], marks: [{ x: iv, label: `Implied ${pct(iv, 0)}` }], dots: [{ x: rv, y: edge, label: `${pct(rv, 1)}: ${signedUsd(edge, 0)}`, anchor: 'start', below: false }] }
+{ caption: `The line is the hedged seller's expected daily edge on 10 short December 100 straddles, for each realized volatility ACME might deliver; the dotted line marks the ${pct(iv, 0)} implied volatility they were sold at. Zero at ${pct(iv, 0)}; about ${signedUsd(edge, 0)} a day at ${pct(rv, 1)}; and because the edge depends on squares, it falls away faster above ${pct(iv, 0)} than it rises below.`, alt: 'Downward-curving line of the short straddle daily edge against realized volatility, positive below 30% and increasingly negative above it.', x: { min: 0.10, max: 0.50, fmt: 'pct', label: 'Realized volatility' }, y: { fmt: 'usd0', label: 'Seller edge per day', zero: true }, series: [{ name: 'Daily edge', tone: 'accent', points: rvG.map((s) => [s, edgeAt(s)]) }], marks: [{ x: iv, label: `Implied ${pct(iv, 0)}` }], dots: [{ x: rv, y: edge, label: `${pct(rv, 1)}: ${signedUsd(edge, 0)}`, anchor: 'start', below: false }] }
 ```
 
 
@@ -123,7 +136,7 @@ This is the shape of selling volatility: many small gains and occasional large l
 :::
 
 ```figure line
-{ caption: `The pattern in one picture, using the example's numbers: about ${usd(edge, 0)} of edge a day for 19 days adds up to ${usd(19 * edge, 0)}, and one ${usd(gap, 0)} gap, placed here on day 20, costs ${usd(gapLoss, 0)}.`, alt: 'Line of cumulative P&L for the hedged short straddles rising slowly for 19 days, then dropping sharply below zero on the gap day.', x: { min: 0, max: 30, fmt: 'num0', label: 'Day' }, y: { fmt: 'usd0', zero: true, min: -2600 }, series: [{ name: 'Hedged short straddles', tone: 'accent', points: cum.map((v, d) => [d, v]) }], dots: [{ x: 19, y: 19 * edge, label: `Day 19: ${signedUsd(19 * edge, 0)}`, anchor: 'end', below: false }, { x: 20, y: cum[20], label: `Gap day: ${signedUsd(cum[20], 0)}`, anchor: 'start', below: true }] }
+{ caption: `The green line is the hedged short straddles' running profit, day by day, using the example's numbers: about ${usd(edge, 0)} of edge a day for 19 days adds up to ${usd(19 * edge, 0)}, and one ${usd(gap, 0)} gap, placed here on day 20, costs ${usd(gapLoss, 0)}.`, alt: 'Line of cumulative P&L for the hedged short straddles rising slowly for 19 days, then dropping sharply below zero on the gap day.', x: { min: 0, max: 30, fmt: 'num0', label: 'Day' }, y: { fmt: 'usd0', zero: true, min: -2600 }, series: [{ name: 'Hedged short straddles', tone: 'accent', points: cum.map((v, d) => [d, v]) }], dots: [{ x: 19, y: 19 * edge, label: `Day 19: ${signedUsd(19 * edge, 0)}`, anchor: 'end', below: false }, { x: 20, y: cum[20], label: `Gap day: ${signedUsd(cum[20], 0)}`, anchor: 'start', below: true }] }
 ```
 
 

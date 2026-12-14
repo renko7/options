@@ -22,6 +22,7 @@ const iv9 = r9.call.iv;
 const sd9 = 100 * iv9 * Math.sqrt(9 / 365);
 const strad9 = r9.call.mid + r9.put.mid;
 const sdDay = 100 * ivNow / Math.sqrt(252);
+const stradLegs = [{ kind: 'call', qty: 1, strike: 100, premium: r30.call.mid, dte: 30, iv: r30.call.iv }, { kind: 'put', qty: 1, strike: 100, premium: r30.put.mid, dte: 30, iv: r30.put.iv }];
 ```
 
 "Is 30% implied volatility high?" has no answer on its own. For a utility it would be extreme; for a small biotech company it would be unusually calm. Traders answer the question in two ways: by comparing implied volatility with the stock's own history, and by translating it into a dollar move and asking whether that move seems too big or too small. This Lesson covers both.
@@ -49,8 +50,8 @@ By this measure ACME's options are cheap: implied volatility sits in the bottom 
 
 The weakness is visible in the example. IV rank uses only two numbers from the whole year, and one of them came from a few unusual days. If the spring sell-off had never happened and the year's high had been {{ pct(hiNoSpike, 0) }}, the same {{ pct(ivNow, 0) }} would have an IV rank of {{ pct(rankNoSpike, 0) }}. One spike moved the measure by {{ num((rankNoSpike - rank) * 100, 0) }} points without anything changing today.
 
-```figure compare
-{ caption: `The same ${pct(ivNow, 0)} implied volatility, two IV ranks: ${pct(rank, 0)} with the few days of spring spike in the year, ${pct(rankNoSpike, 0)} without them.`, alt: 'Bar chart of ACME IV rank with and without the spring volatility spike, the second much higher.', fmt: 'pct', axisFmt: 'pct', series: [{ name: 'IV rank of 30% implied volatility', tone: 'accent' }], groups: [{ label: `Year high ${pct(hi, 0)} (with spike)`, values: [rank] }, { label: `Year high ${pct(hiNoSpike, 0)} (no spike)`, values: [rankNoSpike] }] }
+```figure stack
+{ caption: `Why one spike moves IV rank so much. Each bar is the year's range of ACME implied volatility, in vol points, split at today's ${pct(ivNow, 0)}: dark is how far today sits above the low, light is how far the high sits above today. IV rank is the dark part over the whole bar. The dark part is ${num((ivNow - lo) * 100, 0)} points either way; only the high changes, so the rank goes from ${pct(rank, 0)} with the spring spike to ${pct(rankNoSpike, 0)} without it.`, alt: 'Two stacked bars of the 52-week implied volatility range: with the spike, a short part below today and a long part above; without it, the same short part below and a much shorter part above.', fmt: 'num0', labelWidth: 160, bars: [{ label: `With spike (high ${pct(hi, 0)})`, total: `IV rank ${pct(rank, 0)}`, parts: [{ label: 'Above low', value: (ivNow - lo) * 100, tone: 'accent' }, { label: 'Below high', value: (hi - ivNow) * 100, tone: 'muted' }] }, { label: `No spike (high ${pct(hiNoSpike, 0)})`, total: `IV rank ${pct(rankNoSpike, 0)}`, parts: [{ label: 'Above low', value: (ivNow - lo) * 100, tone: 'accent' }, { label: 'Below high', value: (hiNoSpike - ivNow) * 100, tone: 'muted' }] }] }
 ```
 
 
@@ -65,7 +66,7 @@ So the same {{ pct(ivNow, 0) }} has an IV rank of {{ pct(rank, 0) }} and an IV p
 :::
 
 ```figure stack
-{ caption: `IV percentile counts days: on ${int(daysBelow)} of the last ${int(daysTotal)} trading days ACME's implied volatility closed below today's ${pct(ivNow, 0)}, so the percentile is ${pct(pctile, 0)}, against an IV rank of ${pct(rank, 0)}.`, alt: 'Stacked bar of 252 trading days split into days below today and days at or above today.', fmt: 'num0', bars: [{ label: 'Last 252 trading days', total: `${int(daysTotal)} days`, parts: [{ label: 'Closed below 30%', value: daysBelow, tone: 's4' }, { label: 'At or above', value: daysTotal - daysBelow, tone: 'muted' }] }] }
+{ caption: `The bar is the last ${int(daysTotal)} trading days, split into days when ACME's implied volatility closed below today's level (dark) and days it closed at or above (grey). IV percentile counts days: on ${int(daysBelow)} of the last ${int(daysTotal)} trading days ACME's implied volatility closed below today's ${pct(ivNow, 0)}, so the percentile is ${pct(pctile, 0)}, against an IV rank of ${pct(rank, 0)}.`, alt: 'Stacked bar of 252 trading days split into days below today and days at or above today.', fmt: 'num0', bars: [{ label: 'Last 252 trading days', total: `${int(daysTotal)} days`, parts: [{ label: 'Closed below 30%', value: daysBelow, tone: 's4' }, { label: 'At or above', value: daysTotal - daysBelow, tone: 'muted' }] }] }
 ```
 
 
@@ -84,14 +85,14 @@ The second way to make implied volatility concrete is to turn it into dollars. O
 For ACME, 30 days out at {{ pct(ivNow, 0) }}: \(100 \times 0.30 \times \sqrt{30/365}\) = **{{ usd(sd30) }}**. The options market is pricing a December range of roughly {{ usd(100 - sd30) }} to {{ usd(100 + sd30) }}. In the model's risk-neutral world, the chance that ACME finishes inside that range is {{ pct(inside, 0) }}, about two in three, as you would expect for one standard deviation.
 
 ```figure ladder
-{ caption: `The December range the market is pricing: ${usd(100 - sd30)} to ${usd(100 + sd30)}, one standard deviation either side of $100. The model gives about ${pct(inside, 0)} odds of finishing inside it.`, alt: 'Price ladder with ACME at $100 and the one standard deviation range either side shaded as the expected range.', min: 85, max: 115, fmt: 'usd', points: [{ x: 100 - sd30, label: '−1 SD', tone: 's4' }, { x: 100, label: 'ACME', tone: 'ink', hideValue: true }, { x: 100 + sd30, label: '+1 SD', tone: 's4' }], zones: [{ to: 100 - sd30, label: 'Below', tone: 'neutral' }, { from: 100 - sd30, to: 100 + sd30, label: `Inside: about ${pct(inside, 0)}`, tone: 'accent' }, { from: 100 + sd30, label: 'Above', tone: 'neutral' }] }
+{ caption: `The line is ACME's price; the shaded band is the December range the market is pricing: ${usd(100 - sd30)} to ${usd(100 + sd30)}, one standard deviation either side of $100. The model gives about ${pct(inside, 0)} odds of finishing inside it.`, alt: 'Price ladder with ACME at $100 and the one standard deviation range either side shaded as the expected range.', min: 85, max: 115, fmt: 'usd', points: [{ x: 100 - sd30, label: '−1 SD', tone: 's4' }, { x: 100, label: 'ACME', tone: 'ink', hideValue: true }, { x: 100 + sd30, label: '+1 SD', tone: 's4' }], zones: [{ to: 100 - sd30, label: 'Below', tone: 'neutral' }, { from: 100 - sd30, to: 100 + sd30, label: `Inside: about ${pct(inside, 0)}`, tone: 'accent' }, { from: 100 + sd30, label: 'Above', tone: 'neutral' }] }
 ```
 
 
 For a single day, use trading days: \(100 \times 0.30 / \sqrt{252}\) = {{ usd(sdDay) }}. For the weekly expiring November 27 (9 days, implied volatility {{ pct(iv9, 1) }}), the expected move is {{ usd(sd9) }}.
 
 ```figure compare
-{ caption: `ACME's one-standard-deviation move over three horizons: ${usd(sdDay)} for a trading day, ${usd(sd9)} to the November 27 weekly, ${usd(sd30)} to the December expiration.`, alt: 'Bar chart of the expected move for one trading day, nine days and thirty days.', fmt: 'usd', axisFmt: 'usd0', series: [{ name: 'Expected move (1 SD)', tone: 's4' }], groups: [{ label: 'One trading day', values: [sdDay] }, { label: '9 days (Nov 27)', values: [sd9] }, { label: '30 days (Dec 18)', values: [sd30] }] }
+{ caption: `Each bar is ACME's one-standard-deviation move in dollars to a different horizon, from its implied volatility: ${usd(sdDay)} for a trading day, ${usd(sd9)} to the November 27 weekly, ${usd(sd30)} to the December expiration.`, alt: 'Bar chart of the expected move for one trading day, nine days and thirty days.', fmt: 'usd', axisFmt: 'usd0', series: [{ name: 'Expected move (1 SD)', tone: 's4' }], groups: [{ label: 'One trading day', values: [sdDay] }, { label: '9 days (Nov 27)', values: [sd9] }, { label: '30 days (Dec 18)', values: [sd30] }] }
 ```
 
 
@@ -120,8 +121,8 @@ A buyer of the straddle breaks even at expiration if ACME finishes more than {{ 
 For the 9-day weekly, the straddle costs {{ usd(strad9) }} against a one-standard-deviation move of {{ usd(sd9) }}.
 :::
 
-```figure compare
-{ caption: `The straddle price against the one-standard-deviation move, for both expirations. December: ${usd(strad30)} against ${usd(sd30)}; the weekly: ${usd(strad9)} against ${usd(sd9)}. December's ratio is ${num(strad30 / sd30, 2)} and the weekly's ${num(strad9 / sd9, 2)}: the straddle is about 0.8 of the move both times.`, alt: 'Grouped bar chart of the at-the-money straddle price and the one standard deviation move for the December and the 9-day weekly expirations.', fmt: 'usd', axisFmt: 'usd0', series: [{ name: 'Straddle price (average move)', tone: 'accent' }, { name: 'One-SD move', tone: 's4' }], groups: [{ label: 'December (30 days)', values: [strad30, sd30] }, { label: 'Weekly (9 days)', values: [strad9, sd9] }] }
+```figure payoff
+{ caption: `The Worked Example drawn: the December 100 straddle bought at ${usd(strad30)}, profit or loss at expiration. Its break-evens sit one straddle price from $100, at ${usd(100 - strad30)} and ${usd(100 + strad30)}; the dotted lines mark the one-standard-deviation move, ${usd(100 - sd30)} and ${usd(100 + sd30)}, a little further out because the straddle prices the average move, about ${num(strad30 / sd30, 2)} of one standard deviation. The 9-day weekly shows the same ratio: ${usd(strad9)} against ${usd(sd9)}, ${num(strad9 / sd9, 2)}.`, alt: 'V-shaped P&L of a long December 100 straddle at expiration, with its break-evens and the one standard deviation move either side marked slightly further out.', legs: stradLegs, range: [84, 116], spot: false, marks: [{ x: 100 - sd30, label: `−1 SD ${usd(100 - sd30)}` }, { x: 100 + sd30, label: `+1 SD ${usd(100 + sd30)}` }], breakevens: false, dots: [{ x: 100 - strad30, y: 0, tone: 'ink', label: `Break-even ${usd(100 - strad30)}`, anchor: 'start', below: false }, { x: 100 + strad30, y: 0, tone: 'ink', label: `Break-even ${usd(100 + strad30)}`, anchor: 'end', below: false }, { x: 100, y: -strad30 * 100, tone: 'loss', label: `Worst case ${signedUsd(-strad30 * 100, 0)}`, anchor: 'start', below: true, dx: 6 }] }
 ```
 
 

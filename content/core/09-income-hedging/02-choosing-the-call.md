@@ -50,6 +50,9 @@ const isoDay = (t) => new Date(t).toISOString().slice(0, 10);
 const exDayBefore = (() => { let t = Date.parse(ACME_EX_DIVIDEND) - dayMs; while ([0, 6].includes(new Date(t).getUTCDay())) t -= dayMs; return isoDay(t); })();
 const tlStart = isoDay(Date.parse(exDayBefore) - dayMs);
 const exLeft = Math.round((Date.parse(expiryDate(30)) - Date.parse(ACME_EX_DIVIDEND)) / dayMs);
+const shares = [{ kind: 'stock', qty: 100, price: 100 }];
+const bwAt = (x) => payoff.pnlAtExpiry(bw, x);
+const bw90 = bwAt(90), sh90 = payoff.pnlAtExpiry(shares, 90);
 ```
 
 The [previous Lesson](#core-09-covered-call) fixed the strike at 105 and the expiration at December. In practice those are the two decisions that make or break a covered call, and professionals make them with the Greeks rather than by feel.
@@ -74,8 +77,10 @@ The pattern is the whole trade-off:
 - The **110** call pays very little. You keep most of the upside, but the premium barely cushions a decline.
 :::
 
-```figure line
-{ caption: `Three covered calls on the same 100 shares. The 100 call pays the most but caps the profit at ${usd(R[100].s.maxProfit)} from $100 up; the 105 caps at ${usd(R[105].s.maxProfit)}; the 110 keeps $10 of upside, capping at ${usd(R[110].s.maxProfit)}, but pays the least, so its line is the lowest below $100.`, alt: 'Three covered-call P&L lines on 100 ACME shares, with short calls at 100, 105 and 110: each rises with the stock and goes flat at its strike; the lower the strike, the higher the line below it and the lower the cap.', x: { min: 85, max: 120, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Short 100 call', tone: 'call', points: legLine(ccLegs(100), 85, 120) }, { name: 'Short 105 call', tone: 'accent', points: legLine(ccLegs(105), 85, 120) }, { name: 'Short 110 call', tone: 's4', points: legLine(ccLegs(110), 85, 120) }], dots: [{ x: 100, y: R[100].s.maxProfit, label: `Cap ${usd(R[100].s.maxProfit, 0)}`, tone: 'call', below: false, anchor: 'end' }, { x: 105, y: R[105].s.maxProfit, label: `Cap ${usd(R[105].s.maxProfit, 0)}`, tone: 'accent', below: false, anchor: 'end' }, { x: 110, y: R[110].s.maxProfit, label: `Cap ${usd(R[110].s.maxProfit, 0)}`, tone: 's4', below: false, anchor: 'start' }] }
+```figure payoffs
+{ caption: `The table as pictures: profit or loss at expiration from $85 to $120 for 100 shares alone and for the same shares with each December call sold against them. Moving the strike up lowers the premium and the cushion and raises the cap: ${usd(R[100].s.maxProfit, 0)} with the 100 call, ${usd(R[105].s.maxProfit, 0)} with the 105, ${usd(R[110].s.maxProfit, 0)} with the 110, against no cap for the shares.`, alt: 'Four small payoff charts on the same scale: 100 shares alone (a straight line), and covered calls with the 100, 105 and 110 strikes, each rising with the stock and going flat at its strike.', cols: 2, panels: [
+  { title: '100 shares, no call', tone: 'ink', legs: shares, range: [85, 120], notes: ['Premium: none', 'Break-even $100.00', 'Cap: none'], openTop: true },
+  ...strikes.map((k) => ({ title: `Shares + short ${k} call (delta ${num(R[k].c.delta, 2)})`, tone: k === 100 ? 'call' : k === 105 ? 'accent' : 's4', legs: ccLegs(k), range: [85, 120], notes: [`Premium ${usd(R[k].c.bid * 100, 0)}; called away ${pct(R[k].p, 0)} of the time`, `Break-even ${usd(R[k].s.breakevens[0])}`, `Cap ${usd(R[k].s.maxProfit, 0)} from $${k} up`] }))] }
 ```
 
 
@@ -128,8 +133,15 @@ Because you paid {{ usd(net) }}, returns are measured on that amount:
 These figures leave out the $0.50 dividend that goes ex on {{ longDate(ACME_EX_DIVIDEND) }}, inside the January expiration: if you have not been assigned early, you also collect {{ usd(ACME.dividend * 100) }} per 100 shares.
 :::
 
+```figure line
+{ caption: `Green is the January 105 buy-write at expiration; dashed black is 100 shares bought at $100 with no call. The buy-write breaks even at ${usd(bws.breakevens[0])} instead of $100, makes ${signedUsd(bwAt(100), 0)} if ACME is unchanged and stops at ${signedUsd(bws.maxProfit, 0)} from $105 up. The shares only pull ahead above ${usd(105 + jc.bid)}.`, alt: 'Two P&L lines: the buy-write, rising and then flat above $105, and 100 shares, a straight line through $100.', x: { min: 85, max: 118, fmt: 'strike', label: 'ACME price on January 15 expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'January 105 buy-write', tone: 'accent', points: legLine(bw, 85, 118) }, { name: '100 shares only', tone: 'ink', dash: true, points: legLine(shares, 85, 118) }], marks: [{ x: 105, label: 'Strike $105' }], dots: [{ x: bws.breakevens[0], y: 0, label: `Break-even ${usd(bws.breakevens[0])}`, tone: 'accent', below: false, anchor: 'end' }, { x: 100, y: bwAt(100), label: `Unchanged at $100: ${signedUsd(bwAt(100), 0)}`, tone: 'accent', below: false, anchor: 'end' }, { x: 116, y: bws.maxProfit, label: `Called away: ${signedUsd(bws.maxProfit, 0)}`, tone: 'gain', below: true, anchor: 'end' }] }
+```
+
 ```figure exchange
-{ caption: `The buy-write as one trade with the market: you pay a net ${usd(net * 100)} and end up long the shares and short the call. If ACME is above $105 in January, the shares go out at $105 for ${usd(105 * 100, 0)}, a profit of ${usd(bws.maxProfit)}.`, alt: `Exchange between you and the market. Today: you pay a net ${usd(net * 100)}, receive 100 shares, and deliver the January 105 call. If called: you deliver the shares and receive ${usd(105 * 100, 0)}.`, left: 'You', right: 'Market', rows: [{ stages: [{ title: 'Today: one buy-write order', flows: [{ dir: 'right', label: `net ${usd(net * 100, 0)}`, kind: 'cash' }, { dir: 'left', label: '100 ACME shares', kind: 'shares' }, { dir: 'right', label: 'short Jan 105 call', kind: 'option' }] }, { title: 'If ACME > $105 in January', flows: [{ dir: 'right', label: '100 ACME shares', kind: 'shares' }, { dir: 'left', label: `${usd(105 * 100, 0)} cash`, kind: 'cash' }] }] }] }
+{ caption: `You (left) trade with the market (right): whoever sells you the shares and whoever buys the call. One order pays a net ${usd(net * 100)} and leaves you long 100 shares and short the January 105 call. On ${longDate(expiryDate(58))}, above $105 the shares go out at the strike for a profit of ${usd(bws.maxProfit)}; at $100 the call expires and you keep shares worth $10,000, ${signedUsd(bwAt(100))}.`, alt: `Exchange between you and the market. Today: you pay a net ${usd(net * 100)}, receive 100 shares, and sell the January 105 call. If ACME is above $105 in January, you deliver the shares and receive ${usd(105 * 100, 0)}. If ACME is at $100 the call expires and you keep the shares.`, left: 'You', right: 'Market', leftSub: ['buy-writer'], rightSub: ['share seller', 'and call buyer'], repeatTitles: true, boxWidth: 120, rows: [
+  { label: 'Today', stages: [{ title: 'Nov 18: one buy-write order at a net price', flows: [{ dir: 'right', label: `net ${usd(net * 100, 0)} ($10,000 less ${usd(jc.bid * 100, 0)})`, kind: 'cash' }, { dir: 'left', label: '100 ACME shares', kind: 'shares' }, { dir: 'right', label: 'January 105 call (you are short it)', kind: 'option' }], foot: [`You: long 100 shares, short one call, ${usd(net)} a share at risk`] }] },
+  { label: '$100', stages: [{ title: 'January expiry with ACME at $100: the call expires', flows: [], note: 'nothing changes hands', foot: [`You: keep shares worth $10,000, ${signedUsd(bwAt(100))} (${pct(bwStatic, 2)} static return)`] }] },
+  { label: '$110', stages: [{ title: 'January expiry with ACME above $105: called away', flows: [{ dir: 'right', label: '100 ACME shares', kind: 'shares' }, { dir: 'left', label: `${usd(105 * 100, 0)} (the strike)`, kind: 'cash' }], foot: [`You: ${signedUsd(bws.maxProfit)} (${pct(bwCalled, 2)} return if called), the most possible`], footTone: 'gain' }] }] }
 ```
 
 
@@ -159,6 +171,12 @@ If you are assigned, you find out on Thursday morning: your shares were sold at 
 
 
 For a covered call, early assignment is rarely a financial disaster: it hands you the return if called, early. It matters when you did not want to sell the shares (perhaps they carry a large taxable gain, see [US taxes](#core-14)), or when you were counting on the dividend. If you want to keep the shares, buy back the call before the ex-date. The danger is larger for short calls inside spreads, covered in [Directional spreads](#core-10).
+
+```figure exchange
+{ caption: `The early assignment as it happens. The call holder (left, long the December 105 call) exercises on ${longDate(exDayBefore)}; the OCC passes the notice to your broker, and you (right, short the call against 100 shares) deliver the shares for ${usd(105 * 100, 0)}. The holder owns the shares on the ex-date and collects the ${usd(D * 100, 0)} dividend; you have already earned your full ${usd(R[105].s.maxProfit)}, ${exLeft} days early, and get no dividend.`, alt: `Exchange between the call holder and you. Day before the ex-date: the holder exercises, pays $10,500 and receives your 100 shares. Ex-date: the holder receives the ${usd(D * 100, 0)} dividend from ACME; you have the strike and the premium.`, left: 'Call holder', right: 'You', leftSub: ['long Dec 105 call'], rightSub: ['short Dec 105 call', 'owned 100 shares'], repeatTitles: true, boxWidth: 122, rows: [
+  { label: 'Dec 9', stages: [{ title: `${longDate(exDayBefore)}: holder exercises, you are assigned`, flows: [{ dir: 'right', label: `${usd(105 * 100, 0)} (the strike)`, kind: 'cash' }, { dir: 'left', label: '100 ACME shares (worth $11,200)', kind: 'shares' }], foot: [`You: $500 gain to the strike + ${usd(R[105].c.bid * 100)} premium = ${signedUsd(R[105].s.maxProfit)}`], footTone: 'gain' }] },
+  { label: 'Dec 10', stages: [{ title: `${longDate(ACME_EX_DIVIDEND)}: ex-date, assignment notice arrives`, flows: [], note: `ACME pays the ${usd(D * 100, 0)} dividend to the holder`, foot: [`Holder: owns the shares and collects ${usd(D * 100, 0)}; you: no shares, no dividend`] }] }] }
+```
 
 :::rule Exercise and dividends (as of 2026)
 US stock trades settle one business day after the trade (T+1), so the ex-dividend date and the record date are normally the same day. To receive a dividend you must own the shares before the ex-date; a call holder must therefore exercise no later than the business day before it. The OCC assigns exercise notices to clearing firms at random, and each broker allocates them among its customers by a random or first-in, first-out method disclosed to customers. You learn of an assignment the next morning.

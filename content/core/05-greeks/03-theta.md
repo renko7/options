@@ -20,6 +20,9 @@ const days30 = Array.from({ length: 30 }, (_, i) => i);
 const kG3 = Array.from({ length: 81 }, (_, i) => 85 + i * 0.375);
 const thK = (K, d) => bs.greeks({ S: 100, K, T: d / 365, r: RATE, q: ACME.q, sigma: smileIV(ACME, K, d / 365), type: 'call' }).theta;
 const wkTheta = c100.theta * 100;
+const full = payoff.pnlAt(legs, 100, 29.99, env);
+const sG3 = Array.from({ length: 49 }, (_, i) => 94 + i * 0.25);
+const tmr = (S) => payoff.pnlAt(legs, S, 1, env);
 ```
 
 [[Theta]] is the change in an option's price when one day passes and nothing else changes: same stock price, same volatility, same rate. It is the Greek version of [[time decay]], which [Time value and decay](#core-04-time-value) introduced. Theta is negative for almost every option you own, because time value only shrinks, and positive for almost every option you have sold.
@@ -31,7 +34,7 @@ This Course, like most brokers, quotes theta in dollars per share per **calendar
 The two differ slightly because theta also contains carry. A call holder will pay the strike at expiration; as that payment gets closer its present value rises, so the call loses a little extra each day. A put holder will *receive* the strike, which works the other way and offsets part of the decay. Dividends push slightly in the opposite direction to rates. For short-dated options the carry part is small. For a deep in-the-money put it can win: a one-year 160-strike put on a stock with no dividend, with the stock at $100, has a *positive* theta of {{ usd(deepPut.theta, 4) }} as a European option, because the strike it will collect gets closer every day. (American puts that deep are usually exercised instead, see [Exercise, assignment and expiration](#core-07).)
 
 ```figure compare
-{ caption: `Theta per contract per day. The December 100 call loses ${usd(-c100.theta * 100)} a day and the put a little less, ${usd(-p100.theta * 100)}, because carry works in the put's favour. For the deep in-the-money one-year European 160 put, carry wins outright: theta is ${signedUsd(deepPut.theta * 100)} a day.`, alt: 'Bar chart of theta per contract: the December 100 call and put both negative, the call slightly more so, and a one-year deep in-the-money European put slightly positive.', fmt: 'usd', axisFmt: 'usd0', series: [{ name: 'Theta per contract per day', tone: 'accent' }], groups: [{ label: 'December 100 call', values: [c100.theta * 100] }, { label: 'December 100 put', values: [p100.theta * 100] }, { label: '1-year 160 put (European)', values: [deepPut.theta * 100] }] }
+{ caption: `Each bar is one option's theta per contract per day: what one day passing does to it with nothing else changing. The December 100 call loses ${usd(-c100.theta * 100)} a day and the put a little less, ${usd(-p100.theta * 100)}, because carry works in the put's favour. For the deep in-the-money one-year European 160 put, carry wins outright: theta is ${signedUsd(deepPut.theta * 100)} a day.`, alt: 'Bar chart of theta per contract: the December 100 call and put both negative, the call slightly more so, and a one-year deep in-the-money European put slightly positive.', fmt: 'usd', axisFmt: 'usd0', series: [{ name: 'Theta per contract per day', tone: 'accent' }], groups: [{ label: 'December 100 call', values: [c100.theta * 100] }, { label: 'December 100 put', values: [p100.theta * 100] }, { label: '1-year 160 put (European)', values: [deepPut.theta * 100] }] }
 ```
 
 
@@ -44,7 +47,7 @@ The same position has a delta of {{ signed(pg.delta, 0) }} shares and a gamma of
 :::
 
 ```figure line
-{ caption: `The five short puts with ACME parked at $100, day by day. The profit curve bends upward, ahead of the straight ${usd(pg.theta)}-a-day line: ${usd(wk)} after 7 days, then faster as expiration nears.`, alt: 'Line chart of the short put position P&L against days passed, curving upward above a dashed straight line of constant theta.', x: { min: 0, max: 30, fmt: 'num0', label: 'Days since the sale (ACME unchanged)' }, y: { fmt: 'usd0', label: 'P&L, five contracts', zero: true }, series: [{ name: 'Short 5 puts', tone: 'gain', points: days30.concat([30]).map((d) => [d, payoff.pnlAt(legs, 100, d, env)]) }, { name: `Today's theta × days`, tone: 'ink', dash: true, points: [[0, 0], [30, 30 * pg.theta]] }], dots: [{ x: 7, y: wk, label: `Day 7: ${signedUsd(wk, 0)}`, anchor: 'start', below: true }] }
+{ caption: `Green is the profit on the five short December 100 puts with ACME parked at $100, day by day; dashed black is today's theta, ${usd(pg.theta)} a day, carried forward unchanged. The profit curve bends upward, ahead of the straight ${usd(pg.theta)}-a-day line: ${usd(wk)} after 7 days, then faster as expiration nears.`, alt: 'Line chart of the short put position P&L against days passed, curving upward above a dashed straight line of constant theta.', x: { min: 0, max: 30, fmt: 'num0', label: 'Days since the sale (ACME unchanged)' }, y: { fmt: 'usd0', label: 'P&L, five contracts', zero: true }, series: [{ name: 'Short 5 puts', tone: 'gain', points: days30.concat([30]).map((d) => [d, payoff.pnlAt(legs, 100, d, env)]) }, { name: `Today's theta × days`, tone: 'ink', dash: true, points: [[0, 0], [30, 30 * pg.theta]] }], dots: [{ x: 7, y: wk, label: `Day 7: ${signedUsd(wk, 0)}`, anchor: 'start', below: true }, { x: 30, y: full, tone: 'gain', label: `Expiration: the whole ${usd(full, 0)} premium`, anchor: 'end', below: false }] }
 ```
 
 
@@ -59,7 +62,7 @@ Here are the at-the-money 100 call's price and theta at each expiration, from th
 The dollar decay per day rises steadily as expiration approaches, and the percentage rises much faster. With 121 days left the call loses {{ pct(thetaPct121, 1) }} of its value a day; with 2 days left it loses {{ pct(thetaPct2, 0) }} a day. This is the square-root-of-time curve from Module 4 measured one day at a time.
 
 ```figure compare
-{ caption: `The at-the-money call's daily theta as a share of its price: ${pct(thetaPct121, 1)} a day with 121 days left, ${pct(-row(30, 100).call.theta / row(30, 100).call.theo, 1)} at 30 days, ${pct(thetaPct2, 0)} with 2 days left.`, alt: 'Bar chart of theta as a percentage of price for the at-the-money call at 121, 58, 30, 9 and 2 days, rising sharply at the end.', fmt: 'pct1', axisFmt: 'pct', series: [{ name: 'Daily decay as % of price', tone: 'loss' }], groups: dtes.map((d) => ({ label: `${d} days`, values: [-row(d, 100).call.theta / row(d, 100).call.theo] })) }
+{ caption: `Each bar is the at-the-money 100 call's daily theta divided by its price, at one expiration: ${pct(thetaPct121, 1)} a day with 121 days left, ${pct(-row(30, 100).call.theta / row(30, 100).call.theo, 1)} at 30 days, ${pct(thetaPct2, 0)} with 2 days left.`, alt: 'Bar chart of theta as a percentage of price for the at-the-money call at 121, 58, 30, 9 and 2 days, rising sharply at the end.', fmt: 'pct1', axisFmt: 'pct', series: [{ name: 'Daily decay as % of price', tone: 'loss' }], groups: dtes.map((d) => ({ label: `${d} days`, values: [-row(d, 100).call.theta / row(d, 100).call.theo] })) }
 ```
 
 
@@ -70,7 +73,7 @@ Away from the money the picture is different. Here is theta for an in-the-money,
 {{ dtes.map((d) => `| ${d} | ${usd(row(d, 90).call.theta, 4)} | ${usd(row(d, 100).call.theta, 4)} | ${usd(row(d, 110).call.theta, 4)} |`).join('\n') }}
 
 ```figure line
-{ caption: `Theta across strikes at three expirations. With 30 days left it is a broad, shallow dip; with 2 days left it is a deep spike at the 100 strike (${usd(row(2, 100).call.theta)} a day), while the 90 and 110 calls barely decay at all.`, alt: 'Three curves of call theta against strike: a shallow dip at 30 days, deeper at 9 days, and a sharp narrow spike at the 100 strike at 2 days.', x: { min: 85, max: 115, fmt: 'strike', label: 'Strike (ACME at $100)' }, y: { fmt: 'usd', label: 'Theta per share per day' }, series: [{ name: '30 days', tone: 'call', points: kG3.map((k) => [k, thK(k, 30)]) }, { name: '9 days', tone: 's3', points: kG3.map((k) => [k, thK(k, 9)]) }, { name: '2 days', tone: 'ink', points: kG3.map((k) => [k, thK(k, 2)]) }] }
+{ caption: `Theta of 30-day (blue), 9-day (green) and 2-day (black) ACME calls at each strike, with ACME at $100. With 30 days left it is a broad, shallow dip; with 2 days left it is a deep spike at the 100 strike (${usd(row(2, 100).call.theta)} a day), while the 90 and 110 calls barely decay at all.`, alt: 'Three curves of call theta against strike: a shallow dip at 30 days, deeper at 9 days, and a sharp narrow spike at the 100 strike at 2 days.', x: { min: 85, max: 115, fmt: 'strike', label: 'Strike (ACME at $100)' }, y: { fmt: 'usd', label: 'Theta per share per day' }, series: [{ name: '30 days', tone: 'call', points: kG3.map((k) => [k, thK(k, 30)]) }, { name: '9 days', tone: 's3', points: kG3.map((k) => [k, thK(k, 9)]) }, { name: '2 days', tone: 'ink', points: kG3.map((k) => [k, thK(k, 2)]) }], marks: [{ x: 100, label: `100 strike: ${usd(thK(100, 30))} at 30 days, ${usd(thK(100, 9))} at 9, ${usd(thK(100, 2))} at 2` }], dots: [{ x: 100, y: thK(100, 30), tone: 'call' }, { x: 100, y: thK(100, 9), tone: 's3' }, { x: 100, y: thK(100, 2), tone: 'ink' }] }
 ```
 
 
@@ -90,7 +93,7 @@ Mostly, no, at least not for free. Traders know the weekend is coming, and optio
 - Market makers lower their quoted volatility through Friday, which lowers prices the same way time decay would. By Friday's close, most of the weekend's decay is already in the price.
 
 ```figure compare
-{ caption: `One week of decay on a December 100 call contract, ${usd(-wkTheta * 7)} in total, assigned two ways. A calendar-day model books three days of it on Monday; a trading-day model spreads the same total evenly, ${usd(-wkTheta * 7 / 5)} a session.`, alt: 'Grouped bar chart of daily decay from Tuesday to Monday: the calendar-day model has a large Monday bar, the trading-day model equal bars each day.', fmt: 'usd', axisFmt: 'usd0', series: [{ name: 'Calendar-day model', tone: 'muted' }, { name: 'Trading-day model', tone: 'accent' }], groups: ['Tue', 'Wed', 'Thu', 'Fri', 'Mon'].map((d) => ({ label: d, values: [d === 'Mon' ? -wkTheta * 3 : -wkTheta, -wkTheta * 7 / 5] })) }
+{ caption: `Grey bars are a calendar-day model, green a trading-day model, each showing the decay it books on each trading day of one week. One week of decay on a December 100 call contract, ${usd(-wkTheta * 7)} in total, assigned two ways. A calendar-day model books three days of it on Monday; a trading-day model spreads the same total evenly, ${usd(-wkTheta * 7 / 5)} a session.`, alt: 'Grouped bar chart of daily decay from Tuesday to Monday: the calendar-day model has a large Monday bar, the trading-day model equal bars each day.', fmt: 'usd', axisFmt: 'usd0', series: [{ name: 'Calendar-day model', tone: 'muted' }, { name: 'Trading-day model', tone: 'accent' }], groups: ['Tue', 'Wed', 'Thu', 'Fri', 'Mon'].map((d) => ({ label: d, values: [d === 'Mon' ? -wkTheta * 3 : -wkTheta, -wkTheta * 7 / 5] })) }
 ```
 
 
@@ -104,8 +107,8 @@ Traders look at the theta of their whole book each morning: it is the cost (or i
 A short option position with positive theta "earns" that amount only on days when nothing else happens. One ordinary move can cost a week of theta. The five short puts above collect {{ usd(pg.theta) }} a day; a sudden $3 drop in ACME would cost {{ usd(-drop3) }}, about {{ num(-drop3 / pg.theta, 0) }} days of theta.
 :::
 
-```figure compare
-{ caption: `The five short puts' daily income next to one ordinary move: ${signedUsd(pg.theta)} for a quiet day, ${signedUsd(drop3)} if ACME drops $3, about ${num(-drop3 / pg.theta, 0)} days of theta.`, alt: 'Bar chart: a small positive bar for one day of theta and a much larger negative bar for a $3 drop in ACME.', fmt: 'signed', axisFmt: 'usd0', series: [{ name: 'Short 5 December 100 puts', tone: 'accent' }], groups: [{ label: 'One quiet day', values: [pg.theta] }, { label: 'ACME drops $3', values: [drop3] }] }
+```figure line
+{ caption: `The five short December 100 puts' profit or loss at each ACME price: dashed green if a day passes first, solid if ACME jumps right now. If ACME is unchanged after a day, the position collects its theta, ${signedUsd(tmr(100))}. The curve falls steeply as ACME drops: a sudden move to $97 shows ${signedUsd(drop3, 0)}, about ${num(-drop3 / pg.theta, 0)} days of theta gone in one move.`, alt: 'Line chart of the short put position P&L against ACME price, now and after one day: a small gain at $100 after a day, falling steeply as ACME falls.', x: { min: 94, max: 106, fmt: 'strike', label: 'ACME price' }, y: { fmt: 'usd0', label: 'P&L, five short puts', zero: true }, series: [{ name: 'ACME jumps now', tone: 'gain', points: sG3.map((x) => [x, payoff.pnlAt(legs, x, 0, env)]) }, { name: 'After one day', tone: 'gain', dash: true, points: sG3.map((x) => [x, tmr(x)]) }], dots: [{ x: 100, y: tmr(100), tone: 'gain', label: `Quiet day: ${signedUsd(tmr(100), 0)}`, anchor: 'start', below: true }, { x: 97, y: drop3, tone: 'loss', label: `ACME −$3 now: ${signedUsd(drop3, 0)}`, anchor: 'start', below: true }] }
 ```
 
 

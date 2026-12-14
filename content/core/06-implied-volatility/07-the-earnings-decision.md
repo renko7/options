@@ -33,11 +33,11 @@ const shortNow = payoff.pnlAt(shortStrad, S1, 1, env), short110 = payoff.pnlAt(s
 This Scenario Exercise brings together implied volatility, the expected move, the event bump and the crush.
 
 ```figure compare
-{ caption: `ACME's last eight earnings moves next to what the market charges now: a ${pct(m, 1)} implied move and a straddle at ${pct(strad / 100, 1)} of the price. The eight past moves average ${pct(avgMove, 1)}.`, alt: 'Bar chart of the size of ACME last eight earnings moves, followed by bars for the implied move and the straddle price as a percentage of the stock.', fmt: 'pct1', axisFmt: 'pct', series: [{ name: 'Size of the move', tone: 's4' }], groups: moves.map((x, i) => ({ label: `#${i + 1}`, values: [x] })).concat([{ label: 'Implied', values: [m] }, { label: 'Straddle', values: [strad / 100] }]), xLabel: 'Last eight reports, then today\'s prices', height: 270 }
+{ caption: `Each bar is the size of a move as a share of ACME's price: the first eight are ACME's last eight earnings reports, in either direction; the last two are what the market charges now: a ${pct(m, 1)} implied move and a straddle at ${pct(strad / 100, 1)} of the price. The eight past moves average ${pct(avgMove, 1)}.`, alt: 'Bar chart of the size of ACME last eight earnings moves, followed by bars for the implied move and the straddle price as a percentage of the stock.', fmt: 'pct1', axisFmt: 'pct', series: [{ name: 'Size of the move', tone: 's4' }], groups: moves.map((x, i) => ({ label: `#${i + 1}`, values: [x] })).concat([{ label: 'Implied', values: [m] }, { label: 'Straddle', values: [strad / 100] }]), xLabel: 'Last eight reports, then today\'s prices', height: 270 }
 ```
 
 ```figure timeline
-{ caption: 'The three days that matter: the report after the close on January 12, your second decision the next morning after the crush, and the January expiration on January 15.', alt: 'Timeline from January 12 to January 15, 2027 with the earnings report, the morning-after decision and the January expiration marked.', start: earn, end: expiryDate(58), events: [{ date: earn, label: 'Report after the close', tone: 'warn' }, { date: '2027-01-13', label: 'Decision 2: the morning after', tone: 'accent' }, { date: expiryDate(58), label: 'January expiry', tone: 'muted' }] }
+{ caption: `The three days that matter: your first decision on the afternoon of January 12, with the report due after the close; your second the next morning, after implied volatility has been crushed from ${pct(pre, 0)} to ${pct(sb, 0)}; and the January expiration on January 15.`, alt: 'Timeline from January 12 to January 15, 2027 with the earnings report, the morning-after decision and the January expiration marked.', start: earn, end: expiryDate(58), events: [{ date: earn, label: 'Decision 1; report after the close', tone: 'warn' }, { date: '2027-01-13', label: 'Decision 2: the morning after', tone: 'accent' }, { date: expiryDate(58), label: 'January expiry', tone: 'muted' }], spans: [{ from: earn, to: '2027-01-13', label: `IV ${pct(pre, 0)} → ${pct(sb, 0)}` }] }
 ```
 
 
@@ -88,6 +88,13 @@ steps:
           The event premium is gone; the new straddle is priced at ordinary volatility with two days left, so it collects little, and it reopens an undefined loss if ACME keeps running. Adding risk to win back a loss is how a defined-risk trade becomes an undefined-risk one.
 wrap: >-
   Earnings options are priced on an estimate of the move, and the implied move can be read straight from the term structure or the straddle. The volatility crush is certain; the profit from it is not, because it is only half of the trade. The other half is the size of the move against what was charged. Buyers need a bigger move than the market expects, sellers need a smaller one, and the professional habits are the same on both sides: compare the implied move with history, cap the loss before the event, and close positions whose reason has passed.
+```
+
+```figure payoffs
+{ withTool: true, caption: `The three trades from the first decision, five of each, as profit or loss at the January expiration (ACME $88 to $112), with what each showed the morning after ACME opened at ${usd(S1)} and implied volatility fell to ${pct(sb, 0)}. The long straddles gain from big moves either way but lose ${usd(-longFlat, 0)} if ACME opens unchanged; the short straddles win small and can lose without limit; the iron butterflies win the same way but cap the loss at ${usd(-fs.maxLoss, 0)}.`, alt: 'Three small payoff charts: five long straddles (a V), five short straddles (an upside-down V falling without limit) and five short iron butterflies (an upside-down V with flat wings), each with its morning-after result.', cols: 2, panels: [
+  { title: 'Buy 5 straddles', tone: 'accent', legs: longStrad, range: [88, 112], notes: [`Pay ${usd(strad * 500, 0)}`, `Morning after, ${usd(S1)}: ${signedUsd(longNow, 0)}; at $100: ${signedUsd(longFlat, 0)}`] },
+  { title: 'Sell 5 straddles', tone: 'warn', legs: shortStrad, range: [88, 112], notes: [`Collect ${usd(strad * 500, 0)}; no limit on the loss`, `Morning after, ${usd(S1)}: ${signedUsd(shortNow, 0)}; at $110: ${signedUsd(short110, 0)}`], openBottom: true },
+  { title: 'Sell 5 iron butterflies (your trade)', tone: 's4', legs: fly, range: [88, 112], notes: [`Collect ${usd(flyCredit, 0)}; worst case ${signedUsd(fs.maxLoss, 0)}`, `Morning after, ${usd(S1)}: ${signedUsd(flyNow, 0)}`] } ] }
 ```
 
 ```tool position-builder

@@ -33,7 +33,7 @@ Two columns on every chain look alike and are constantly confused: volume and op
 Open interest is not updated during the day. The OCC calculates it overnight from the day's opening and closing trades, and the chain shows the figure as of the previous close until the next morning.
 
 ```figure flow
-{ caption: 'The two columns run on different clocks. Volume counts up live during the session and resets each morning; open interest changes only once a day, after the OCC tallies the opening and closing trades overnight.', alt: 'Flowchart: during the day, trades add to volume; at the close, the day ends; overnight, the OCC counts opens and closes; next morning, the chain shows the new open interest and volume restarts at zero.', steps: [{ label: 'During the day', sub: 'each trade adds to volume' }, { label: 'Overnight', sub: 'OCC nets opens against closes', tone: 'accent' }, { label: 'Next morning', sub: 'new open interest; volume back to 0' }], perRow: 3 }
+{ caption: `The two columns run on different clocks, shown with the December 105 call's day from the example below. Each box is one stage of a trading day. Volume counts up live during the session, to ${int(vol)} contracts; open interest changes only once, overnight, when the OCC nets the day's opening trades (+${int(A)}) against its closing trades (−${int(C)}); the next morning the chain shows ${int(oiEnd)} and volume starts again at zero.`, alt: `Flowchart: during the day the 105 call's volume rises to ${int(vol)} while open interest stays at ${int(c105.oi)}; overnight the OCC nets ${int(A)} opened against ${int(C)} closed; next morning open interest is ${int(oiEnd)} and volume is 0.`, steps: [{ label: 'During the day', sub: `volume climbs to ${int(vol)}; OI still shows ${int(c105.oi)}` }, { label: 'Overnight', sub: `OCC nets +${int(A)} opened, −${int(C)} closed`, tone: 'accent' }, { label: 'Next morning', sub: `OI shows ${int(oiEnd)}; volume back to 0` }], edges: ['4:00 p.m. close', 'before the open'], perRow: 3 }
 ```
 
 
@@ -50,8 +50,12 @@ Whether open interest changes depends on whether each side of a trade is **openi
 
 Opening trades on both sides create contracts; closing trades on both sides destroy them; anything mixed just transfers an existing contract from one trader to another.
 
-```figure compare
-{ caption: 'A 10-contract trade, four ways. Volume rises by 10 every time; open interest rises by 10 only when both sides open, falls by 10 only when both close, and stays put otherwise.', alt: 'Paired bars for four buyer/seller combinations: volume +10 in each; open interest +10, 0, 0 and −10.', fmt: 'num0', axisFmt: 'num0', series: [{ name: 'Change in volume', tone: 'muted' }, { name: 'Change in open interest', tone: 'accent' }], groups: [{ label: 'Open / open', values: [10, 10] }, { label: 'Open / close', values: [10, 0] }, { label: 'Close / open', values: [10, 0] }, { label: 'Close / close', values: [10, -10] }], xLabel: 'Buyer / seller' }
+```figure exchange
+{ caption: 'The table as four 10-contract trades. In every row the buyer pays the premium to the seller and receives 10 calls; what differs is whether each side is opening or closing, written in its box. The line under each row is the result: volume rises by 10 every time, but open interest rises only when both sides open, falls only when both close, and is unchanged when an existing contract just changes hands.', alt: 'Exchange diagram with four rows of a 10-contract trade. Buy to open and sell to open: volume +10, open interest +10. Buy to open and sell to close: volume +10, open interest unchanged. Buy to close and sell to open: volume +10, unchanged. Buy to close and sell to close: volume +10, open interest −10.', left: 'Buyer', right: 'Seller', boxWidth: 104, repeatTitles: true, rows: [
+  { stages: [{ title: 'Both open', leftSub: ['buys to open'], rightSub: ['sells to open'], flows: [{ dir: 'right', label: 'premium', kind: 'cash' }, { dir: 'left', label: '10 calls', kind: 'option' }], foot: ['Volume +10 · open interest +10: ten new contracts'], footTone: 'gain' }] },
+  { stages: [{ title: 'Buyer opens, seller closes', leftSub: ['buys to open'], rightSub: ['sells to close'], flows: [{ dir: 'right', label: 'premium', kind: 'cash' }, { dir: 'left', label: '10 calls', kind: 'option' }], foot: ['Volume +10 · open interest unchanged: long contracts change hands'] }] },
+  { stages: [{ title: 'Buyer closes, seller opens', leftSub: ['buys to close'], rightSub: ['sells to open'], flows: [{ dir: 'right', label: 'premium', kind: 'cash' }, { dir: 'left', label: '10 calls', kind: 'option' }], foot: ['Volume +10 · open interest unchanged: short contracts change hands'] }] },
+  { stages: [{ title: 'Both close', leftSub: ['buys to close'], rightSub: ['sells to close'], flows: [{ dir: 'right', label: 'premium', kind: 'cash' }, { dir: 'left', label: '10 calls', kind: 'option' }], foot: ['Volume +10 · open interest −10: ten contracts extinguished'], footTone: 'loss' }] } ] }
 ```
 
 
@@ -102,6 +106,10 @@ Compare the 100 call's open interest across expirations: {{ int(atmOI(9)) }} for
 :::warning Do not read direction into volume
 Volume does not tell you whether the buyer or the seller started the trade, whether it opened or closed a position, or whether it was one leg of a larger spread or hedged with stock. A big print in a call can be a bullish buyer, a covered-call writer, or a fund closing a position it opened months ago. Treat "unusual activity" as a reason to look, never as a signal to copy.
 :::
+
+```figure flow
+{ caption: 'One volume number, four different stories. The box on the left is all the chain shows: a large print in one call. Each box on the right is a trade that produces exactly the same volume, with what it would mean. Only the first is a bullish bet; nothing on the chain tells you which one happened.', alt: 'Flowchart: a 9,000-contract print in one call could be a bullish buyer opening, a covered-call writer selling against shares, a fund closing a position opened months ago, or one leg of a spread or a stock hedge.', steps: [{ label: '9,000 calls traded', sub: 'volume is all the chain shows' }], branches: [{ label: 'A buyer opening', sub: 'bullish on the stock', tone: 'call' }, { label: 'A covered-call writer', sub: 'owns the shares, selling calls against them' }, { label: 'A fund closing', sub: 'exiting a position from months ago' }, { label: 'One leg of a spread', sub: 'or hedged with stock: no direction at all', tone: 'muted' }] }
+```
 
 :::practice Minimums traders use
 Many traders will not open a position in a contract with open interest below a few hundred contracts, or with spreads wider than a few percent of the mid, however attractive it looks. The exact thresholds depend on how big the trade is: a one-contract trade can live with thinner markets than a hundred-contract trade, which could be a large fraction of a contract's whole open interest.

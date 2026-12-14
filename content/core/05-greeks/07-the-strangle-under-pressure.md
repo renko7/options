@@ -25,12 +25,15 @@ const g2 = payoff.positionGreeks([C], 107, 24, env);
 const callsClose = payoff.pnlAt([C], 107, 24, env);
 const at112 = payoff.pnlAtExpiry([C], 112), at115 = payoff.pnlAtExpiry([C], 115), below = payoff.pnlAtExpiry([C], 107);
 const stBe = payoff.breakevens(st);
+const xs1 = Array.from({ length: 81 }, (_, i) => 84 + i * 0.25);
+const keepAt = (x) => payoff.pnlAt(st, x, 10, e1);
+const closedAt = (x) => putsPnl + payoff.pnlAt([C], x, 10, e1);
 ```
 
 This Scenario Exercise follows a short-premium trade from a quiet start through a sell-off and a rebound. At each step, the position Greeks tell you what the trade has become.
 
 ```figure payoff
-{ caption: `The position you start with: 5 short December 95/110 strangles for a ${usd(credit)} credit. At expiration it keeps the whole credit anywhere between $95 and $110, breaks even at ${usd(stBe[0])} and ${usd(stBe[1])}, and loses without limit on the upside and heavily on the downside beyond them.`, alt: 'P&L chart of a short strangle at expiration: a flat profit plateau between $95 and $110, falling steeply below the put break-even and above the call break-even, with a dashed curve for today.', legs: st, range: [80, 125], today: true, todayLabel: 'At entry', breakevens: false, dots: [{ x: stBe[0], y: 0, label: `Break-even ${usd(stBe[0])}`, anchor: 'end', below: false }, { x: stBe[1], y: 0, label: `Break-even ${usd(stBe[1])}`, anchor: 'start', below: false }], marks: [{ x: 95, label: 'Put 95' }, { x: 110, label: 'Call 110' }] }
+{ caption: `The position you start with, profit or loss for the whole trade: solid at expiration, dashed at entry. It is 5 short December 95/110 strangles for a ${usd(credit)} credit. At expiration it keeps the whole credit anywhere between $95 and $110, breaks even at ${usd(stBe[0])} and ${usd(stBe[1])}, and loses without limit on the upside and heavily on the downside beyond them.`, alt: 'P&L chart of a short strangle at expiration: a flat profit plateau between $95 and $110, falling steeply below the put break-even and above the call break-even, with a dashed curve for today.', legs: st, range: [80, 125], today: true, todayLabel: 'At entry', breakevens: false, dots: [{ x: stBe[0], y: 0, label: `Break-even ${usd(stBe[0])}`, anchor: 'end', below: false }, { x: stBe[1], y: 0, label: `Break-even ${usd(stBe[1])}`, anchor: 'start', below: false }], marks: [{ x: 95, label: 'Put 95' }, { x: 110, label: 'Call 110' }] }
 ```
 
 ```figure timeline
@@ -85,6 +88,14 @@ steps:
           Rolling up and out removes this week's gamma risk and starts a new trade with more time and a strike further away. That can be reasonable, but it is a new position and should be judged on its own merits, not as a way to recover the loss on the puts. Note that the January expiration contains ACME's earnings report on January 12, so the new short calls would be short the earnings move too.
 wrap: >-
   The strangle started as a small, nearly delta-neutral position that earned {{ signedUsd(g0.theta) }} a day. Short gamma turned it into a large long-stock position as ACME fell, and short vega added to the loss as volatility rose. Theta never came close to paying for either. At each step the position Greeks described what the trade had become before the P&L did: a delta of {{ int(g1.delta) }} shares on a falling stock, then heavy gamma near the strike in the final week. Reading them, and acting when the risk they show is out of proportion to the premium left, is the core skill of managing option positions. [Managing trades](#core-12) develops it further.
+```
+
+```figure line
+{ caption: `Decision 1, drawn: the position's profit or loss on the day of the sell-off (10 days in, implied volatility 4 points higher) at each price ACME could move to next. Solid red keeps both short legs; dashed green buys back the 95 puts at ${usd(putNow)} and keeps the calls, locking in ${signedUsd(putsPnl, 0)} on the puts. At $94 the two are equal, ${signedUsd(pnl1, 0)}; below it the kept strangle loses about ${usd(g1.delta, 0)} for every further $1 at first (its delta), and more after, while the closed version barely moves. A next-day drop to $88 with volatility up another 4 points would cost the kept strangle ${signedUsd(crash, 0)}.`, alt: 'Two lines of P&L against ACME price on day 10: keeping the strangle falls steeply as ACME falls; buying back the puts is nearly flat. They meet at $94. A dot marks the loss if ACME drops to $88 the next day.', x: { min: 84, max: 104, fmt: 'strike', label: 'ACME price, day 10 of 30' }, y: { fmt: 'usd0', label: 'P&L, whole trade', zero: true }, series: [{ name: 'Keep both legs', tone: 'loss', points: xs1.map((x) => [x, keepAt(x)]) }, { name: 'Buy back the puts', tone: 'gain', dash: true, points: xs1.map((x) => [x, closedAt(x)]) }], marks: [{ x: 95, label: 'Put 95' }], dots: [{ x: 94, y: pnl1, tone: 'ink', label: `ACME $94 now: ${signedUsd(pnl1, 0)}`, anchor: 'end', below: false }, { x: 88, y: crash, tone: 'loss', label: `$88, vol +8: ${signedUsd(crash, 0)}`, anchor: 'start', below: true }] }
+```
+
+```figure payoff
+{ withTool: true, caption: `Decision 2, drawn: the 5 short December 110 calls you still hold, profit or loss at expiration (6 days away), with ACME at $107. Below $110 you keep the ${usd(c110.bid * 500, 0)} you sold them for; above it every $1 costs $500. Holding risks ${usd(-at112, 0)} at $112 and ${usd(-at115, 0)} at $115 to collect the last ${usd(callNow * 500, 0)}; buying back now costs ${usd(-callsClose, 0)} against the sale price.`, alt: 'P&L chart of 5 short 110 calls at expiration: flat at a gain below $110, falling steeply above, with ACME at $107 and dots at $112 and $115.', legs: [C], range: [100, 118], spot: 107, dots: [{ x: 112, y: at112, tone: 'loss', label: `$112: ${signedUsd(at112, 0)}`, anchor: 'end', below: true }, { x: 115, y: at115, tone: 'loss', label: `$115: ${signedUsd(at115, 0)}`, anchor: 'end', below: true }, { x: 103, y: below, tone: 'gain', label: `Below $110: ${signedUsd(below, 0)}`, below: false }] }
 ```
 
 ```tool position-builder

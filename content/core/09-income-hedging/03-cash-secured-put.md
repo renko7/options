@@ -30,6 +30,10 @@ const at92d10 = payoff.pnlAt(csp, 92, 10, env);
 const at92d10v = payoff.pnlAt(csp, 92, 10, ivShifted);
 const at92exp = payoff.pnlAtExpiry(csp, 92);
 const limitRally = (110 - 95) * 100;
+const shares = [{ kind: 'stock', qty: 100, price: 100 }];
+const put = (k) => row(k).put;
+const cspLegs = (k) => [{ kind: 'put', qty: -1, strike: k, premium: put(k).bid }];
+const csp80 = payoff.pnlAtExpiry(csp, 80), sh80 = payoff.pnlAtExpiry(shares, 80);
 ```
 
 Suppose you would happily buy ACME, but at $95, not at today's $100. You could leave a limit order to buy at $95 and wait. Or you could sell someone the right to sell you ACME at $95, and get paid for waiting. That second choice is a [[cash-secured put]].
@@ -39,7 +43,10 @@ Suppose you would happily buy ACME, but at $95, not at today's $100. You could l
 You sell to open one put and keep enough cash in the account to buy the shares if you are assigned: the strike times 100. Because the cash is there, the worst case is that you buy 100 shares at the strike, which you said you were willing to do. That worst case is still large (ACME going to zero costs the strike less the premium), so a cash-secured put counts as [[undefined risk]], like any short option no long option protects; the difference from a naked put is that the cash set aside funds the worst case in full. A put sold without that cash behind it is a naked put, which needs a [[margin account]] and can force you to borrow.
 
 ```figure exchange
-{ caption: `Who owes what. Today the put buyer pays you ${usd(prem * 100)}. If ACME finishes below $95, the buyer sells you 100 shares and you pay ${usd(cash)} from the cash you set aside.`, alt: `Exchange between you, the put seller, and the put buyer. Today: the buyer pays you ${usd(prem * 100)}. If assigned: the buyer delivers 100 ACME shares and you pay ${usd(cash)}.`, left: 'You', right: 'Put buyer', rows: [{ stages: [{ title: 'Today: sell the 95 put', flows: [{ dir: 'left', label: `premium ${usd(prem * 100, 0)}`, kind: 'cash' }] }, { title: 'If ACME < $95 at expiry', flows: [{ dir: 'left', label: '100 ACME shares', kind: 'shares' }, { dir: 'right', label: `${usd(cash, 0)} cash`, kind: 'cash' }] }] }] }
+{ caption: `You (left) sell the put and set aside ${usd(cash)}; the put buyer (right) owns the right to sell you 100 shares at $95. Today the buyer pays you ${usd(prem * 100)}. At or above $95 on ${longDate(exp)} the put expires and the cash is free again; below $95 the buyer delivers the shares and your set-aside cash pays for them, at an effective ${usd(eff)} a share after the premium.`, alt: `Exchange between you, the put seller, and the put buyer. Today: the buyer pays you ${usd(prem * 100)}. With ACME at $100 at expiry the put expires. With ACME at $80 you are assigned: the buyer delivers 100 ACME shares and you pay ${usd(cash)}, a loss of ${usd(-csp80)} after the premium.`, left: 'You', right: 'Put buyer', leftSub: ['put seller', `${usd(cash, 0)} set aside`], rightSub: ['holder', 'right to sell at $95'], repeatTitles: true, boxWidth: 124, rows: [
+  { label: 'Today', stages: [{ title: 'Nov 18: you sell one December 95 put', flows: [{ dir: 'left', label: `premium ${usd(prem * 100, 0)}`, kind: 'cash' }], foot: [`You: keep ${usd(prem * 100)} whatever happens; must buy 100 at $95 if assigned`] }] },
+  { label: '$100', stages: [{ title: 'Expiry with ACME at or above $95: the put expires', flows: [], note: 'nothing changes hands', foot: [`You: ${signedUsd(prem * 100)} (${pct(prem * 100 / cash, 2)} on the cash); no shares, cash released`], footTone: 'gain' }] },
+  { label: '$80', stages: [{ title: 'Expiry with ACME at $80: you are assigned', flows: [{ dir: 'left', label: '100 ACME shares (worth $8,000)', kind: 'shares' }, { dir: 'right', label: `${usd(cash, 0)} (the strike), from the set-aside cash`, kind: 'cash' }], foot: [`You: own 100 at an effective ${usd(eff)}; ${signedUsd(csp80)} including the premium`], footTone: 'loss' }] }] }
 ```
 
 
@@ -55,8 +62,8 @@ At expiration:
 Meanwhile the {{ usd(cash) }} need not sit idle. At the Course's 4% rate, it would earn about {{ usd(interest) }} over the 30 days in a money-market fund or Treasury bills, if your broker lets you hold the collateral there.
 :::
 
-```figure payoff
-{ caption: `The short December 95 put at expiration. At or above $95 you keep ${usd(prem * 100)}; below $95 you lose $100 for every $1, breaking even at ${usd(eff)}. At $80 the loss is ${usd(-payoff.pnlAtExpiry(csp, 80))}.`, alt: `P&L of a short December 95 put at expiration: flat at a gain of ${usd(prem * 100)} above $95, falling to the left, crossing zero at ${usd(eff)}.`, legs: csp, range: [75, 110], dots: [{ x: 106, y: prem * 100, label: `Keep ${signedUsd(prem * 100, 0)}`, tone: 'gain', below: true, anchor: 'start' }, { x: 80, y: payoff.pnlAtExpiry(csp, 80), label: `ACME $80: ${signedUsd(payoff.pnlAtExpiry(csp, 80), 0)}`, tone: 'loss', below: true, anchor: 'start' }] }
+```figure line
+{ caption: `Orange is the short December 95 put at expiration; dashed black is buying 100 shares at $100 today instead. At or above $95 the put keeps ${usd(prem * 100)} while the shares swing with ACME; below $95 the put loses $100 per $1 like the shares, but from a lower start, breaking even at ${usd(eff)} instead of $100. At $80 the put is down ${usd(-csp80)} against ${usd(-sh80)} for the shares.`, alt: `Two P&L lines at expiration: the short 95 put, flat at a gain of ${usd(prem * 100)} above $95 and falling below, crossing zero at ${usd(eff)}; and 100 shares bought at $100, a straight line through $100.`, x: { min: 78, max: 110, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true, min: -2600 }, series: [{ name: 'Short December 95 put', tone: 'put', points: legLine(csp, 78, 110) }, { name: '100 shares bought at $100', tone: 'ink', dash: true, points: legLine(shares, 78, 110) }], marks: [{ x: 95, label: 'Strike $95' }], dots: [{ x: 96.5, y: prem * 100, label: `At or above $95: keep ${signedUsd(prem * 100, 0)}`, tone: 'gain', below: false, anchor: 'end' }, { x: eff, y: 0, label: `Put break-even ${usd(eff)}`, tone: 'put', below: false, anchor: 'end' }, { x: 100, y: 0, label: 'Shares break-even $100', tone: 'ink', below: true, anchor: 'start' }, { x: 80, y: csp80, label: `$80: put ${signedUsd(csp80, 0)}`, tone: 'put', below: true, anchor: 'start', dy: -3 }, { x: 80, y: sh80, label: `shares ${signedUsd(sh80, 0)}`, tone: 'ink', below: true, anchor: 'start' }] }
 ```
 
 
@@ -103,7 +110,7 @@ Within a few dollars, they are the same trade.
 :::
 
 ```figure line
-{ caption: `The cash-secured 95 put and the 95 covered call at expiration: two lines almost on top of each other, with break-evens of ${usd(s.breakevens[0])} and ${usd(ccs.breakevens[0])} and the same flat top above $95.`, alt: 'Two nearly identical P&L lines, the short 95 put and the 95 covered call: rising until $95 and flat above.', x: { min: 75, max: 110, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Cash-secured 95 put', tone: 'put', points: legLine(csp, 75, 110) }, { name: 'Covered call on the 95 strike', tone: 'accent', dash: true, points: legLine(cc95, 75, 110) }], marks: [{ x: 95, label: 'Strike $95' }] }
+{ caption: `Orange is the cash-secured 95 put at expiration; dashed green is 100 shares bought at $100 with the December 95 call sold against them. The two lines almost lie on top of each other: max profit ${usd(s.maxProfit)} against ${usd(ccs.maxProfit)} from $95 up, break-evens ${usd(s.breakevens[0])} and ${usd(ccs.breakevens[0])}, and at $85 ${signedUsd(payoff.pnlAtExpiry(csp, 85), 0)} against ${signedUsd(payoff.pnlAtExpiry(cc95, 85), 0)}.`, alt: 'Two nearly identical P&L lines, the short 95 put and the 95 covered call: rising until $95 and flat above.', x: { min: 80, max: 110, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Cash-secured 95 put', tone: 'put', points: legLine(csp, 80, 110) }, { name: 'Covered call on the 95 strike', tone: 'accent', dash: true, points: legLine(cc95, 80, 110) }], marks: [{ x: 95, label: 'Strike $95' }], dots: [{ x: 104, y: s.maxProfit, label: `Max: put ${usd(s.maxProfit, 0)}, covered call ${usd(ccs.maxProfit, 0)}`, tone: 'gain', below: true, anchor: 'middle' }, { x: s.breakevens[0], y: 0, label: `Break-evens ${usd(s.breakevens[0])} and ${usd(ccs.breakevens[0])}`, tone: 'ink', below: false, anchor: 'end' }, { x: 85, y: payoff.pnlAtExpiry(csp, 85), label: `$85: ${signedUsd(payoff.pnlAtExpiry(csp, 85), 0)} and ${signedUsd(payoff.pnlAtExpiry(cc95, 85), 0)}`, tone: 'loss', below: true, anchor: 'start' }] }
 ```
 
 
@@ -118,6 +125,10 @@ The same delta logic as for covered calls applies, mirrored:
 | 90 | {{ num(p90.delta, 2) }} | {{ usd(p90.bid) }} | {{ usd(90 - p90.bid) }} | {{ pct(p90.bid / 90, 2) }} |
 | 95 | {{ num(p95.delta, 2) }} | {{ usd(p95.bid) }} | {{ usd(95 - p95.bid) }} | {{ pct(p95.bid / 95, 2) }} |
 | 100 | {{ num(p100.delta, 2) }} | {{ usd(p100.bid) }} | {{ usd(100 - p100.bid) }} | {{ pct(p100.bid / 100, 2) }} |
+
+```figure payoffs
+{ caption: `The three puts in the table as pictures, profit or loss at expiration from $80 to $110. Moving the strike up from 90 to 100 raises the premium you keep from ${usd(put(90).bid * 100, 0)} to ${usd(put(100).bid * 100, 0)}, but also raises the price you may have to pay: effective ${usd(90 - put(90).bid)}, ${usd(95 - put(95).bid)} and ${usd(100 - put(100).bid)}.`, alt: 'Three small payoff charts: short December 90, 95 and 100 puts, each flat at its premium above the strike and falling below it.', cols: 3, panels: [90, 95, 100].map((k) => ({ title: `Short ${k} put`, tone: 'put', legs: cspLegs(k), range: [80, 110], notes: [`Delta ${num(put(k).delta, 2)}`, `Keep ${usd(put(k).bid * 100, 0)}`, `Effective ${usd(k - put(k).bid)}`] })) }
+```
 
 A higher strike pays more and is more likely to be assigned; the at-the-money put is close to a coin flip. A lower strike buys you a lower entry price at the cost of far less income. Notice that the out-of-the-money puts are priced at higher [[implied volatility]] than the calls the same distance away (the [[volatility skew]] from [Implied volatility](#core-06)). Put sellers are paid a little extra for taking crash risk, and crashes are when they pay it back.
 

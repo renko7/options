@@ -18,6 +18,9 @@ const dtes = [9, 30, 121, 394];
 const d90 = (d) => bs.greeks({ S: 100, K: 90, T: d / 365, r: RATE, q: ACME.q, sigma: smileIV(ACME, 90, d / 365), type: 'put' }).delta;
 const skewPts = (d) => (smileIV(ACME, 90, d / 365) - smileIV(ACME, 100, d / 365)) * 100;
 const kG4 = Array.from({ length: 101 }, (_, i) => 80 + i * 0.5);
+const kMin = ks.reduce((a, k) => (row(k).call.iv < row(a).call.iv ? k : a), ks[0]);
+const sk = { p90: row(90).put.theo, c110: row(110).call.theo, p95: row(95).put.theo };
+const fl = { p90: flat(90, 'put'), c110: flat(110, 'call'), p95: flat(95, 'put') };
 const mG = Array.from({ length: 41 }, (_, i) => 0.85 + i * 0.0075);
 ```
 
@@ -34,7 +37,7 @@ Here is the implied volatility of each December strike on the ACME chain, 30 day
 Implied volatility is highest at the low strikes, falls through the money, and flattens out (and even turns up slightly) at the high strikes. A curve that slopes down from low strikes to high strikes is a [[volatility skew]]; this downward tilt is the normal shape for stocks and stock indexes. When both ends are higher than the middle, the curve is called a [[volatility smile]]. ACME's chain is mostly skew, with the faint beginning of a smile on the far upside; traders sometimes call that shape a smirk.
 
 ```figure line
-{ caption: `ACME's December skew: ${pct(row(80).put.iv, 1)} at the 80 strike, ${pct(atm, 1)} at the money, a low of about ${pct(Math.min(...ks.map((k) => row(k).call.iv)), 1)} on the upside before it turns up slightly toward 130.`, alt: 'Curve of December implied volatility against strike, falling steeply from the low strikes, flattening above the money and turning up slightly at the far right.', x: { min: 80, max: 130, fmt: 'strike', label: 'Strike (ACME at $100, 30 days)' }, y: { fmt: 'pct', label: 'Implied volatility' }, series: [{ name: 'December implied volatility', tone: 's4', points: kG4.map((k) => [k, smileIV(ACME, k, T)]) }], marks: [{ x: 100, label: 'At the money' }], dots: ks.map((k) => ({ x: k, y: row(k).call.iv, tone: 's4' })) }
+{ caption: `The purple line is the implied volatility of each December ACME strike, 30 days out, with ACME at $100; the dots are the listed strikes. ${pct(row(80).put.iv, 1)} at the 80 strike, ${pct(atm, 1)} at the money, a low of about ${pct(Math.min(...ks.map((k) => row(k).call.iv)), 1)} on the upside before it turns up slightly toward 130.`, alt: 'Curve of December implied volatility against strike, falling steeply from the low strikes, flattening above the money and turning up slightly at the far right.', x: { min: 80, max: 130, fmt: 'strike', label: 'Strike (ACME at $100, 30 days)' }, y: { fmt: 'pct', label: 'Implied volatility' }, series: [{ name: 'December implied volatility', tone: 's4', points: kG4.map((k) => [k, smileIV(ACME, k, T)]) }], marks: [{ x: 100, label: 'At the money' }], dots: ks.map((k) => ({ x: k, y: row(k).call.iv, tone: 's4' })).concat([{ x: 80, y: row(80).put.iv, tone: 's4', label: `80: ${pct(row(80).put.iv, 1)}`, anchor: 'start', below: false }, { x: 100, y: atm, tone: 'ink', label: `100: ${pct(atm, 1)}`, anchor: 'start', below: false }, { x: kMin, y: row(kMin).call.iv, tone: 's4', label: `${kMin}: ${pct(row(kMin).call.iv, 1)}`, below: true }, { x: 130, y: row(130).call.iv, tone: 's4', label: `130: ${pct(row(130).call.iv, 1)}`, anchor: 'end', below: false }]) }
 ```
 
 
@@ -61,8 +64,8 @@ The December 90 put and the December 110 call are each $10 out of the money. If 
 The call would be worth more. Mostly that is because the model works in percentage moves: a $10 rise from $100 is a slightly smaller percentage move than a $10 fall, measured the way the model measures them (in logarithms, +{{ pct(Math.log(110 / 100), 1) }} against {{ pct(Math.log(90 / 100), 1) }}). A little of it is carry: the forward is above spot ([Volatility, rates and dividends](#core-04-volatility-and-carry)). On the actual chain the 90 put carries {{ pct(put90.iv, 1) }} and the 110 call {{ pct(call110.iv, 1) }}, so their mids are {{ usd(put90.mid, 3) }} and {{ usd(call110.mid, 3) }}. The skew adds {{ usd(put90.theo - flat(90, 'put')) }} to the put, {{ pct(put90.theo / flat(90, 'put') - 1, 0) }} of its flat-volatility value, and takes {{ usd(flat(110, 'call') - call110.theo) }} off the call. The two now cost almost the same.
 :::
 
-```figure compare
-{ caption: `Two options $10 out of the money. At one flat volatility the 110 call (${usd(flat(110, 'call'))}) would be worth more than the 90 put (${usd(flat(90, 'put'))}); with the chain's skew the put rises to ${usd(put90.theo)} and the call falls to ${usd(call110.theo)}.`, alt: 'Grouped bars for the December 90 put and 110 call, priced at a flat volatility and at the chain skew volatility.', fmt: 'usd', axisFmt: 'usd', series: [{ name: `Flat ${pct(atm, 1)} volatility`, tone: 'muted' }, { name: 'Chain skew', tone: 's4' }], groups: [{ label: 'December 90 put', values: [flat(90, 'put'), put90.theo] }, { label: 'December 110 call', values: [flat(110, 'call'), call110.theo] }] }
+```figure line
+{ caption: `Why the skew reprices the two options. The purple line is the chain's December implied volatility by strike; dashed black is one flat ${pct(atm, 1)} for every strike. The 90 put sits ${num((put90.iv - atm) * 100, 1)} points above the flat line, so its price rises from ${usd(fl.p90)} to ${usd(sk.p90)}; the 110 call sits ${num((atm - call110.iv) * 100, 1)} points below it, so its price falls from ${usd(fl.c110)} to ${usd(sk.c110)}. The two $10-out options end up costing almost the same.`, alt: 'Skew curve of implied volatility against strike with a flat dashed line at the at-the-money volatility; the 90 put dot sits above the flat line and the 110 call dot below it, each labelled with its flat and skew prices.', x: { min: 85, max: 115, fmt: 'strike', label: 'Strike (ACME at $100, 30 days)' }, y: { fmt: 'pct1', label: 'Implied volatility' }, series: [{ name: 'Chain skew', tone: 's4', points: kG4.filter((k) => k >= 85 && k <= 115).map((k) => [k, smileIV(ACME, k, T)]) }, { name: `Flat ${pct(atm, 1)}`, tone: 'ink', dash: true, points: [[85, atm], [115, atm]] }], dots: [{ x: 90, y: put90.iv, tone: 'put', label: `90 put ${pct(put90.iv, 1)}: ${usd(fl.p90)} → ${usd(sk.p90)}`, anchor: 'start', below: false }, { x: 110, y: call110.iv, tone: 'call', label: `110 call ${pct(call110.iv, 1)}: ${usd(fl.c110)} → ${usd(sk.c110)}`, anchor: 'end', below: true }] }
 ```
 
 
@@ -71,6 +74,10 @@ That has direct consequences for the trades in later Modules:
 - **Protective puts cost more** than a flat-volatility model suggests, and **covered calls collect less**. A [[collar]], which buys a put and sells a call, pays the skew on both legs.
 - **Selling out-of-the-money puts** collects the highest implied volatility on the chain. That is part of why it is popular, and the reason is that it is the most crash-exposed position on the chain.
 - **Put spreads** (buy one put, sell a lower one) recover part of the skew, because the put you sell carries even higher volatility than the one you buy.
+
+```figure compare
+{ caption: `What the skew does to four December trades, per contract: grey is the cost at one flat ${pct(atm, 1)} volatility, purple at the chain's skew (a positive bar is money you pay, a negative bar money you collect). The protective 90 put costs ${usd((sk.p90 - fl.p90) * 100, 0)} more; the covered call's 110 call collects ${usd((fl.c110 - sk.c110) * 100, 0)} less; the collar pays both, ${usd(((sk.p90 - sk.c110) - (fl.p90 - fl.c110)) * 100, 0)} more in all. The 95/90 put spread ${(sk.p95 - sk.p90) <= (fl.p95 - fl.p90) ? `actually costs ${usd(((fl.p95 - fl.p90) - (sk.p95 - sk.p90)) * 100, 0)} less` : `costs only ${usd(((sk.p95 - sk.p90) - (fl.p95 - fl.p90)) * 100, 0)} more`}, because the 90 put it sells carries even more of the skew than the 95 put it buys.`, alt: 'Grouped bar chart of the cost per contract of buying the 90 put, selling the 110 call, a 90/110 collar and a 95/90 put spread, at flat volatility and at the chain skew.', fmt: 'signed', axisFmt: 'usd0', series: [{ name: `Flat ${pct(atm, 1)}`, tone: 'muted' }, { name: 'Chain skew', tone: 's4' }], groups: [{ label: 'Buy 90 put', values: [fl.p90 * 100, sk.p90 * 100] }, { label: 'Sell 110 call', values: [-fl.c110 * 100, -sk.c110 * 100] }, { label: 'Collar: buy 90P, sell 110C', values: [(fl.p90 - fl.c110) * 100, (sk.p90 - sk.c110) * 100] }, { label: 'Buy 95/90 put spread', values: [(fl.p95 - fl.p90) * 100, (sk.p95 - sk.p90) * 100] }], height: 280 }
+```
 
 ## Measuring skew
 
@@ -97,7 +104,7 @@ The Harbor 100 index, HBR, shows the same pattern, more strongly. Its December i
 The 4,500 strike, 10% below the index, carries {{ num((hIv(4500) - hIv(5000)) * 100, 1) }} more points than the at-the-money strike, {{ pct(hIv(4500) / hIv(5000) - 1, 0) }} more in relative terms. ACME's 90 strike, also 10% down, carries {{ pct(row(90).put.iv / atm - 1, 0) }} more. Index puts are the main tool for hedging whole portfolios, so demand is concentrated there, and in a sell-off the stocks in an index tend to fall together, which makes large index declines more likely than the components' own volatilities suggest.
 
 ```figure line
-{ caption: `The two skews on a common scale: implied volatility as a multiple of at-the-money, against strike as a share of spot. Ten percent below spot, HBR's multiple is ${num(hIv(4500) / hIv(5000), 2)}, ACME's ${num(row(90).put.iv / atm, 2)}.`, alt: 'Two curves of implied volatility relative to at-the-money against moneyness: HBR rising much more steeply to the left than ACME.', x: { min: 0.85, max: 1.15, fmt: 'pct', label: 'Strike as % of spot' }, y: { fmt: 'num', label: 'IV ÷ at-the-money IV' }, series: [{ name: 'HBR index', tone: 'accent', points: mG.map((m) => [m, hIv(5000 * m) / hIv(5000)]) }, { name: 'ACME', tone: 's4', points: mG.map((m) => [m, smileIV(ACME, 100 * m, T) / atm]) }], dots: [{ x: 0.9, y: hIv(4500) / hIv(5000), label: `HBR ×${num(hIv(4500) / hIv(5000), 2)}`, anchor: 'start', below: false }, { x: 0.9, y: row(90).put.iv / atm, label: `ACME ×${num(row(90).put.iv / atm, 2)}`, anchor: 'end', below: true }] }
+{ caption: `The two skews on a common scale: green is the HBR index, purple ACME, each drawn as implied volatility divided by its own at-the-money volatility, against strike as a share of spot. Ten percent below spot, HBR's multiple is ${num(hIv(4500) / hIv(5000), 2)}, ACME's ${num(row(90).put.iv / atm, 2)}.`, alt: 'Two curves of implied volatility relative to at-the-money against moneyness: HBR rising much more steeply to the left than ACME.', x: { min: 0.85, max: 1.15, fmt: 'pct', label: 'Strike as % of spot' }, y: { fmt: 'num', label: 'IV ÷ at-the-money IV' }, series: [{ name: 'HBR index', tone: 'accent', points: mG.map((m) => [m, hIv(5000 * m) / hIv(5000)]) }, { name: 'ACME', tone: 's4', points: mG.map((m) => [m, smileIV(ACME, 100 * m, T) / atm]) }], dots: [{ x: 0.9, y: hIv(4500) / hIv(5000), label: `HBR ×${num(hIv(4500) / hIv(5000), 2)}`, anchor: 'start', below: false }, { x: 0.9, y: row(90).put.iv / atm, label: `ACME ×${num(row(90).put.iv / atm, 2)}`, anchor: 'end', below: true }] }
 ```
 
 
@@ -109,6 +116,10 @@ Skew in vol points is steepest for short-dated options and flattens for long one
 |---|{{ dtes.map(() => '---').join('|') }}|
 | 90 strike minus 100 strike | {{ dtes.map((d) => num(skewPts(d), 1) + ' pts').join(' | ') }} |
 
+```figure compare
+{ caption: `The table as bars: each is the ACME 90 strike's implied volatility minus the 100 strike's, in vol points, at one expiration. ${num(skewPts(9), 1)} points with 9 days left, ${num(skewPts(394), 1)} with 394: the skew flattens as expiration gets further away.`, alt: 'Bar chart of the 90 strike skew over at-the-money in vol points at 9, 30, 121 and 394 days, shrinking with time.', fmt: 'num', axisFmt: 'num', series: [{ name: '90 strike minus 100 strike, vol points', tone: 's4' }], groups: dtes.map((d) => ({ label: `${d} days`, values: [skewPts(d)] })) }
+```
+
 A $10 drop is a huge move in 9 days and a routine one over a year, so the extra charge for it is concentrated at short expirations. The full picture, implied volatility by strike *and* expiration, is the volatility surface, studied in depth in [The volatility surface](#advanced-04).
 
 :::practice Quoting by delta
@@ -116,7 +127,7 @@ Because skew is tied to how far out of the money an option is, desks compare ske
 :::
 
 ```figure compare
-{ caption: `The same ACME 90 put, four expirations: its delta goes from ${num(d90(9), 2)} with 9 days left to ${num(d90(394), 2)} with 394. Delta, not strike, says how far out of the money an option really is.`, alt: 'Bar chart of the 90 put delta at 9, 30, 121 and 394 days, growing in size with time.', fmt: 'num', axisFmt: 'num', series: [{ name: 'Delta of the 90 put', tone: 'put' }], groups: dtes.map((d) => ({ label: `${d} days`, values: [d90(d)] })) }
+{ caption: `Each bar is the delta of the same ACME 90 put at a different expiration, with ACME at $100: its delta goes from ${num(d90(9), 2)} with 9 days left to ${num(d90(394), 2)} with 394. Delta, not strike, says how far out of the money an option really is.`, alt: 'Bar chart of the 90 put delta at 9, 30, 121 and 394 days, growing in size with time.', fmt: 'num', axisFmt: 'num', series: [{ name: 'Delta of the 90 put', tone: 'put' }], groups: dtes.map((d) => ({ label: `${d} days`, values: [d90(d)] })) }
 ```
 
 

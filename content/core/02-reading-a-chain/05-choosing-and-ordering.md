@@ -31,7 +31,7 @@ Work through four questions, in this order.
 4. **How many?** Size by the number of shares you want exposure to, and make sure losing the whole premium is acceptable.
 
 ```figure flow
-{ caption: 'The four questions in order. A contract that fails the liquidity check sends you back a step, to a neighboring strike or expiration, before you size anything.', alt: 'Flowchart: choose the expiration, then the strike, then check liquidity, then decide how many contracts.', steps: [{ label: 'Expiration', sub: 'more time than the view needs' }, { label: 'Strike', sub: 'near the money to start' }, { label: 'Liquid?', sub: 'spread %, open interest, volume', tone: 'accent' }, { label: 'How many', sub: 'shares of exposure; loss you can take' }], perRow: 4 }
+{ caption: `The four questions in order, using the screen in the example below. The first three boxes are the choices you make; at the liquidity check the path forks. The December 100 call passes (spread ${pct(spr(c100))} of the mid, open interest ${int(c100.oi)}) and you go on to size it; the December 120 call fails (spread ${pct(spr(c120), 0)} of the mid) and sends you back to a neighboring strike or expiration.`, alt: `Flowchart: choose the expiration, then the strike, then check liquidity; if it passes, decide how many contracts; if it fails, go back to a neighboring strike or expiration.`, steps: [{ label: '1. Expiration', sub: 'more time than the view needs' }, { label: '2. Strike', sub: 'near the money to start' }, { label: '3. Liquid?', sub: 'spread % of mid, open interest, volume', tone: 'accent' }], branches: [{ label: '4. Pass: size it', sub: `Dec 100 call, ${pct(spr(c100), 0)} spread`, tone: 'gain' }, { label: 'Fail: step back', sub: `Dec 120 call, ${pct(spr(c120), 0)} spread: try 105 or 110`, tone: 'loss' }] }
 ```
 
 
@@ -49,7 +49,7 @@ The 100 call passes easily. The 120 call fails: the spread is larger than the op
 :::
 
 ```figure compare
-{ caption: `The screen in one number: spread as a share of the mid. The 100 call gives up ${pct(spr(c100))} of its value on a full round trip; the 120 call gives up ${pct(spr(c120))}, more than the option is worth.`, alt: `Bar chart of bid-ask spread as a percent of mid: December 100 call ${pct(spr(c100))}, December 120 call ${pct(spr(c120))}.`, fmt: 'pct1', axisFmt: 'pct', series: [{ name: 'Spread % of mid', tone: 'warn' }], groups: [{ label: 'December 100 call', values: [spr(c100)] }, { label: 'December 120 call', values: [spr(c120)] }] }
+{ caption: `The screen as two numbers per call. The orange bar is the spread as a share of the mid, what a full round trip gives up; the green bar is the bid as a share of the ask, what you would get back selling straight after buying. The 100 call loses ${pct(spr(c100))} and returns ${pct(c100.bid / c100.ask, 0)} of what you paid; the 120 call loses ${pct(spr(c120))}, more than the option is worth, and returns only ${pct(c120.bid / c120.ask, 0)}.`, alt: `Paired bars. December 100 call: spread ${pct(spr(c100))} of mid, bid ${pct(c100.bid / c100.ask, 0)} of ask. December 120 call: spread ${pct(spr(c120))} of mid, bid ${pct(c120.bid / c120.ask, 0)} of ask.`, fmt: 'pct', axisFmt: 'pct', series: [{ name: 'Spread as % of mid (lost on a round trip)', tone: 'warn' }, { name: 'Bid as % of ask (got back at once)', tone: 'accent' }], groups: [{ label: `December 100 call (OI ${int(c100.oi)})`, values: [spr(c100), c100.bid / c100.ask] }, { label: `December 120 call (OI ${int(c120.oi)})`, values: [spr(c120), c120.bid / c120.ask] }] }
 ```
 
 
@@ -84,6 +84,10 @@ Two practical details:
 Option prices trade in fixed minimum increments. For option classes in the exchanges' Penny Interval Program, which includes most actively traded names, the increment is $0.01 for prices below $3.00 and $0.05 at $3.00 and above; a few of the most active ETFs trade in $0.01 at every price. Classes outside the program trade in $0.05 below $3.00 and $0.10 at $3.00 and above. Multi-leg (complex) orders may be priced in finer increments.
 :::
 
+```figure ladder
+{ caption: 'The Rule Note on a price line, for a class in the Penny Interval Program. Each tick is a price you can enter for a limit order. Below $3.00 the ticks are a cent apart; from $3.00 up they are five cents apart, so a limit of $3.02 is not a valid price.', alt: 'Price line from $2.96 to $3.12: valid prices at $2.97, $2.98, $2.99, $3.00, $3.05 and $3.10, with one-cent steps below $3.00 and five-cent steps from $3.00.', min: 2.96, max: 3.12, fmt: 'usd', points: [2.97, 2.98, 2.99, 3.05, 3.10].map((x) => ({ x, label: '', tone: 'ink' })).concat([{ x: 3.00, label: '', tone: 'accent' }, { x: 3.02, label: 'Not valid', tone: 'warn' }]), zones: [{ to: 3.00, label: '$0.01 steps', tone: 'neutral' }, { from: 3.00, label: '$0.05 steps from $3.00', tone: 'call' }] }
+```
+
 ## Working the order
 
 "Working" an order means starting at a good price and moving toward the market in small steps until you are filled or reach a price you have decided in advance not to cross.
@@ -102,6 +106,10 @@ Now suppose instead that while you were waiting, ACME ticked up to $100.20. The 
 
 ```figure ladder
 { caption: `Working the order up from just under the mid: ${usd(start)}, then ${usd(start + 0.01)}, then a fill at ${usd(fill)}, ${usd(c.ask - fill)} under the ask and ${usd(saved)} saved on ten contracts. Your ${usd(c.ask - 0.02)} maximum was never reached.`, alt: `Price line from the bid ${usd(c.bid)} to the ask ${usd(c.ask)} showing three limit prices stepping up to a fill at ${usd(fill)}, and the pre-set maximum ${usd(c.ask - 0.02)}.`, min: c.bid - 0.01, max: c.ask + 0.01, fmt: 'usd', points: [{ x: c.bid, label: 'Bid', tone: 's4' }, { x: start, label: '1st', tone: 'muted', hideValue: true }, { x: start + 0.01, label: '2nd', tone: 'muted', hideValue: true }, { x: fill, label: 'Filled', tone: 'accent' }, { x: c.ask - 0.02, label: 'Max', tone: 'warn' }, { x: c.ask, label: 'Ask', tone: 'ink' }], zones: [{ from: fill, to: c.ask, label: `Saved ${usd(c.ask - fill)} a share`, tone: 'neutral' }] }
+```
+
+```figure flow
+{ caption: `The same example as a process. The first box is the plan you make before the first order; the next two are the steps up a cent at a time; then the path forks on what the stock does. If ACME holds still you are filled at ${usd(fill)} and save ${usd(saved)} on ten contracts; if ACME ticks up to $100.20 the whole quote moves to ${usd(moved.bid)} / ${usd(moved.ask)}, and you re-anchor to the new ${m(moved.mid)} mid or walk away, instead of chasing.`, alt: `Flowchart: set a ${usd(c.ask - 0.02)} maximum; bid ${usd(start)}; replace at ${usd(start + 0.01)}; then either filled at ${usd(fill)}, saving ${usd(saved)}, or ACME ticks to $100.20 and you re-anchor to the new mid ${m(moved.mid)}.`, steps: [{ label: 'Plan', sub: `buy 10; maximum ${usd(c.ask - 0.02)}` }, { label: `Bid ${usd(start)}`, sub: 'just under the mid; wait' }, { label: `Replace at ${usd(start + 0.01)}`, sub: 'one cent up; wait' }], branches: [{ label: `ACME still: filled at ${usd(fill)}`, sub: `${usd(saved)} saved against the ask`, tone: 'gain' }, { label: 'ACME ticks to $100.20', sub: `quote now ${usd(moved.bid)} / ${usd(moved.ask)}: re-anchor to ${m(moved.mid)} or cancel`, tone: 'warn' }] }
 ```
 
 

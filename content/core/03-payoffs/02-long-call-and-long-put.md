@@ -19,6 +19,9 @@ const T30 = 30 / 365;
 const pIn = (K) => bs.probITM({ S: 100, K, T: T30, r: RATE, q: ACME.q, sigma: row(100).call.iv, type: 'call' });
 const pWorthless = 1 - pIn(100), pProfit = pIn(cs.breakevens[0]), pPartial = 1 - pWorthless - pProfit;
 const grid = Array.from({ length: 81 }, (_, i) => 80 + i * 0.5);
+const shares = [{ kind: 'stock', qty: 100, price: 100 }];
+const g = (a, b, st = 0.5) => Array.from({ length: Math.round((b - a) / st) + 1 }, (_, i) => a + i * st);
+const exDiv = longDate(ACME_EX_DIVIDEND).replace(', 2026', '');
 const tbl = [80, 90, 100, 110, 120].map((s) => `| $${s} | ${signedUsd(payoff.pnlAtExpiry(put, s))} | ${signedUsd(payoff.pnlAtExpiry(short, s), 0)} |`).join('\n');
 ```
 
@@ -39,7 +42,7 @@ At $110 the call makes {{ signedUsd(payoff.pnlAtExpiry(call, 110)) }}; at $120, 
 :::
 
 ```figure payoff
-{ caption: `The long December 100 call: the loss is fixed at ${usd(cp * 100)} at or below $100, and the gain grows without limit above ${usd(cs.breakevens[0])}.`, alt: `Payoff of a long ACME December 100 call bought for ${usd(cp)}: flat loss below $100, rising above, break-even ${usd(cs.breakevens[0])}.`, legs: call, range: [85, 125] }
+{ caption: `The long December 100 call bought at ${usd(cp)}: the line is your P&L at expiration. The loss is fixed at ${usd(cp * 100)} at or below $100 (the max loss), it crosses zero at ${usd(cs.breakevens[0])}, and the gain grows without limit above that: ${signedUsd(payoff.pnlAtExpiry(call, 110), 0)} at $110 and ${signedUsd(payoff.pnlAtExpiry(call, 120), 0)} at $120.`, alt: `Payoff of a long ACME December 100 call bought for ${usd(cp)}: flat loss of ${usd(cp * 100)} below $100, rising above, break-even ${usd(cs.breakevens[0])}, with $110 and $120 marked.`, legs: call, range: [85, 125], ymin: -1000, dots: [{ x: 90, y: cs.maxLoss, label: `Max loss ${signedUsd(cs.maxLoss, 0)}`, tone: 'loss', below: true, anchor: 'start' }, { x: 110, y: payoff.pnlAtExpiry(call, 110), label: `ACME $110: ${signedUsd(payoff.pnlAtExpiry(call, 110), 0)}`, tone: 'gain', below: true, anchor: 'start' }, { x: 120, y: payoff.pnlAtExpiry(call, 120), label: `ACME $120: ${signedUsd(payoff.pnlAtExpiry(call, 120), 0)}`, tone: 'gain', below: false, anchor: 'end' }] }
 ```
 
 
@@ -50,11 +53,15 @@ In general, for a call with strike \(K\) bought for premium \(c\) per share:
 Buying more contracts scales the dollars but not the break-even. Three of these calls cost {{ usd(cp * 300) }}, lose at most {{ usd(-s3.maxLoss) }}, and still break even at {{ usd(s3.breakevens[0]) }}.
 
 ```figure line
-{ caption: `Three contracts make the line three times steeper and the loss three times deeper, but both lines cross zero at the same price, ${usd(cs.breakevens[0])}.`, alt: 'Two payoff lines, one call and three calls, crossing zero at the same break-even.', x: { min: 90, max: 115, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'One call', tone: 'accent', points: grid.filter((x) => x >= 90 && x <= 115).map((x) => [x, payoff.pnlAtExpiry(call, x)]) }, { name: 'Three calls', tone: 'call', dash: true, points: grid.filter((x) => x >= 90 && x <= 115).map((x) => [x, payoff.pnlAtExpiry(call3, x)]) }], dots: [{ x: cs.breakevens[0], y: 0, label: `Break-even ${usd(cs.breakevens[0])}`, below: true, anchor: 'start' }] }
+{ caption: `Green is one December 100 call, dashed blue three of them, P&L at expiration. Three contracts make the line three times steeper and the loss three times deeper, ${signedUsd(s3.maxLoss, 0)} against ${signedUsd(cs.maxLoss, 0)}, but both lines cross zero at the same price, ${usd(cs.breakevens[0])}.`, alt: 'Two payoff lines, one call and three calls, crossing zero at the same break-even.', height: 300, x: { min: 90, max: 115, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true, min: -2400 }, series: [{ name: 'One call', tone: 'accent', points: grid.filter((x) => x >= 90 && x <= 115).map((x) => [x, payoff.pnlAtExpiry(call, x)]) }, { name: 'Three calls', tone: 'call', dash: true, points: grid.filter((x) => x >= 90 && x <= 115).map((x) => [x, payoff.pnlAtExpiry(call3, x)]) }], dots: [{ x: cs.breakevens[0], y: 0, label: `Break-even ${usd(cs.breakevens[0])}`, below: true, anchor: 'start' }, { x: 92, y: cs.maxLoss, label: `One call: ${signedUsd(cs.maxLoss, 0)}`, tone: 'accent', below: true, anchor: 'start' }, { x: 92, y: s3.maxLoss, label: `Three calls: ${signedUsd(s3.maxLoss, 0)}`, tone: 'call', below: true, anchor: 'start' }] }
 ```
 
 
 The trade-off against owning the shares is the one from [Leverage versus owning the stock](#core-01-leverage): you risk {{ usd(cp * 100) }} instead of {{ usd(10000) }}, but ACME must clear {{ usd(cs.breakevens[0]) }} by {{ longDate(expiryDate(30)) }} rather than just finish above $100 at some point.
+
+```figure line
+{ caption: `The call against the shares it replaces. Blue is the P&L of one December 100 call bought at ${usd(cp)}, dashed black of 100 shares bought at $100, both at expiration. The call can lose at most ${usd(cp * 100, 0)} where the shares keep losing ${usd(100, 0)} per $1; the lines cross at ${usd(100 - cp)}. Above that the shares are always ${usd(cp * 100, 0)} ahead, which is why the call must clear ${usd(cs.breakevens[0])} to profit.`, alt: `Two P&L lines from $92 to $110: the call flat at ${signedUsd(cs.maxLoss)} to $100 then rising; 100 shares a straight line through $100. They cross at ${usd(100 - cp)}.`, height: 300, x: { min: 92, max: 110, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true, min: -1100 }, series: [{ name: 'One December 100 call', tone: 'call', points: g(92, 110).map((x) => [x, payoff.pnlAtExpiry(call, x)]) }, { name: '100 shares bought at $100', tone: 'ink', dash: true, points: g(92, 110).map((x) => [x, payoff.pnlAtExpiry(shares, x)]) }], dots: [{ x: 92.2, y: cs.maxLoss, label: `Call worst ${signedUsd(cs.maxLoss, 0)}`, tone: 'call', below: false, anchor: 'start' }, { x: cs.breakevens[0], y: 0, label: `Call break-even ${usd(cs.breakevens[0])}`, tone: 'call', below: true, anchor: 'start' }, { x: 100 - cp, y: cs.maxLoss, tone: 'ink' }, { x: 93, y: payoff.pnlAtExpiry(shares, 93), label: `Shares at $93: ${signedUsd(payoff.pnlAtExpiry(shares, 93), 0)}`, tone: 'ink', below: true, anchor: 'start' }] }
+```
 
 ## The long put
 
@@ -71,7 +78,7 @@ At $90 the put makes {{ signedUsd(payoff.pnlAtExpiry(put, 90)) }}; at $80, {{ si
 :::
 
 ```figure payoff
-{ caption: `Drawn all the way down to zero, the put's profit has a ceiling: ${usd(ps.maxProfit)} if ACME is worthless. The loss is fixed at ${usd(pp * 100)}.`, alt: `Payoff of a long ACME December 100 put from a stock price of $0 to $120, peaking at ${usd(ps.maxProfit)} at zero.`, legs: put, range: [0, 120], dots: [{ x: 0.5, y: ps.maxProfit, label: `Max profit ${usd(ps.maxProfit, 0)}`, below: false, anchor: 'start' }] }
+{ caption: `The long December 100 put bought at ${usd(pp)}, drawn all the way down to an ACME price of zero. The line is your P&L at expiration: fixed at ${signedUsd(ps.maxLoss, 0)} from $100 up, crossing zero at ${usd(ps.breakevens[0])}, and ${signedUsd(payoff.pnlAtExpiry(put, 80), 0)} at $80 (the next chart shows $90). The profit has a ceiling: ${usd(ps.maxProfit)} if ACME is worthless.`, alt: `Payoff of a long ACME December 100 put from a stock price of $0 to $120, peaking at ${usd(ps.maxProfit)} at zero.`, legs: put, range: [0, 120], ymin: -3500, spot: false, dots: [{ x: 0.5, y: ps.maxProfit, label: `Max profit ${usd(ps.maxProfit, 0)}`, below: false, anchor: 'start' }, { x: 80, y: payoff.pnlAtExpiry(put, 80), label: `ACME $80: ${signedUsd(payoff.pnlAtExpiry(put, 80), 0)}`, tone: 'gain', below: false, anchor: 'start' }, { x: 118, y: ps.maxLoss, label: `Max loss ${signedUsd(ps.maxLoss, 0)} (ACME at or above $100)`, tone: 'loss', below: true, anchor: 'end' }] }
 ```
 
 
@@ -96,7 +103,7 @@ On a fall to $90 the short stock makes more, {{ usd(1000) }} against {{ usd(payo
 :::
 
 ```figure line
-{ caption: 'Short stock wins more on a fall; the put loses far less on a rise. Above $100 the short line keeps falling, the put line stops.', alt: 'Two P&L lines: short 100 shares falling without limit as ACME rises, long put flat at a small loss above $100.', x: { min: 80, max: 120, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Long 100 put', tone: 'put', points: grid.map((x) => [x, payoff.pnlAtExpiry(put, x)]) }, { name: 'Short 100 shares', tone: 'ink', dash: true, points: grid.map((x) => [x, payoff.pnlAtExpiry(short, x)]) }] }
+{ caption: `Orange is the P&L of the December 100 put bought at ${usd(pp)}, dashed black of 100 shares sold short at $100, both at expiration. Short stock wins more on a fall: ${signedUsd(1000, 0)} against ${signedUsd(payoff.pnlAtExpiry(put, 90), 0)} at $90. The put loses far less on a rise: above $100 its line stops at ${signedUsd(ps.maxLoss, 0)}, while the short keeps falling, to ${signedUsd(-2000, 0)} at $120 and beyond. The lines cross at ${usd(100 + pp)}.`, alt: `Two P&L lines: short 100 shares falling without limit as ACME rises, ${signedUsd(-2000)} at $120; long put flat at ${signedUsd(ps.maxLoss)} above $100 and ${signedUsd(payoff.pnlAtExpiry(put, 90))} at $90.`, height: 280, x: { min: 80, max: 120, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true, min: -3000 }, series: [{ name: 'Long 100 put', tone: 'put', points: grid.map((x) => [x, payoff.pnlAtExpiry(put, x)]) }, { name: 'Short 100 shares', tone: 'ink', dash: true, points: grid.map((x) => [x, payoff.pnlAtExpiry(short, x)]) }], dots: [{ x: 90, y: 1000, label: `Short at $90: ${signedUsd(1000, 0)}`, tone: 'ink', below: false, anchor: 'start' }, { x: 90, y: payoff.pnlAtExpiry(put, 90), label: `Put at $90: ${signedUsd(payoff.pnlAtExpiry(put, 90), 0)}`, tone: 'put', below: true, anchor: 'end' }, { x: 120, y: -2000, label: `Short at $120: ${signedUsd(-2000, 0)}`, tone: 'ink', below: true, anchor: 'end' }, { x: 116, y: ps.maxLoss, label: `Put never below ${signedUsd(ps.maxLoss, 0)}`, tone: 'put', below: false, anchor: 'end' }] }
 ```
 
 
@@ -107,7 +114,7 @@ Selling stock short requires a margin account. Under the SEC's Regulation SHO, y
 :::
 
 ```figure flow
-{ caption: 'What a short sale involves from start to finish. Buying a put replaces all of it with one trade and a premium.', alt: 'Flowchart: locate shares, borrow them, sell them, pay dividends and borrow fees while open, buy back and return the shares.', steps: [{ label: 'Broker locates shares', sub: 'Regulation SHO' }, { label: 'Borrow and sell 100 shares', sub: 'margin account' }, { label: 'While open', sub: 'pay dividends and borrow fees', tone: 'loss' }, { label: 'Buy back and return the shares', tone: 'accent' }], perRow: 4 }
+{ caption: `What a 100-share ACME short sale involves from start to finish, with the amounts for a December trade. Each box is one step. Holding it across ${exDiv} means paying the lender the ${usd(ACME.dividend * 100, 0)} dividend, on top of any borrow fee; and nothing caps what buying back can cost. Buying the December 100 put replaces all of it with one trade and a ${usd(pp * 100, 0)} premium.`, alt: `Flowchart: broker locates shares; borrow and sell 100 shares for $10,000 in a margin account; while open, pay the ${usd(ACME.dividend * 100)} dividend on ${exDiv} and borrow fees; buy back at whatever price and return the shares.`, steps: [{ label: 'Broker locates shares', sub: 'Regulation SHO' }, { label: 'Borrow and sell 100', sub: 'receive $10,000; margin account' }, { label: 'While open', sub: `pay the ${usd(ACME.dividend * 100, 0)} dividend (${exDiv}) and borrow fees`, tone: 'loss' }, { label: 'Buy back and return', sub: 'at whatever ACME costs then', tone: 'accent' }], perRow: 4 }
 ```
 
 
@@ -122,12 +129,18 @@ Selling stock short requires a margin account. Under the SEC's Regulation SHO, y
 | Max profit | unlimited | (strike − premium) × 100 |
 | December 100 example | {{ usd(cp * 100) }}, breaks even at {{ usd(cs.breakevens[0]) }} | {{ usd(pp * 100) }}, breaks even at {{ usd(ps.breakevens[0]) }} |
 
-```figure ladder
-{ caption: `Side by side, the two break-evens leave a band from ${usd(ps.breakevens[0])} to ${usd(cs.breakevens[0])} where both the call and the put lose money at expiration.`, alt: 'Price ladder: put profits below its break-even, call profits above its break-even, both lose in between.', min: 88, max: 112, points: [{ x: ps.breakevens[0], label: 'Put break-even', tone: 'put' }, { x: 100, label: 'Strike', tone: 'muted' }, { x: cs.breakevens[0], label: 'Call break-even', tone: 'call' }], zones: [{ to: ps.breakevens[0], label: 'Put profits', tone: 'gain' }, { from: ps.breakevens[0], to: cs.breakevens[0], label: 'Both lose', tone: 'loss' }, { from: cs.breakevens[0], label: 'Call profits', tone: 'gain' }] }
+```figure payoffs
+{ caption: `The comparison table as two pictures, P&L at expiration from $80 to $120. Left is the long December 100 call, right the long December 100 put; each panel's notes give its cost, break-even and extremes. Both lose exactly their premium in the worst case; the call's best case has no limit, the put's stops at ${usd(ps.maxProfit, 0)} if ACME goes to zero.`, alt: 'Two small payoff charts: the long December 100 call, flat loss then rising; the long December 100 put, rising as ACME falls, flat loss above $100.', cols: 2, panels: [
+  { title: 'Long December 100 call', tone: 'call', legs: call, range: [80, 120], openTop: true, notes: [`Costs ${usd(cp * 100, 0)}; breaks even at ${usd(cs.breakevens[0])}`, `Max loss ${signedUsd(cs.maxLoss, 0)}; max profit unlimited`] },
+  { title: 'Long December 100 put', tone: 'put', legs: put, range: [80, 120], notes: [`Costs ${usd(pp * 100, 0)}; breaks even at ${usd(ps.breakevens[0])}`, `Max loss ${signedUsd(ps.maxLoss, 0)}; max ${signedUsd(ps.maxProfit, 0)} at $0`] } ] }
 ```
 
 
 Both are limited-risk positions: the worst case is losing what you paid. Both need the stock to move, in the right direction, by more than the premium, before expiration. More often than not, they do not: an at-the-money option needs a move of several percent in a month just to break even.
+
+```figure ladder
+{ caption: `Side by side on ACME's price line, the two break-evens leave a red band from ${usd(ps.breakevens[0])} to ${usd(cs.breakevens[0])} where both the call and the put lose money at expiration: ACME must move ${pct((cs.breakevens[0] - 100) / 100)} up or ${pct((100 - ps.breakevens[0]) / 100)} down in a month before either pays.`, alt: 'Price ladder: put profits below its break-even, call profits above its break-even, both lose in between.', min: 88, max: 112, points: [{ x: ps.breakevens[0], label: 'Put break-even', tone: 'put' }, { x: 100, label: 'Strike', tone: 'muted' }, { x: cs.breakevens[0], label: 'Call break-even', tone: 'call' }], zones: [{ to: ps.breakevens[0], label: 'Put profits', tone: 'gain' }, { from: ps.breakevens[0], to: cs.breakevens[0], label: 'Both lose', tone: 'loss' }, { from: cs.breakevens[0], label: 'Call profits', tone: 'gain' }] }
+```
 
 :::warning Limited risk is not low risk
 "You can only lose the premium" is true and often misleading. Losing 100% of the premium is a common outcome for long options, not a rare one. The limit protects you only if the premium is a small part of your account.

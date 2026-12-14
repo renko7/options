@@ -38,6 +38,12 @@ Every listed equity option is defined by seven things:
 
 The premium is the only thing the market decides. Because the other terms are identical for everyone, every ACME December 100 call is interchangeable with every other one. That is what lets you buy from one trader in the morning and sell to a different one in the afternoon.
 
+```figure exchange
+{ caption: `The seven terms at work on one ACME December 100 call. Each arrow is money or shares passing between you (the holder) and the writer. Today only the premium is negotiated: ${usd(prem)} a share × 100 = ${usd(prem * 100)}. Every other term was fixed in advance: if you exercise, on any business day to ${md(exp)} (American style), you pay the $100 strike × 100 and the writer delivers 100 real shares (physical settlement).`, alt: `Exchange diagram. Today you pay the writer ${usd(prem * 100)} for one ACME December 100 call. If you exercise, you pay ${usd(10000)} and the writer delivers 100 ACME shares; your total outlay is ${usd(prem * 100 + 10000)}.`, left: 'You', right: 'Writer', leftSub: ['holder', 'long 1 call'], rightSub: ['short 1 call'], boxWidth: 110, repeatTitles: true, rows: [
+  { stages: [{ title: 'Today, the trade: the premium is the only term traded', flows: [{ dir: 'right', label: `premium ${usd(prem)} × 100 = ${usd(prem * 100)}`, kind: 'cash' }], foot: ['You: the right to buy 100 ACME at $100 until expiration', `Writer: keeps ${usd(prem * 100)}, owes 100 shares at $100 if assigned`] }] },
+  { stages: [{ title: `Later, if you exercise, any business day to ${md(exp)}`, flows: [{ dir: 'right', label: `strike $100 × 100 = ${usd(10000, 0)}`, kind: 'cash' }, { dir: 'left', label: '100 ACME shares (physical)', kind: 'shares' }], foot: [`Your total outlay: ${usd(prem * 100)} + ${usd(10000, 0)} = ${usd(prem * 100 + 10000)}`, 'The premium is not credited toward the strike'] }] } ] }
+```
+
 ## The multiplier: from quote to dollars
 
 Option prices are quoted per share. One standard equity option contract covers 100 shares, so every quoted figure is multiplied by 100 when money changes hands. That 100 is the [[contract multiplier]].
@@ -55,14 +61,14 @@ The same arithmetic works for puts. The December 105 put is offered at {{ usd(p1
 :::
 
 ```figure stack
-{ caption: `The multiplier works on three very different amounts. One December 100 call costs ${usd(prem * 100)} today; exercising it would take another ${usd(100 * 100, 0)}; and the shares it covers are worth ${usd(ACME.spot * 100, 0)} at today's price.`, alt: `Three bars to the same scale: premium ${usd(prem * 100)}, a short bar; cash due on exercise ${usd(100 * 100)}; value of the 100 shares covered ${usd(ACME.spot * 100)}.`, fmt: 'usd0', labelWidth: 180, bars: [{ label: 'Premium, paid today', parts: [{ value: prem * 100, tone: 'call' }] }, { label: 'Strike × 100, if exercised', parts: [{ value: 100 * 100, tone: 'accent' }], total: '' }, { label: '100 shares at $100', parts: [{ value: ACME.spot * 100, tone: 's4' }], total: '' }] }
+{ caption: `The multiplier works on three very different amounts, drawn to the same scale. The blue bar is the premium for one December 100 call, ${usd(prem * 100)}, paid today; the green bar is the strike × 100, ${usd(100 * 100, 0)}, due only if you exercise; the purple bar is the 100 shares the contract covers, worth ${usd(ACME.spot * 100, 0)} at today's price. You pay the short bar for exposure to the long one.`, alt: `Three bars to the same scale: premium ${usd(prem * 100)}, a short bar; cash due on exercise ${usd(100 * 100)}; value of the 100 shares covered ${usd(ACME.spot * 100)}.`, fmt: 'usd0', labelWidth: 180, bars: [{ label: 'Premium, paid today', parts: [{ value: prem * 100, tone: 'call' }] }, { label: 'Strike × 100, if exercised', parts: [{ value: 100 * 100, tone: 'accent' }], total: '' }, { label: '100 shares at $100', parts: [{ value: ACME.spot * 100, tone: 's4' }], total: '' }] }
 ```
 
 
 Getting the multiplier wrong is the most common beginner error on an order ticket, and it runs in both directions. People see the December 105 call quoted at {{ num(c105ask) }} and think they are risking {{ usd(c105ask) }}; they are risking {{ usd(c105ask * 100) }} per contract. Others think in contracts rather than dollars: 30 contracts of a $1.00 option is {{ usd(30 * 1 * 100) }} of premium controlling {{ int(30 * 100) }} shares.
 
 ```figure flow
-{ caption: `From the quote on the screen to the money at risk: the December 105 call's ${num(c105ask)} becomes ${usd(c105ask * 100)} per contract, and ${usd(c105ask * 500)} for five contracts.`, alt: `Flowchart: quoted price ${num(c105ask)} per share, times 100 shares, gives ${usd(c105ask * 100)} per contract, times 5 contracts, gives ${usd(c105ask * 500)} at risk.`, steps: [{ label: `Quote ${num(c105ask)}`, sub: 'per share' }, { label: usd(c105ask * 100), sub: 'per contract' }, { label: usd(c105ask * 500), sub: 'cash at risk', tone: 'loss' }], edges: ['× 100 shares', '× 5 contracts'], perRow: 3 }
+{ caption: `From the quote on the screen to the money at risk. The first box is what the chain shows for the December 105 call, ${num(c105ask)} per share; the second applies the 100-share multiplier; the three boxes on the right are the premium you would pay, and could lose in full, for 1, 5 and 30 contracts. Reading ${num(c105ask)} as ${usd(c105ask)} at risk understates one contract a hundredfold.`, alt: `Flowchart: quoted price ${num(c105ask)} per share, times 100 shares, gives ${usd(c105ask * 100)} per contract; that forks into 1 contract ${usd(c105ask * 100)} for 100 shares, 5 contracts ${usd(c105ask * 500)} for 500 shares, and 30 contracts ${usd(c105ask * 3000)} for 3,000 shares.`, steps: [{ label: `Quote ${num(c105ask)}`, sub: 'per share, as the chain shows it' }, { label: `${usd(c105ask * 100)} per contract`, sub: `${num(c105ask)} × 100 shares` }], branches: [{ label: `1 contract: ${usd(c105ask * 100)}`, sub: 'covers 100 shares' }, { label: `5 contracts: ${usd(c105ask * 500)}`, sub: 'covers 500 shares' }, { label: `30 contracts: ${usd(c105ask * 3000)}`, sub: 'covers 3,000 shares', tone: 'loss' }] }
 ```
 
 
@@ -92,6 +98,10 @@ ACME currently has these expirations: {{ expList }}.
 
 The option stops trading at the close on its last trading day. An option you still hold after that is either exercised automatically, if it is in the money, or it ceases to exist. [The life of an option](#core-01-life-of-an-option) follows each path.
 
+```figure flow
+{ caption: `What happens to a December 100 call you still hold when trading stops. The first box is the last trading day; the second asks where ACME closed against the $100 strike; the two boxes on the right are the only possible endings. In the money by a cent or more, the call is exercised for you and ${usd(10000, 0)} buys 100 shares; otherwise it is gone, along with the ${usd(prem * 100)} premium.`, alt: `Flowchart: trading stops at 4:00 p.m. on ${longDate(exp)}; ACME's close is compared with the $100 strike; above $100 the call is exercised automatically and you pay ${usd(10000)} for 100 shares; at or below $100 it ceases to exist and the ${usd(prem * 100)} premium is lost.`, steps: [{ label: `${md(exp)}, 4:00 p.m.`, sub: 'December options stop trading' }, { label: 'Where did ACME close?', sub: 'against the $100 strike' }], branches: [{ label: 'Above $100: exercised automatically', sub: `you pay ${usd(10000, 0)}, 100 shares arrive`, tone: 'call' }, { label: 'At or below $100: ceases to exist', sub: `the ${usd(prem * 100)} premium is lost`, tone: 'muted' }] }
+```
+
 ## Exercise style and settlement
 
 Two more terms decide what happens when an option is used.
@@ -99,11 +109,15 @@ Two more terms decide what happens when an option is used.
 **Exercise style.** An [[American-style option]] can be exercised on any business day up to and including expiration. A [[European-style option]] can be exercised only at expiration. Every US single-stock and ETF option is American-style, so ACME options are American. Most cash-settled index options, such as SPX, are European. The difference matters mainly to writers, who can be assigned early on an American option. [Exercise, assignment and expiration](#core-07) covers when early exercise actually happens and why it is rare.
 
 ```figure timeline
-{ caption: `For the December options: an American-style option, like ACME's, can be exercised on any business day from today to ${md(exp)}; a European-style option can be exercised only on the last day.`, alt: `Timeline from November 18 to December 18. A bracket over the whole period marks when an American option can be exercised; a single dot at December 18 marks the only day a European option can.`, start: TODAY, end: exp, spans: [{ from: TODAY, to: exp, label: 'American: exercise on any business day' }], events: [{ date: TODAY, label: 'You buy', tone: 'muted' }, { date: exp, label: 'European: only now', tone: 'accent' }] }
+{ caption: `When each style can be used, for an option bought today and expiring ${md(exp)}. The bracket is the American window: any business day, so an ACME holder could exercise on ${md(expiryDate(13))}, say, and a writer be assigned the next morning. A European option, such as an HBR option, has a single exercise date, the last one.`, alt: `Timeline from November 18 to December 18. A bracket over the whole period marks when an American option can be exercised, with an example exercise on ${longDate(expiryDate(13))}; a dot at December 18 marks the only day a European option can be exercised.`, start: TODAY, end: exp, spans: [{ from: TODAY, to: exp, label: 'American (ACME): exercise any business day' }], events: [{ date: TODAY, label: 'You buy', tone: 'muted' }, { date: expiryDate(13), label: 'American holder exercises; writer assigned', tone: 'call' }, { date: exp, label: 'European (HBR): only now', tone: 'accent' }] }
 ```
 
 
 **Settlement.** Stock and ETF options use [[physical settlement]]: exercise moves real shares between accounts. Index options use [[cash settlement]]: no index "shares" exist, so the holder receives the option's value in cash and the contract is finished.
+
+```figure exchange
+{ caption: `What changes hands when a call is used, physical against cash settlement. The top row is the ACME December 100 call exercised: the holder pays the ${usd(100 * 100, 0)} strike and receives 100 real shares. The bottom row is the HBR 5,000 call when the index settles at 5,100: the writer simply pays the holder the ${usd(hbrPay, 0)} difference and the contract is finished.`, alt: `Exchange diagram. ACME, physical settlement: holder pays the writer ${usd(100 * 100)}, writer delivers 100 ACME shares. HBR, cash settlement at 5,100: writer pays the holder ${usd(hbrPay)}, nothing else moves.`, left: 'Holder', right: 'Writer', leftSub: ['long 1 call'], rightSub: ['short 1 call'], repeatTitles: true, rows: [{ label: 'ACME', tone: 'call', stages: [{ title: 'Physical: ACME 100 call exercised', flows: [{ dir: 'right', label: `${usd(100 * 100, 0)} cash (the strike × 100)`, kind: 'cash' }, { dir: 'left', label: '100 ACME shares', kind: 'shares' }], foot: ['Holder: now owns 100 ACME shares', 'Writer: has delivered them and received $10,000'] }] }, { label: 'HBR', tone: 'call', stages: [{ title: 'Cash: HBR 5,000 call, index settles at 5,100', flows: [{ dir: 'left', label: `(5,100 − 5,000) × $100 = ${usd(hbrPay, 0)}`, kind: 'cash' }], foot: [`Holder: +${usd(hbrPay, 0)} in cash, no index to own`, 'Writer: pays it, and the contract is finished'] }] }] }
+```
 
 :::example A cash-settled index option
 The Harbor 100 Index (HBR) is cash-settled and European-style, with a multiplier of $100 per index point. Suppose you hold an HBR 5,000 call at expiration and the index settles at 5,100.
@@ -111,9 +125,10 @@ The Harbor 100 Index (HBR) is cash-settled and European-style, with a multiplier
 The call is 100 points in the money. You receive (5,100 − 5,000) × $100 = **{{ usd((5100 - 5000) * 100) }}** in cash, and the writer pays it. No shares change hands. If HBR settles at or below 5,000, nothing is paid.
 :::
 
-```figure exchange
-{ caption: `What changes hands when a call is used. Exercising the ACME 100 call swaps ${usd(100 * 100, 0)} for 100 real shares. The HBR 5,000 call at a 5,100 settlement just pays the holder the ${usd(hbrPay, 0)} difference in cash.`, alt: `Exchange diagram. ACME, physical settlement: holder pays the writer ${usd(100 * 100)}, writer delivers 100 ACME shares. HBR, cash settlement: writer pays the holder ${usd(hbrPay)}, nothing else moves.`, left: 'Holder', right: 'Writer', repeatTitles: true, rows: [{ label: 'ACME', tone: 'call', stages: [{ title: 'Physical: ACME 100 call exercised', flows: [{ dir: 'right', label: `${usd(100 * 100, 0)} cash`, kind: 'cash' }, { dir: 'left', label: '100 ACME shares', kind: 'shares' }] }] }, { label: 'HBR', tone: 'call', stages: [{ title: 'Cash: HBR 5,000 call, settles 5,100', flows: [{ dir: 'left', label: `${usd(hbrPay, 0)} cash`, kind: 'cash' }] }] }] }
+```figure line
+{ caption: `The HBR 5,000 call's settlement, worked out at every closing level. The blue line is the cash the writer pays the holder, (settlement − 5,000) × $100, and never below zero. At the 5,100 settlement in the example it is ${usd(hbrPay, 0)}; at 4,950, or anywhere at or below 5,000, it is nothing.`, alt: `Line chart of the cash paid on one HBR 5,000 call against the settlement level from 4,900 to 5,200: zero up to 5,000, then rising $100 per point, with 5,100 marked at ${usd(hbrPay)} and 4,950 marked at $0.`, x: { min: 4900, max: 5200, fmt: 'index', label: 'HBR settlement level' }, y: { fmt: 'usd0', label: 'Cash to the holder', zero: true }, series: [{ name: 'HBR 5,000 call settlement', tone: 'call', points: [[4900, 0], [5000, 0], [5200, 20000]] }], marks: [{ x: 5000, label: 'Strike 5,000' }], dots: [{ x: 5100, y: hbrPay, label: `5,100: ${usd(hbrPay, 0)} to holder`, tone: 'call', anchor: 'start', below: true }, { x: 4950, y: 0, label: '4,950: nothing paid', tone: 'muted', anchor: 'middle', below: false }] }
 ```
+
 
 
 ## When the contract itself changes

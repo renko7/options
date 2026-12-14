@@ -47,6 +47,11 @@ const kGrid = Array.from({ length: 31 }, (_, i) => 70 + i);
 const rGrid = Array.from({ length: 13 }, (_, i) => i * 0.005);
 const putExtr = (r, american) => (american ? binomial.price({ S: 100, K: 120, T: T37, r, q: 0, sigma: sig120, type: 'put', american: true, steps: 400 }).price : bs.price({ S: 100, K: 120, T: T37, r, q: 0, sigma: sig120, type: 'put' })) - 20;
 const exDayBefore = expiryDate(21);
+const short = (iso) => longDate(iso).replace(', 2026', '');
+const gx = (a, b, st = 0.5) => Array.from({ length: Math.round((b - a) / st) + 1 }, (_, i) => a + i * st);
+const bidNow = c95q.bid * 100;
+const holdAt = (S) => Math.max(S - 95, 0) * 100 - bidNow;
+const exAt = (S) => (S - 95) * 100 - bidNow;
 ```
 
 An American option gives you the right to exercise any day. Owning a right is never bad, but using it early almost always is. This Lesson shows why, and then the two exceptions every options trader has to know: calls just before a dividend, and deep in-the-money puts when interest rates are high.
@@ -71,12 +76,16 @@ Selling is better by {{ usd(sellGain95 * 100) }}, the extrinsic value still in t
 
 The same logic says you should not exercise a call because you are bullish (you keep the upside by holding the call, with less money at risk) or a put because you are bearish. Exercise makes sense only when the extrinsic value you give up is smaller than something you gain by exercising. There are two such gains: a dividend, and interest.
 
+```figure line
+{ caption: `Being bullish does not call for exercise. Blue is what holding the December 95 call to expiration makes or loses, measured from the ${usd(bidNow, 0)} it could be sold for today; dashed black is exercising today and holding the 100 shares instead (ignoring the ${usd(ACME.dividend)} dividend and interest, which the next sections weigh). Above $95 the two lines are the same: at $105 both show ${signedUsd(holdAt(105), 0)}. Below $95 the call stops at ${signedUsd(-bidNow, 0)}, while the exercised shares keep losing, ${signedUsd(exAt(88), 0)} at $88, after you have also paid ${usd(9500, 0)} for them.`, alt: `Two lines against ACME at expiration. Holding the call: flat at ${signedUsd(-bidNow, 0)} up to $95, then rising. Exercising and holding the shares: a straight line through the same values above $95 that keeps falling below it.`, x: { min: 85, max: 110, fmt: 'strike', label: 'ACME price at December expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Hold the call', tone: 'call', points: gx(85, 110).map((x) => [x, holdAt(x)]) }, { name: 'Exercise today, hold the shares', tone: 'ink', dash: true, points: gx(85, 110).map((x) => [x, exAt(x)]) }], dots: [{ x: 88, y: holdAt(88), label: `Hold: worst ${signedUsd(holdAt(88), 0)}`, tone: 'call', anchor: 'start', below: false }, { x: 88, y: exAt(88), label: `Exercised, $88: ${signedUsd(exAt(88), 0)}`, tone: 'ink', anchor: 'start', below: true }, { x: 105, y: holdAt(105), label: `$105: ${signedUsd(holdAt(105), 0)} either way`, tone: 'call', anchor: 'end', below: false }] }
+```
+
 ## Exception 1: calls just before an ex-dividend date
 
 A company pays its dividend to whoever owns the shares on the record date. The [[ex-dividend date]] is the first day the stock trades *without* the right to that dividend, and on that morning the stock price drops by roughly the dividend amount. A call holder does not receive the dividend; only shareholders do. To be a shareholder in time, the call holder must exercise no later than the business day before the ex-dividend date.
 
 ```figure timeline
-{ caption: `To collect ACME's ${usd(D)} dividend a call holder must exercise by ${longDate(exDayBefore)}; the exercise settles on ${exDate}, the ex-date and record date, the morning ACME opens about ${usd(D)} lower.`, alt: 'Timeline of a few days in December: the last day to exercise for the dividend, then the ex-dividend and record date when the exercise settles and the stock drops by about the dividend.', start: expiryDate(19), end: expiryDate(23), events: [{ date: exDayBefore, label: 'Last day to exercise', tone: 'call' }, { date: ACME_EX_DIVIDEND, label: `Ex-date: ACME drops ~${usd(D)}`, tone: 'warn' }, { date: ACME_EX_DIVIDEND, label: 'Exercise settles: on record' }] }
+{ caption: `The dates that decide a dividend exercise, for ACME's ${usd(D)} December dividend. ${short(exDayBefore)}: the last day a call holder can exercise and still be the owner of record. ${short(ACME_EX_DIVIDEND)}: the ex-date and record date; the exercise settles (T+1), and ACME opens about ${usd(D)} lower. ${short(expiryDate(30))}: the December options expire, which is why a December call has so little time value left to lose by exercising.`, alt: `Timeline from ${short(expiryDate(19))} to ${short(expiryDate(30))}: the last day to exercise for the dividend, the ex-date and record date when the exercise settles and ACME drops by about the dividend, and the December expiration.`, start: expiryDate(19), end: expiryDate(30), events: [{ date: exDayBefore, label: 'Last day to exercise for the dividend', tone: 'call' }, { date: ACME_EX_DIVIDEND, label: `Ex-date = record date: exercise settles, ACME ~${usd(D)} lower`, tone: 'warn' }, { date: expiryDate(30), label: 'December options expire', tone: 'ink' }] }
 ```
 
 
@@ -84,6 +93,10 @@ So the holder of a deep in-the-money call faces a trade-off the day before the e
 
 - **Exercise:** collect the dividend, give up the call's remaining extrinsic value.
 - **Hold:** keep the extrinsic value, but watch the stock (and therefore the call) drop by the dividend.
+
+```figure exchange
+{ caption: `The two choices for the holder of a January 80 call on ${short(exDayBefore)}, with ACME at $100. Top two rows: exercise. You pay the assigned writer $8,000 and receive 100 shares; the next morning ACME Corp pays the ${usd(D * 100, 0)} dividend to you as the owner of record, so you hold ${usd((100 - D) * 100, 0)} of shares plus ${usd(D * 100, 0)} of cash. Bottom row: hold. Nothing changes hands, the dividend goes only to shareholders, and the call is worth ${usd(c80.hold * 100, 0)}, ${usd((c80.ex - c80.hold) * 100, 0)} less than exercising captures.`, alt: `Exchange diagram. Exercise on the day before the ex-date: you pay $8,000 to the writer and receive 100 ACME shares. On the ex-date ACME Corp pays you a ${usd(D * 100, 0)} dividend. Hold: nothing passes; the call is worth ${usd(c80.hold * 100, 0)}.`, left: 'You', leftSub: ['holder', 'January 80 call'], right: 'Writer', rightSub: ['short the call', 'assigned'], repeatTitles: true, rows: [{ label: '', stages: [{ title: `Exercise, ${short(exDayBefore)}, before the cut-off`, flows: [{ dir: 'right', label: '$8,000 cash (the strike)', kind: 'cash' }, { dir: 'left', label: '100 ACME shares', kind: 'shares' }], foot: ['You: own 100 ACME at $80, on record in time', 'Writer: no longer owns them on the record date'] }] }, { label: '', stages: [{ title: `${short(ACME_EX_DIVIDEND)}: ex-date, ACME opens at ${usd(100 - D)}`, right: 'ACME Corp', rightSub: ['pays the dividend'], flows: [{ dir: 'left', label: `${usd(D * 100, 0)} dividend`, kind: 'cash' }], foot: [`You: ${usd((100 - D) * 100, 0)} of shares + ${usd(D * 100, 0)} cash, for $8,000`, `Captured: ${usd(c80.ex * 100, 0)}`], footTone: 'gain' }] }, { label: '', stages: [{ title: 'Or hold the call through the ex-date', flows: [], note: 'nothing changes hands; no dividend', foot: [`You: a call worth ${usd(c80.hold * 100, 0)}`, `${usd((c80.ex - c80.hold) * 100, 0)} less than exercising`], footTone: 'loss' }] }] }
+```
 
 The extrinsic value that matters is what the call will have left *after* the stock goes ex-dividend. Put-call parity tells you what that is.
 
@@ -162,14 +175,23 @@ Try it in the pricer below, which values European options (the dividend yield is
 
 One more case looks like an exercise decision but is really about quotes. Deep in-the-money options often trade with bids *below* intrinsic value, because market makers who buy them must hedge by trading stock and want paying for it. The ACME December 80 call is bid at {{ usd(c80q.bid) }}, below its $20.00 intrinsic value. A holder who wants out may do better by exercising and selling the shares, or by selling stock short against the call and exercising, than by hitting that bid. That needs the cash or margin to carry the stock for a day, and the stock trade has its own bid-ask cost; work out both before deciding.
 
+
 ```figure stack
 { caption: `The December 80 call is bid at ${usd(c80q.bid)}, ${usd((20 - c80q.bid) * 100, 0)} per contract below the ${usd(2000, 0)} intrinsic value that exercising and selling the shares at $100 would capture, before the stock's own bid-ask cost.`, alt: 'Two bars: the intrinsic value captured by exercising the December 80 call, and the bid, which falls short of it by a small gap.', fmt: 'usd0', labelWidth: 170, bars: [{ label: 'Exercise, sell shares', parts: [{ label: 'Intrinsic', value: 2000, tone: 'call' }] }, { label: 'Sell the call at the bid', parts: [{ label: 'Bid', value: c80q.bid * 100, tone: 'call' }, { label: 'Below intrinsic', value: (20 - c80q.bid) * 100, tone: 'loss' }], total: usd(c80q.bid * 100, 0) }] }
+```
+
+```figure flow
+{ caption: `The alternative to hitting a bid below intrinsic, step by step, for one December 80 call with ACME at $100. You sell 100 shares short, exercise the call the same day to buy 100 shares at $80, and the shares that arrive one business day later close the short sale. You keep about ${usd(2000, 0)}, the intrinsic value, less the stock's bid-ask cost, against ${usd(c80q.bid * 100, 0)} from selling the call at its bid.`, alt: `Flowchart: sell 100 ACME short at about $100; exercise the December 80 call the same day, paying $8,000; the shares arrive the next business day and close the short; net about ${usd(2000, 0)} less the stock spread, compared with ${usd(c80q.bid * 100, 0)} at the call's bid.`, steps: [{ label: 'Sell 100 ACME short', sub: 'at the stock bid, about $100' }, { label: 'Exercise the December 80 call', sub: 'same day: pay $8,000' }, { label: 'Shares arrive T+1', sub: 'and close the short sale' }, { label: `Net about ${usd(2000, 0)}`, sub: `less the stock spread; the call's bid pays ${usd(c80q.bid * 100, 0)}`, tone: 'gain' }], edges: ['then', 'next day', ''], perRow: 4 }
 ```
 
 
 :::practice What professional desks do
 Desks run an early-exercise check every day before each ex-dividend date: for every in-the-money call they hold, compare the dividend with the call's extrinsic value after the ex-date, and exercise the ones where the dividend wins. They run the same check on deep in-the-money puts against interest. Writers run it from the other side, to predict which of their short options will be assigned.
 :::
+
+```figure flow
+{ caption: `The desk's daily check, with this Lesson's numbers. On the day before each ex-date, for every in-the-money call held, the desk estimates the extrinsic value left after the ex-date (the put plus interest on the strike) and compares it with the dividend. The January 80 keeps ${usd(c80.extrAfter)}, less than the ${usd(D)} dividend, so it is exercised; the January 90 keeps ${usd(c90.extrAfter)}, so it is held. A writer short those calls reads the same boxes as a forecast of assignment.`, alt: `Flowchart: the day before the ex-date, for each in-the-money call, compare the dividend with the put price plus interest on the strike. If the dividend is larger, exercise (January 80: ${usd(c80.extrAfter)} against ${usd(D)}); if smaller, hold (January 90: ${usd(c90.extrAfter)}).`, steps: [{ label: 'Day before each ex-date', sub: "before the broker's cut-off" }, { label: 'Each ITM call held', sub: 'put + interest on strike, after the ex-date' }], branches: [{ label: 'Dividend is larger: exercise', sub: `January 80: ${usd(c80.extrAfter)} left < ${usd(D)}`, tone: 'call' }, { label: 'Dividend is smaller: hold', sub: `January 90: ${usd(c90.extrAfter)} left > ${usd(D)}`, tone: 'muted' }] }
+```
 
 :::key
 Exercise captures only intrinsic value, so exercising an option that still has extrinsic value gives money away; sell the option instead. The two exceptions: a deep in-the-money call the day before an ex-dividend date, when the dividend exceeds the call's remaining extrinsic value (about the put price plus interest on the strike); and a deep in-the-money put when the interest on the strike exceeds its remaining extrinsic value.

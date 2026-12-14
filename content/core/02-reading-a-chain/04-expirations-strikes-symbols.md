@@ -19,6 +19,7 @@ const md = (iso) => longDate(iso).replace(/, \d{4}$/, '');
 const val = (dte, held) => bs.price({ S: 100, K: 100, T: Math.max(dte - held, 0.0001) / 365, r: RATE, q: ACME.q, sigma: smileIV(ACME, 100, dte / 365), type: 'call' });
 const keep = (dte, held) => val(dte, held) / val(dte, 0);
 const g = (a, b, st = 0.5) => Array.from({ length: Math.round((b - a) / st) + 1 }, (_, i) => a + i * st);
+const fam = (e) => e.dte > 365 ? 'LEAPS' : isThirdFriday(e.date) ? 'monthly' : 'weekly';
 const segs = [[0, 6, 'Root', 'padded to 6'], [6, 12, 'Expiration', 'YYMMDD'], [12, 13, 'Type', 'C or P'], [13, 21, 'Strike × 1,000', '8 digits']];
 ```
 
@@ -32,6 +33,10 @@ Every option on a chain is pinned down by three things besides its type: the und
 
 **[[LEAPS]]** (Long-term Equity AnticiPation Securities) are long-dated options, with more than a year and up to roughly three years to run. They are traditionally listed with January expirations, though many underlyings also carry long-dated June or December series. Traders loosely call any option more than a year out a LEAPS.
 
+```figure stack
+{ caption: `ACME's seven expirations sorted into the three families, each bar as long as its days to expiration. Green bars are monthlies (the third Friday of their month), the grey bar is the one weekly, on ${md(expiryDate(9))}, and the purple bar is the LEAPS, ${EXPIRATIONS[EXPIRATIONS.length - 1].dte} days out. The November monthly, in its last two days, is almost too short to see: on expiration week a monthly is as short-dated as any weekly.`, alt: 'Horizontal bars for the seven ACME expirations, lengths proportional to days to expiration: monthlies on November 20 (2 days), December 18 (30), January 15 (58), March 19 (121) and June 18 (212); a weekly on November 27 (9); and the LEAPS on December 17, 2027 (394).', fmt: 'int', labelWidth: 190, bars: EXPIRATIONS.map((e) => ({ label: `${longDate(e.date).replace(', 2026', '')} · ${fam(e)}`, total: `${e.dte} days`, parts: [{ label: fam(e) === 'LEAPS' ? 'LEAPS' : fam(e) === 'weekly' ? 'Weekly' : 'Monthly', value: e.dte, tone: fam(e) === 'monthly' ? 'accent' : fam(e) === 'LEAPS' ? 's4' : 'muted' }] })) }
+```
+
 ACME's listed expirations as of {{ longDate(TODAY) }}, with the price of the at-the-money 100 call in each:
 
 | Expiration | Days to expiration | Type | 100 call mid | Cost per day |
@@ -39,7 +44,7 @@ ACME's listed expirations as of {{ longDate(TODAY) }}, with the price of the at-
 {{ expRows }}
 
 ```figure line
-{ caption: `The 100 call's price against time to expiration. It rises steeply at first and then flattens: ${m(a30)} for 30 days, ${m(a121)} for 121, ${m(a394)} for 394.`, alt: 'Curve of the at-the-money 100 call mid price against days to expiration from 0 to 394, rising quickly and then flattening, with each listed expiration marked.', x: { min: 0, max: 400, fmt: 'num0', label: 'Days to expiration' }, y: { fmt: 'usd0', label: '100 call mid', zero: true }, series: [{ name: '100 call', tone: 'call', points: EXPIRATIONS.map((e) => [e.dte, atm(e.dte)]) }], dots: [{ x: 30, y: a30, label: `30 d ${m(a30)}`, tone: 'call', below: true, anchor: 'start' }, { x: 121, y: a121, label: `121 d ${m(a121)}`, tone: 'call', below: false, anchor: 'end' }, { x: 394, y: a394, label: `394 d ${m(a394)}`, tone: 'call', below: false, anchor: 'end' }] }
+{ caption: `The at-the-money 100 call's mid price (blue) at each listed expiration, against days to expiration. It rises steeply at first and then flattens: ${m(a2)} for 2 days (the first dot), ${m(a30)} for 30 days, ${m(a121)} for 121, ${m(a394)} for 394.`, alt: 'Curve of the at-the-money 100 call mid price against days to expiration from 0 to 394, rising quickly and then flattening, with each listed expiration marked.', x: { min: 0, max: 400, fmt: 'num0', label: 'Days to expiration' }, y: { fmt: 'usd0', label: '100 call mid', zero: true }, series: [{ name: '100 call', tone: 'call', points: EXPIRATIONS.map((e) => [e.dte, atm(e.dte)]) }], dots: [{ x: 2, y: a2, tone: 'call' }, { x: 30, y: a30, label: `30 d ${m(a30)}`, tone: 'call', below: true, anchor: 'start' }, { x: 121, y: a121, label: `121 d ${m(a121)}`, tone: 'call', below: false, anchor: 'end' }, { x: 394, y: a394, label: `394 d ${m(a394)}`, tone: 'call', below: false, anchor: 'end' }] }
 ```
 
 
@@ -59,7 +64,7 @@ Quadrupling the time from 30 to 121 days does not quadruple the price: it goes f
 The choice of expiration is a trade-off you will make on every trade. Short-dated options are cheap and react sharply to the stock, but they decay fast and leave no room for being early. Long-dated options cost more up front but give a thesis time to work. Experienced directional option buyers usually give themselves more time than they think they need.
 
 ```figure line
-{ caption: `How much of its value each 100 call keeps if ACME sits at $100. After 20 days the December call keeps ${pct(keep(30, 20), 0)} of its price; the 121-day call keeps ${pct(keep(121, 20), 0)}. By day 30 the December call is gone and the longer one still holds ${pct(keep(121, 30), 0)}.`, alt: 'Two curves of value remaining against days held, ACME unchanged: the 30-day call falls to zero by day 30; the 121-day call declines only gently.', x: { min: 0, max: 30, fmt: 'num0', label: 'Days held, ACME unchanged at $100' }, y: { fmt: 'pct', label: 'Share of purchase price left', zero: true }, series: [{ name: 'December (30 days)', tone: 'call', points: g(0, 30, 0.25).map((d) => [d, keep(30, d)]) }, { name: 'March (121 days)', tone: 's4', points: g(0, 30, 0.25).map((d) => [d, keep(121, d)]) }], dots: [{ x: 20, y: keep(30, 20), label: `${pct(keep(30, 20), 0)}`, tone: 'call', below: true, anchor: 'end' }, { x: 20, y: keep(121, 20), label: `${pct(keep(121, 20), 0)}`, tone: 's4', below: false, anchor: 'end' }] }
+{ caption: `How much of its value each 100 call keeps if ACME sits at $100: blue is the December call (30 days), purple the March call (121 days), each as a share of its purchase price. After 20 days the December call keeps ${pct(keep(30, 20), 0)} of its price; the 121-day call keeps ${pct(keep(121, 20), 0)}. By day 30 the December call is gone and the longer one still holds ${pct(keep(121, 30), 0)}.`, alt: 'Two curves of value remaining against days held, ACME unchanged: the 30-day call falls to zero by day 30; the 121-day call declines only gently.', x: { min: 0, max: 30, fmt: 'num0', label: 'Days held, ACME unchanged at $100' }, y: { fmt: 'pct', label: 'Share of purchase price left', zero: true }, series: [{ name: 'December (30 days)', tone: 'call', points: g(0, 30, 0.25).map((d) => [d, keep(30, d)]) }, { name: 'March (121 days)', tone: 's4', points: g(0, 30, 0.25).map((d) => [d, keep(121, d)]) }], dots: [{ x: 20, y: keep(30, 20), label: `${pct(keep(30, 20), 0)}`, tone: 'call', below: true, anchor: 'end' }, { x: 20, y: keep(121, 20), label: `${pct(keep(121, 20), 0)}`, tone: 's4', below: false, anchor: 'end' }] }
 ```
 
 
@@ -69,6 +74,10 @@ The choice of expiration is a trade-off you will make on every trade. Short-date
 - Long-term options (LEAPS) are listed with expirations of up to about three years.
 - Expiring standard equity options stop trading at the 4:00 p.m. Eastern close on their last trading day.
 :::
+
+```figure timeline
+{ caption: 'The expiration rules on a real month, December 2026, for a stock with a weekly series every Friday. The dots are the Fridays: the first, second and fourth would be weeklies, the third (December 18) is the standard monthly. The fourth Friday, December 25, is an exchange holiday, so that weekly would expire on the business day before it, Thursday December 24.', alt: 'Timeline of December 2026: weeklies on Friday December 4 and 11, the monthly on Friday December 18, and the week of the Christmas holiday expiring on Thursday December 24 instead of Friday December 25.', start: '2026-12-01', end: '2026-12-31', events: [{ date: '2026-12-04', label: '1st Friday: weekly' }, { date: '2026-12-11', label: '2nd Friday: weekly' }, { date: '2026-12-18', label: '3rd Friday: monthly', tone: 'accent' }, { date: '2026-12-24', label: 'Thu: Fri 25th is a holiday', tone: 'warn' }] }
+```
 
 ## Strike intervals
 
@@ -80,6 +89,10 @@ Strikes are listed at fixed spacings called the [[strike interval]]. ACME strike
 - Exchanges add new strikes as the stock moves, so there are always strikes on both sides of the price.
 
 Narrow strike intervals give you more choice but spread open interest across more contracts. Round-number strikes (100, 150, 200) tend to have the most open interest and the tightest markets.
+
+```figure ladder
+{ caption: 'Strike spacing relative to price. The line is the Harbor 100 Index around its 5,000 level; each tick is a listed HBR strike, 25 points apart, which is 0.5% of the index. ACME\'s $5 spacing is 5% of its $100 price, ten times coarser relative to the underlying. The round-number 5,000 strike is where open interest gathers.', alt: 'Price line for HBR from 4,890 to 5,110 with strikes every 25 points from 4,900 to 5,100 and the index at 5,000.', min: 4890, max: 5110, fmt: 'index', points: [4900, 4925, 4950, 4975, 5025, 5050, 5075, 5100].map((k) => ({ x: k, label: '', tone: 'ink' })).concat([{ x: 5000, label: 'HBR', tone: 'accent' }]), zones: [{ from: 4975, to: 5000, label: '25 points = 0.5% of the index', tone: 'neutral' }] }
+```
 
 :::rule Strike listing (as of 2026)
 Exchanges set the strikes they list under their own rules, which tie the minimum interval to the share price and to special programs for actively traded or low-priced underlyings, and which limit how many strikes may be added in short-term series. All listed strikes are standardized and cleared by the OCC.

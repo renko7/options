@@ -22,6 +22,7 @@ const last105 = Number(bs.price({ S: 101, K: 105, T: 30 / 365, r: RATE, q: ACME.
 const n = 10;
 const rt105 = spr(c105) * 100 * n;
 const rt115 = spr(c115) * 100 * n;
+const c100 = row(100).call;
 const sk = [70, 75, 80, 85, 90, 95, 100, 105, 110, 115, 120];
 ```
 
@@ -44,13 +45,17 @@ Every row of a chain shows several prices for the same contract. They mean diffe
 The gap between bid and ask is the [[bid-ask spread]]. The bids and asks on a listed option come mostly from market makers, firms that quote both sides all day and earn the spread in exchange for taking the other side of whatever customers want to do.
 
 ```figure exchange
-{ caption: `Trading the December 105 call with a market maker. Buying pays the ask, ${usd(c105.ask * 100, 0)} per contract; selling straight back gets the bid, ${usd(c105.bid * 100, 0)}. The ${usd(spr(c105) * 100, 0)} difference is the market maker's pay for standing there.`, alt: `Exchange diagram: you pay the market maker ${usd(c105.ask * 100, 0)} and receive the call; then you hand back the call and receive ${usd(c105.bid * 100, 0)}.`, left: 'You', right: 'Mkt maker', rows: [{ stages: [{ title: 'You buy at the ask', flows: [{ dir: 'right', label: `${usd(c105.ask * 100, 0)}`, kind: 'cash' }, { dir: 'left', label: '105 call', kind: 'option' }] }, { title: 'You sell at the bid', flows: [{ dir: 'right', label: '105 call', kind: 'option' }, { dir: 'left', label: `${usd(c105.bid * 100, 0)}`, kind: 'cash' }] }] }] }
+{ caption: `Trading the December 105 call with a market maker, one contract. Each arrow is cash or the call changing hands. You buy at the ask and pay ${usd(c105.ask * 100)}; a minute later you sell straight back at the bid and get ${usd(c105.bid * 100)}. Nothing has moved, yet you are down ${usd(spr(c105) * 100)} and the market maker, who quoted both sides, is up the same amount before hedging costs: the spread is its pay for standing there.`, alt: `Exchange diagram: you pay the market maker ${usd(c105.ask * 100, 0)} and receive the call; then you hand back the call and receive ${usd(c105.bid * 100, 0)}.`, left: 'You', right: 'Mkt maker', leftSub: ['customer'], rightSub: ['quotes both', 'sides'], rows: [{ stages: [{ title: `You buy at the ask, ${usd(c105.ask)}`, flows: [{ dir: 'right', label: `${usd(c105.ask * 100)}`, kind: 'cash' }, { dir: 'left', label: '105 call', kind: 'option' }] }, { title: `You sell at the bid, ${usd(c105.bid)}`, flows: [{ dir: 'right', label: '105 call', kind: 'option' }, { dir: 'left', label: `${usd(c105.bid * 100)}`, kind: 'cash' }], foot: [`You: ${signedUsd(-spr(c105) * 100)} for the round trip`, `Market maker: ${signedUsd(spr(c105) * 100)} before hedging`], footTone: 'loss' }] }] }
 ```
 
 
 :::rule Where the quote comes from (as of 2026)
 The bid and ask your broker shows are normally the national best bid and offer: the best prices across all US options exchanges, which list the same OCC-cleared contracts. Under the industry's options order protection plan, an exchange generally may not execute an order at a price worse than a better price displayed on another exchange. Brokers owe customers best execution under FINRA rules, which means seeking the most favorable terms reasonably available, not just the displayed quote.
 :::
+
+```figure flow
+{ caption: `How the quote on your screen is built and how your order is filled, for the December 105 call. Each box is one step: many exchanges list the same OCC-cleared call and each quotes its own bid and ask; the best of them form the national best bid and offer you see, ${usd(c105.bid)} / ${usd(c105.ask)}; your broker routes the order under its best-execution duty; and order protection stops it filling at a worse price than one displayed elsewhere.`, alt: `Flowchart: several exchanges quote the 105 call; the best bid ${usd(c105.bid)} and best offer ${usd(c105.ask)} form the national best bid and offer; your broker routes your order under best execution; it fills at the national best price or better.`, steps: [{ label: 'Many exchanges quote', sub: 'each its own bid and ask on the same call' }, { label: 'National best bid and offer', sub: `best bid ${usd(c105.bid)} · best ask ${usd(c105.ask)}`, tone: 'accent' }, { label: 'Your broker routes', sub: 'duty of best execution (FINRA)' }, { label: 'Your fill', sub: 'no worse than a better price shown elsewhere' }], perRow: 4 }
+```
 
 ## The last price can mislead you
 
@@ -84,7 +89,7 @@ For comparison, buying and selling 1,000 ACME shares across a one-cent spread wo
 :::
 
 ```figure stack
-{ caption: `What a pointless round trip of ten contracts leaves you. Of ${usd(c105.ask * 1000, 0)} put into the 105 calls, ${usd(rt105, 0)} is lost to the spread; of ${usd(c115.ask * 1000, 0)} put into the 115 calls, ${usd(rt115, 0)} is, ${pct(rt115 / (c115.ask * 1000), 0)} of the money.`, alt: `Two bars. Ten 105 calls: ${usd(c105.ask * 1000, 0)} paid, of which ${usd(rt105, 0)} lost. Ten 115 calls: ${usd(c115.ask * 1000, 0)} paid, of which ${usd(rt115, 0)} lost.`, fmt: 'usd0', labelWidth: 130, bars: [{ label: 'Ten 105 calls', total: usd(c105.ask * 1000, 0), parts: [{ label: 'Back at the bid', value: c105.bid * 1000, tone: 'call' }, { label: 'Lost to spread', value: rt105, tone: 'loss' }] }, { label: 'Ten 115 calls', total: usd(c115.ask * 1000, 0), parts: [{ label: 'Back at the bid', value: c115.bid * 1000, tone: 'call' }, { label: 'Lost to spread', value: rt115, tone: 'loss' }] }] }
+{ caption: `What a pointless round trip of ten contracts leaves you. Each bar is the money paid at the ask; blue is what selling straight back at the bid returns, red is what the spread kept. Of ${usd(c105.ask * 1000, 0)} put into the 105 calls, ${usd(rt105, 0)} is lost to the spread; of ${usd(c115.ask * 1000, 0)} put into the 115 calls, ${usd(rt115, 0)} is, ${pct(rt115 / (c115.ask * 1000), 0)} of the money.`, alt: `Two bars. Ten 105 calls: ${usd(c105.ask * 1000, 0)} paid, of which ${usd(rt105, 0)} lost. Ten 115 calls: ${usd(c115.ask * 1000, 0)} paid, of which ${usd(rt115, 0)} lost.`, fmt: 'usd0', labelWidth: 130, bars: [{ label: 'Ten 105 calls', total: usd(c105.ask * 1000, 0), parts: [{ label: 'Back at the bid', value: c105.bid * 1000, tone: 'call' }, { label: 'Lost to spread', value: rt105, tone: 'loss' }] }, { label: 'Ten 115 calls', total: usd(c115.ask * 1000, 0), parts: [{ label: 'Back at the bid', value: c115.bid * 1000, tone: 'call' }, { label: 'Lost to spread', value: rt115, tone: 'loss' }] }] }
 ```
 
 
@@ -110,6 +115,10 @@ Two patterns:
 
 A useful rule of thumb: if the spread is more than a few percent of the mid, you need the option to move that much in your favor just to get back to even after a round trip.
 
+```figure compare
+{ caption: `The two patterns in one picture. Each bar is the spread in dollars per contract for one December call; under it is that spread as a share of the call's mid. The deep in-the-money 70 call has the widest spread in dollars, ${usd(spr(row(70).call) * 100)}, but it is only ${pct(sprPct(row(70).call))} of the option's value; the 115 call's ${usd(spr(c115) * 100)} is ${pct(sprPct(c115))}, and the 120 call's ${usd(spr(row(120).call) * 100)} is ${pct(sprPct(row(120).call))}.`, alt: 'Bar chart of the bid-ask spread per contract for the December 70, 85, 100, 115 and 120 calls, each labelled with the spread as a percentage of the mid: largest in dollars at 70, largest in percent at 120.', fmt: 'usd', axisFmt: 'usd0', series: [{ name: 'Spread per contract', tone: 'call' }], groups: [70, 85, 100, 115, 120].map((k) => ({ label: `${k} call · ${pct(sprPct(row(k).call), 0)}`, values: [spr(row(k).call) * 100] })), xLabel: 'December call · spread as a share of its mid' }
+```
+
 ## Why some strikes are wide
 
 A market maker who sells you an option takes on risk and usually hedges it with stock right away. Their spread pays for that risk and for the chance that you know something they do not. It widens when:
@@ -129,6 +138,10 @@ All of this comes down to [[liquidity]]: how easily and cheaply you can trade a 
 :::warning Your position starts in the red
 Brokers usually value your options at the mid (some use the last price). Buy at the ask and your account immediately shows a loss of about half the spread, before anything has moved. That is not a glitch; it is the cost you paid to trade, made visible. On wide-spread options it can be a large share of the premium.
 :::
+
+```figure ladder
+{ caption: `Why the account shows a loss the moment you buy the December 100 call. The line is the call's price per share: you pay the ask, ${usd(c100.ask)}; the broker marks the position at the mid, ${m(c100.mid)}. The red band, half the ${usd(spr(c100))} spread, is the ${signedUsd((c100.mid - c100.ask) * 100)} per contract your account shows before anything has moved.`, alt: `Price line for the December 100 call: bid ${usd(c100.bid)}, mid ${m(c100.mid)} where the broker marks it, and ask ${usd(c100.ask)} where you bought, with the gap between mid and ask shaded as the immediate loss.`, withTool: true, min: c100.bid - 0.04, max: c100.ask + 0.04, fmt: 'usd', points: [{ x: c100.bid, label: 'Bid', tone: 's4' }, { x: c100.mid, label: `Broker's mark ${m(c100.mid)}`, tone: 'ink', hideValue: true }, { x: c100.ask, label: 'You paid', tone: 'call' }], zones: [{ from: c100.mid, to: c100.ask, label: `Shown at once: ${signedUsd((c100.mid - c100.ask) * 100)}`, tone: 'loss' }] }
+```
 
 ```tool chain
 { underlying: 'ACME', dte: 30, view: 'quote', highlight: [{ strike: 105, type: 'call' }, { strike: 115, type: 'call' }] }
