@@ -1,6 +1,7 @@
 // Options Desk Manual: router, navigation, Lessons, Quizzes, Scenario Exercises, Glossary, search, Progress.
 import { TOOLS, mountTool } from './tools/index.js';
 import { ACME, chain, occSymbol, expiryDate, pct } from './lib/index.js';
+import * as store from './store.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const h = (tag, attrs = {}, ...kids) => {
@@ -16,12 +17,23 @@ const h = (tag, attrs = {}, ...kids) => {
   return n;
 };
 
-// ---------- Progress (this browser only) ----------
-const KEY = 'odm.progress.v1';
+// ---------- Progress (saved to the Learner's Claude account, never to browser storage) ----------
 const progress = (() => {
   let state = { completed: {}, quiz: {}, scen: {}, last: null };
-  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && typeof s === 'object') state = { ...state, ...s }; } catch { /* storage unavailable */ }
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* storage unavailable */ } };
+  const save = () => store.save('course', state);
+  store.load('course').then((saved) => {
+    if (saved && typeof saved === 'object') {
+      // merge: anything done in this visit before the account answered is kept
+      state = {
+        completed: { ...(saved.completed || {}), ...state.completed },
+        quiz: { ...(saved.quiz || {}), ...state.quiz },
+        scen: { ...(saved.scen || {}), ...state.scen },
+        last: state.last || saved.last || null,
+      };
+      renderNav();
+      if (!location.hash || location.hash === '#home') route();
+    }
+  });
   return {
     isDone: (id) => !!state.completed[id],
     setDone(id, done = true) { if (done) state.completed[id] = Date.now(); else delete state.completed[id]; save(); renderNav(); },
@@ -32,7 +44,7 @@ const progress = (() => {
     scenAnswer(id, key, choice) { (state.scen[id] ||= {})[key] = choice; save(); },
     resetScen(id) { delete state.scen[id]; save(); },
     last: () => state.last,
-    setLast(id) { state.last = id; save(); },
+    setLast(id) { if (state.last !== id) { state.last = id; save(); } },
     count: (ids) => ids.filter((id) => state.completed[id]).length,
     clear() { state = { completed: {}, quiz: {}, scen: {}, last: null }; save(); },
   };
@@ -91,7 +103,8 @@ function renderNav() {
     }
     nav.append(sec);
   }
-  nav.append(h('p', { class: 'nav-foot' }, 'Progress is saved in this browser only. ',
+  const st = store.storeStatus();
+  nav.append(h('p', { class: 'nav-foot' }, st === 'ready' ? 'Progress is saved to your Claude account. ' : st === 'connecting' ? 'Connecting to your Claude account… ' : 'Sign in to claude.ai to save your progress; nothing is saved in this visit. ',
     h('button', { type: 'button', onclick: (e) => {
       const b = e.currentTarget;
       if (b.dataset.armed) { progress.clear(); route(); b.textContent = 'Reset progress'; delete b.dataset.armed; }
@@ -444,5 +457,6 @@ document.addEventListener('click', (e) => { if (!e.target.closest('.search')) sR
   if (lessonIndex.has(cur)) openMods.add(lessonIndex.get(cur).module.id);
   else if (order[0]) openMods.add(lessonIndex.get(order[0]).module.id);
   window.addEventListener('hashchange', route);
+  store.onStoreStatus(() => renderNav());
   route();
 })();

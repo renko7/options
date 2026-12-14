@@ -9,7 +9,7 @@ Terms are defined in [CONTEXT.md](../CONTEXT.md). Decisions from the design inte
 | Time | Turn-based (advance a day, to the next event, or to expiration); real time only for the 0DTE Mission |
 | Grade | Decision Score with 1–3 stars; P&L shown, not graded ([ADR 0004](adr/0004-missions-graded-on-decisions.md)); Replay over many Market Paths |
 | Market | Seeded Market Paths with overnight gaps, earnings (implied vol rises before, drops after), ex-dividend drops and early assignment, volatility regime shifts, the smile, bid-ask spreads and fees, margin, assignment and expiration by the real rules |
-| Progress | Separate Missions record in the browser; never locked; "recommended after Module N" |
+| Progress | Separate Missions record saved to the Learner's Claude account (never browser storage); never locked; "recommended after Module N" |
 | Screen | Designed for desktop; playable on a phone with stacked panels |
 
 ## Phase 1

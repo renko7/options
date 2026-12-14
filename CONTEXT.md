@@ -79,7 +79,7 @@ A realistic trading situation at the end of a Module in which the Learner decide
 _Avoid_: Case study, quiz, challenge
 
 **Progress**:
-The record of which Lessons a Learner has completed. It is stored only in that Learner's browser.
+The record of which Lessons a Learner has completed, their Quiz and Scenario answers, and their Trading Floor results. It is saved to the Learner's own Claude account, private to them, and never to browser storage.
 _Avoid_: Score, account, profile
 
 ### Practice

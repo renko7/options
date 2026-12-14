@@ -15,7 +15,7 @@ Settled during the design interview. Terms are defined in [CONTEXT.md](../CONTEX
 | Math | Full Derivations inline, gated by Track ([ADR 0002](adr/0002-derivations-gated-by-track.md)) |
 | Tools | Position builder, Black-Scholes pricer, Greeks explorer, chain reader, hedging simulator, vol surface viewer, variance-swap replicator |
 | Assessment | 3–5 question Quiz per Lesson, one Scenario Exercise per Module |
-| Progress | Stored only in the Learner's browser |
+| Progress | Saved to the Learner's Claude account (private per person); nothing in browser storage |
 | Delivery | Phase 1: shell + Tools + Core Track. Then Advanced Modules in batches, to the same artifact URL |
 
 ## Fictional Underlying
