@@ -180,6 +180,8 @@ The build refuses a Figure without either, and a Figure placed directly before a
 | `compare` | a few alternatives side by side (signed values allowed) | `series: [{name, tone}]`, `groups: [{label, values: […]}]`, `fmt`, `axisFmt` |
 | `exchange` | who gives what to whom: two parties and the cash, shares or options that pass between them, stage by stage | `left`, `right` (party names), `rows: [{label, tone, stages: [{title, flows: [{dir: 'right'\|'left', label, kind: 'cash'\|'shares'\|'option'\|'other'}], note}]}]` (up to 2 stages per row; keep flow labels under about 18 characters) |
 
+The build warns when a series spans under 6% of a chart's y-axis next to a larger one (it reads as flat, often as zero): narrow the range, label its level with a dot, or chart it separately. If flatness is the point (a hedged P&L, an at-the-money delta), set `flat: true` on that series.
+
 Formats (`fmt`, `axisFmt`, `x.fmt`, `y.fmt`): `usd`, `usd0`, `signed`, `strike`, `pct`, `pct1`, `num`, `num0`, `int`, `days`, `index`. Tones: `call` (always calls), `put` (always puts), `accent`, `gain`, `loss`, `ink`, `muted`, `s3`, `s4`, `warn`; ladder zones also accept `neutral` (grey). Use `gain`/`loss` only for profit and loss, never as a series colour.
 
 ### Quiz

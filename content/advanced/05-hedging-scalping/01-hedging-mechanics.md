@@ -135,7 +135,7 @@ The calls and the shares each moved by hundreds of dollars a day, in opposite di
 Without the hedge, the same five days would have been a ride. The unhedged calls were up {{ usd(rows[2].unhedged, 0) }} after day 2 and down {{ usd(-r4.unhedged, 0) }} after day 4, on nothing more than ACME going up and coming back.
 
 ```figure line
-{ caption: `Cumulative P&L of the 10 calls alone and hedged. Unhedged, the position swung from ${signedUsd(rows[2].unhedged, 0)} to ${signedUsd(r4.unhedged, 0)}; hedged, it never strayed more than ${usd(maxAbs, 0)} from zero and ended at ${signedUsd(last.pnl)}.`, alt: 'Two lines over days 0 to 5: the unhedged calls rise sharply then fall; the hedged position stays flat near zero.', x: { min: 0, max: 5, fmt: 'num0', label: 'Day' }, y: { fmt: 'usd0', zero: true, label: 'P&L' }, series: [{ name: 'Calls, unhedged', tone: 'call', points: rows.map((x) => [x.d, x.unhedged]) }, { name: 'Calls hedged with shares', tone: 'accent', points: rows.map((x) => [x.d, x.pnl]) }] }
+{ caption: `Cumulative P&L of the 10 calls alone and hedged. Unhedged, the position swung from ${signedUsd(rows[2].unhedged, 0)} to ${signedUsd(r4.unhedged, 0)}; hedged, it never strayed more than ${usd(maxAbs, 0)} from zero and ended at ${signedUsd(last.pnl)}.`, alt: 'Two lines over days 0 to 5: the unhedged calls rise sharply then fall; the hedged position stays flat near zero.', x: { min: 0, max: 5, fmt: 'num0', label: 'Day' }, y: { fmt: 'usd0', zero: true, label: 'P&L' }, series: [{ name: 'Calls, unhedged', tone: 'call', points: rows.map((x) => [x.d, x.unhedged]) }, { name: 'Calls hedged with shares', flat: true, tone: 'accent', points: rows.map((x) => [x.d, x.pnl]) }] }
 ```
 
 ## The shape of a hedged position

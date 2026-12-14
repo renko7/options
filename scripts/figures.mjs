@@ -10,6 +10,8 @@ export const FIGURE_KINDS = ['payoff', 'ladder', 'stack', 'timeline', 'line', 'f
 
 const W = 640;
 let uid = 0;
+/** Readability warnings collected while rendering; the build prints them. */
+export const figureWarnings = [];
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const r2 = (x) => Math.round(x * 100) / 100;
@@ -140,6 +142,13 @@ function plot({ x, y, series, marks = [], dots = [], fill, height = 260, legendI
     body += `<path d="${d}" class="wash-gain" clip-path="url(#${id}g)"/><path d="${d}" class="wash-loss" clip-path="url(#${id}l)"/>`;
   }
   for (const s of series) body += `<path d="${path(s.points)}" class="ln st-${s.tone}${s.dash ? ' dash' : ''}"/>`;
+  // A line that spans almost none of the axis reads as flat (often as zero) next to a larger one.
+  if (series.length > 1) for (const s of series) {
+    if (s.flat) continue;
+    const v = s.points.map((p) => p[1]).filter(Number.isFinite);
+    const span = Math.max(...v) - Math.min(...v);
+    if (span > 0 && span / (ymax - ymin) < 0.06) figureWarnings.push(`series "${s.name}" spans only ${Math.round(span / (ymax - ymin) * 100)}% of the y-axis; narrow the range or chart it separately`);
+  }
   out += `<g clip-path="url(#${id}c)">${body}</g>`;
   marks.forEach((mk, i) => {
     if (!inX(mk.x)) return;

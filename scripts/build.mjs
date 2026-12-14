@@ -8,7 +8,7 @@ import { Marked } from 'marked';
 import katex from 'katex';
 import YAML from 'yaml';
 import * as lib from '../src/lib/index.js';
-import { renderFigure, FIGURE_KINDS } from './figures.mjs';
+import { renderFigure, FIGURE_KINDS, figureWarnings } from './figures.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CONTENT = path.join(ROOT, 'content');
@@ -22,6 +22,7 @@ const CALLOUTS = {
 };
 
 const errors = [];
+const warnings = [];
 const planned = new Set(Object.values(YAML.parse(fs.readFileSync(path.join(ROOT, 'docs', 'glossary-plan.yaml'), 'utf8')) || {}).flat().map((t) => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')));
 const fail = (where, msg) => errors.push(`${where}: ${msg}`);
 
@@ -232,7 +233,12 @@ function compileLesson(file, id, glossary) {
   html = html.replace(/(<p>)?FIGTOKEN(\d+)X(<\/p>)?/g, (_, a, i) => {
     const f = figSrc[+i], cfg = figConfigs[+i];
     if (!cfg) return '';
-    try { return renderFigure(f.kind, cfg, (c) => render(c, { inline: true })); } catch (e) { fail(where, `figure ${f.kind}: ${e.message}`); return ''; }
+    try {
+      const before = figureWarnings.length;
+      const out = renderFigure(f.kind, cfg, (c) => render(c, { inline: true }));
+      for (const w of figureWarnings.splice(before)) warnings.push(`${where}: figure ${f.kind} "${String(cfg.caption).slice(0, 50)}…": ${w}`);
+      return out;
+    } catch (e) { fail(where, `figure ${f.kind}: ${e.message}`); return ''; }
   });
   html = html.replace(/(<p>)?TOOLTOKEN(\d+)X(<\/p>)?/g, (_, a, i) => {
     const t = toolSrc[+i];
@@ -326,6 +332,7 @@ function build() {
 
   const nLessons = lessonsOut.length;
   console.log(`built ${nLessons} lessons, ${gl.length} glossary terms -> dist/`);
+  if (warnings.length) console.warn(`\n${warnings.length} readability warning(s):\n` + warnings.map((w) => '  - ' + w).join('\n'));
   if (errors.length) {
     console.error(`\n${errors.length} problem(s):\n` + errors.map((e) => '  - ' + e).join('\n'));
     process.exit(1);
