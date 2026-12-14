@@ -544,7 +544,10 @@ KINDS.payoffs = function payoffs(c) {
     const [lo, hi] = p.range;
     const n = 120, xsv = Array.from({ length: n + 1 }, (_, k) => lo + (hi - lo) * k / n);
     const ysv = xsv.map((x) => payoff.pnlAtExpiry(p.legs, x));
-    const ext = Math.max(...ysv.map(Math.abs)) * 1.3 || 1;
+    // headroom so the best and worst labels sit clear of the line instead of being pushed onto it
+    const ext = Math.max(...ysv.map(Math.abs)) * 1.6 || 1;
+    // index levels (HBR) are points, not dollars
+    const lv = (v) => `${(p.index ?? c.index ?? hi >= 1000) ? '' : '$'}${num(v, 0)}`;
     const X = (v) => cx0 + (v - lo) / (hi - lo) * (cx1 - cx0);
     const Y = (v) => (cy0 + cy1) / 2 - v / ext * (chartH / 2);
     const d = xsv.map((x, k) => `${k ? 'L' : 'M'}${r2(X(x))},${r2(Y(ysv[k]))}`).join('');
@@ -554,11 +557,11 @@ KINDS.payoffs = function payoffs(c) {
     out += `<line x1="${r2(cx0)}" x2="${r2(cx1)}" y1="${r2(Y(0))}" y2="${r2(Y(0))}" class="zero"/>`;
     for (const k of [...new Set(p.legs.filter((l) => l.kind !== 'stock').map((l) => l.strike))]) {
       out += `<line x1="${r2(X(k))}" x2="${r2(X(k))}" y1="${r2(cy0)}" y2="${r2(cy1)}" class="mark"/>`;
-      out += text(X(k), cy1 + 14, `$${num(k, 0)}`, 'tk', 'middle');
+      out += text(X(k), cy1 + 14, lv(k), 'tk', 'middle');
     }
     out += `<path d="${d}" class="ln st-${t}"/>`;
-    out += text(cx0, cy1 + 14, `$${num(lo, 0)}`, 'tk', 'start');
-    out += text(cx1, cy1 + 14, `$${num(hi, 0)}`, 'tk', 'end');
+    out += text(cx0, cy1 + 14, lv(lo), 'tk', 'start');
+    out += text(cx1, cy1 + 14, lv(hi), 'tk', 'end');
     if (p.yLabels !== false) {
       const label = (k, isMax) => {
         const v = ysv[k], x = X(xsv[k]), y = Y(v);
@@ -569,7 +572,7 @@ KINDS.payoffs = function payoffs(c) {
         const dx = anchor === 'start' ? 6 : -6;
         const yy = Math.max(cy0 + 11, Math.min(cy1 - 3, above ? y - 7 : y + 15));
         const atEdge = (k === 0 || k === ysv.length - 1) && !flat;
-        const where = atEdge ? ` at $${num(xsv[k], 0)}` : '';
+        const where = atEdge ? ` at ${lv(xsv[k])}` : '';
         const extra = where + (isMax ? (p.openTop ? ' and rising' : '') : (p.openBottom ? ' and falling' : ''));
         out += text(x + dx, yy, `${v >= 0 ? '+' : ''}${usd(v, 0)}${extra}`, 'pval', anchor);
       };

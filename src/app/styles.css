@@ -559,7 +559,7 @@ table.chain { border-collapse: collapse; width: 100%; font-family: var(--font-mo
 .fig .panel { fill: var(--bg); stroke: var(--line); stroke-width: 1; }
 .fig .ptitle { font-family: var(--font-display); font-weight: 750; font-size: 14px; }
 .fig .pnote { font-size: 12px; fill: var(--ink-2); }
-.fig .pval { font-family: var(--font-mono); font-size: 11.5px; fill: var(--ink); font-weight: 600; }
+.fig .pval { font-family: var(--font-mono); font-size: 11.5px; fill: var(--ink); font-weight: 600; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
 
 /* ---------- Trading Floor ---------- */
 .floor-home, .floor, .fl-end { max-width: 1240px; margin: 0 auto; }

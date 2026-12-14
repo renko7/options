@@ -56,6 +56,7 @@ Three features of the rule surprise people.
 ```figure flow
 { caption: `Whose purchases count, using the Worked Example below: you sell 200 ACME shares at a ${usd(lossTotal, 0)} loss in your taxable account. The left box is the sale; each box on the right is a buyer whose purchase of ACME shares, or a call on ACME, within the 61 days washes the loss. Only the IRA case destroys it; in the others it moves into the replacement's basis.`, alt: 'Flowchart: a loss sale in your taxable account is washed by a purchase within 30 days before or after in the same account, in another account of yours, in your IRA or Roth IRA, where the loss is lost for good, or by your spouse or a corporation you control.', steps: [{ label: 'You sell at a loss', sub: `200 ACME, ${signedUsd(-lossTotal, 0)}, taxable account` }], branches: [{ label: 'Your accounts', sub: 'the same one or any other taxable account', tone: 'warn', edge: 'you buy' }, { label: 'Your IRA or Roth IRA', sub: 'washes it, and the loss is lost for good', tone: 'loss', edge: 'IRA buys' }, { label: 'Your spouse, your company', sub: 'a corporation you control counts too', tone: 'warn', edge: 'related' }] }
 ```
+
 ## Where the disallowed loss goes
 
 A wash sale does not destroy the loss in most cases. It postpones it.

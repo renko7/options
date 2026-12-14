@@ -61,6 +61,8 @@ const popModel = 1 - bs.probITM({ S: 100, K: be, T: 58 / 365, r: RATE, q: ACME.q
 const shortName = ['Hold', '50% target', '50% + stop'];
 const short = (iso) => longDate(iso).replace(/, 20\d\d$/, '');
 const dte21 = expiryDate(58 - 21);
+const exitDay = 58 - 22; // Dec 25 is a market holiday, so the time exit trades on Dec 24
+const dteExit = expiryDate(exitDay);
 ```
 
 A [[credit spread]] reaches its [[max profit]] only at expiration, and only if the underlying finishes beyond the short strike. Well before that, a large part of the credit has usually been earned, while most of the risk is still there. When to take that profit is the question this Lesson answers, and the honest answer depends on a distinction beginners almost always blur: the difference between how often a trade wins and how much it makes.
@@ -82,7 +84,7 @@ Go back to the ACME January 95/90 bull put spread from [the trading plan](#core-
 With ACME unchanged, the spread crosses half its max profit after {{ int(first50) }} days. At that point, holding to expiration can add at most another {{ usd(remainGain) }}, while the position can still lose {{ usd(remainLoss) }} from here if ACME falls through $90. That lopsided remainder is the argument for a [[profit target]].
 
 ```figure stack
-{ withTool: true, caption: `At day ${int(first50)}, what is left on the table against what is still at risk: at most ${usd(remainGain)} more to gain, and up to ${usd(remainLoss)} to lose if ACME falls through $90.`, alt: 'Two bars: a short bar for the profit still available and a long bar for the loss still possible.', labelWidth: 140, bars: [{ label: 'Still to gain', parts: [{ label: '', value: remainGain, tone: 'gain' }], total: '' }, { label: 'Still at risk', parts: [{ label: '', value: remainLoss, tone: 'loss' }], total: '' }] }
+{ withTool: true, caption: `The green bar is the profit the spread can still add after day ${int(first50)}, the red bar the loss still possible from there. What is left on the table against what is still at risk: at most ${usd(remainGain)} more to gain, and up to ${usd(remainLoss)} to lose if ACME falls through $90.`, alt: 'Two bars: a short bar for the profit still available and a long bar for the loss still possible.', labelWidth: 140, bars: [{ label: 'Still to gain', parts: [{ label: '', value: remainGain, tone: 'gain' }], total: '' }, { label: 'Still at risk', parts: [{ label: '', value: remainLoss, tone: 'loss' }], total: '' }] }
 ```
 
 
@@ -97,7 +99,7 @@ Drag "Days passed": the dashed line climbs toward the flat top of the payoff, bu
 A common convention among short-premium traders is to buy back a credit trade once it has earned half its max profit, often combined with a time exit around 21 days to expiration. It is a convention, not a law, and it trades one thing for another.
 
 ```figure timeline
-{ caption: `Both exits of the convention on the January 95/90 spread, with ACME unchanged at $100. The spread is sold on ${short(TODAY)} for ${usd(credit)}. The 21-days-to-expiration time exit falls on ${short(dte21)}; the 50% target (${usd(maxP / 2)} of profit) would only arrive on day ${int(first50)}, ${short(expiryDate(first50))}. Whichever comes first closes the trade, so the bracket, the last three weeks before the ${short('2027-01-12')} earnings report and the ${short(expiryDate(58))} expiration, when gamma is highest, is never held.`, alt: `Timeline from November 18, 2026 to January 15, 2027: sell the spread, the 21-day time exit on December 25, the 50% target on day ${int(first50)}, earnings on January 12 and expiration on January 15, with the last 21 days bracketed as not held.`, start: TODAY, end: expiryDate(58), events: [{ date: TODAY, label: `Sell for ${usd(credit)}`, tone: 'accent' }, { date: dte21, label: '21 days left: time exit', tone: 'warn' }, { date: expiryDate(first50), label: `Day ${int(first50)}: 50% target, +${usd(maxP / 2, 0)}`, tone: 'gain' }, { date: '2027-01-12', label: 'Earnings', tone: 'warn' }, { date: expiryDate(58), label: `Expires: +${usd(maxP, 0)} max`, tone: 'muted' }], spans: [{ from: dte21, to: expiryDate(58), label: 'Never held' }] }
+{ caption: `Both exits of the convention on the January 95/90 spread, with ACME unchanged at $100. The spread is sold on ${short(TODAY)} for ${usd(credit)}. The 21-days-to-expiration time exit falls on ${short(dte21)}, a market holiday, so the spread is bought back on ${short(dteExit)} (day ${int(exitDay)}) for a profit of about ${usd(at(exitDay), 0)}; the 50% target (${usd(maxP / 2)} of profit) would only arrive on day ${int(first50)}, ${short(expiryDate(first50))}. Whichever comes first closes the trade, so the bracket, the last three weeks before the ${short('2027-01-12')} earnings report and the ${short(expiryDate(58))} expiration, when gamma is highest, is never held.`, alt: `Timeline from November 18, 2026 to January 15, 2027: sell the spread, the time exit on December 24 (December 25 is a market holiday), the 50% target on day ${int(first50)}, earnings on January 12 and expiration on January 15, with the last 21 days bracketed as not held.`, start: TODAY, end: expiryDate(58), events: [{ date: TODAY, label: `Sell for ${usd(credit)}`, tone: 'accent' }, { date: expiryDate(first50), label: `50% target: +${usd(maxP / 2, 0)}`, tone: 'gain' }, { date: dteExit, label: `Time exit: +${usd(at(exitDay), 0)}`, tone: 'warn' }, { date: '2027-01-12', label: 'Earnings', tone: 'warn' }, { date: expiryDate(58), label: `Expires: +${usd(maxP, 0)} max`, tone: 'muted' }], spans: [{ from: dteExit, to: expiryDate(58), label: 'Never held' }] }
 ```
 
 **What it buys.**
@@ -107,7 +109,7 @@ A common convention among short-premium traders is to buy back a credit trade on
 
 **What it costs.**
 - Smaller wins. Every winner is capped near half the credit, so the average win falls sharply.
-- More trades for the same total profit, so more commissions and more [[bid-ask spread]] paid. A spread that costs a few cents to cross takes a larger bite from a $0.65 profit than from a $1.30 one.
+- More trades for the same total profit, so more commissions and more [[bid-ask spread]] paid. A spread that costs a few cents to cross takes a larger bite from a {{ usd(credit / 2) }} profit than from a {{ usd(credit) }} one.
 - A higher win rate needed to break even, because the losers are not smaller.
 
 Whether the trade is worth it depends on where your edge comes from, and that requires separating two numbers.
@@ -153,7 +155,7 @@ Many platforms show a POP next to every order. It comes from the option prices t
 :::
 
 ```figure ladder
-{ caption: `Why the POP is high by construction: the spread profits anywhere above ${usd(be)}, so ACME can fall ${usd(100 - be)} and it still wins, and option prices put the odds of that at about ${pct(popModel, 0)}. Whether the losses below are paid for is a separate question.`, alt: 'Price ladder for the 95/90 put spread: max loss below $90, partial loss up to the break-even, profit above it including ACME at $100.', min: 85, max: 106, points: [{ x: 90, label: 'Long put', tone: 'put' }, { x: be, label: 'Break-even', tone: 'ink' }, { x: 100, label: 'ACME', tone: 'muted' }], zones: [{ to: 90, label: 'Max loss', tone: 'loss' }, { from: 90, to: be, label: 'Loss', tone: 'warn' }, { from: be, label: 'Profit', tone: 'gain' }] }
+{ caption: `The ACME prices at expiration for the January 95/90 put spread: red is the max loss below the $90 long put, amber the partial loss up to the break-even, green the profit. Why the POP is high by construction: the spread profits anywhere above ${usd(be)}, so ACME can fall ${usd(100 - be)} and it still wins, and option prices put the odds of that at about ${pct(popModel, 0)}. Whether the losses below are paid for is a separate question.`, alt: 'Price ladder for the 95/90 put spread: max loss below $90, partial loss up to the break-even, profit above it including ACME at $100.', min: 85, max: 106, points: [{ x: 90, label: 'Long put', tone: 'put' }, { x: be, label: 'Break-even', tone: 'ink' }, { x: 100, label: 'ACME', tone: 'muted' }], zones: [{ to: 90, label: 'Max loss', tone: 'loss' }, { from: 90, to: be, label: 'Loss', tone: 'warn' }, { from: be, label: 'Profit', tone: 'gain' }] }
 ```
 
 
