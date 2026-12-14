@@ -65,6 +65,8 @@ export function generatePath(cfg) {
     }
     for (const g of ev('gap', date)) { open *= 1 + g.size; notes.push('gap'); }
     if (c.gapProb && u() < c.gapProb) { open *= Math.exp(c.gapSize * z()); notes.push('gap'); }
+    // the first day is the starting market itself (its close is spot0); sessions move from the next day
+    if (!prevDate) { out.push({ date, open: S, close: S, iv, ret: 0, notes }); prevDate = date; continue; }
     // the session
     const dt = 1 / 252;
     const eps = z();
