@@ -152,7 +152,7 @@ A ` ```tool <name> ` block holds a JavaScript object literal (evaluated with the
 |---|---|
 | `position-builder` | `title`, `legs` (payoff legs; `premium` optional: if omitted it is priced with Black-Scholes at `spot`, the leg's `dte` and `iv` (default: the smile IV)), `spot` (default 100), `underlying` (`'ACME'`/`'HBR'`), `editable` (default true: Learner can edit legs and load presets), `daysPassed` (initial slider value), `ivShift` (initial, in decimals), `range` `[lo, hi]` for the chart's x-axis, `showToday` (default true: also draw P&L before expiry) |
 | `pricer` | `S`, `K`, `dte`, `iv`, `r`, `q`, `type` — initial values; all are sliders |
-| `greeks-explorer` | `greek` (`'delta'`, `'gamma'`, `'theta'`, `'vega'`, `'price'`), `type`, `K`, `iv`, `dtes` (array, up to 3), `x` (`'spot'` to plot against the underlying price, `'dte'` to plot against days left for ITM/ATM/OTM strikes) |
+| `greeks-explorer` | `greek` (`'delta'`, `'gamma'`, `'theta'`, `'vega'`, `'price'`, and for Advanced `'vanna'`, `'volga'`, `'charm'`), `type`, `K`, `iv`, `dtes` (array, up to 3), `x` (`'spot'` to plot against the underlying price, `'dte'` to plot against days left for ITM/ATM/OTM strikes) |
 | `chain` | `underlying` (`'ACME'`/`'HBR'`), `dte` (one of the listed expirations), `view` (`'quote'` or `'greeks'`), `highlight` `[{strike, type}]` |
 | `hedge-sim` | `K`, `dte`, `iv`, `realized`, `hedge` (`'none'`,`'weekly'`,`'daily'`,`'intraday'`), `side` (`'long'`/`'short'`), `seed` |
 | `vol-surface` | `underlying`, `view` (`'smile'`, `'term'`, `'svi'`) |

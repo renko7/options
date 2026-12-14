@@ -223,7 +223,11 @@ test('moreGreeks agree with finite differences', () => {
   const m = bs.moreGreeks(o);
   const h = 1e-4;
   close(m.zomma, (bs.greeks({ ...o, sigma: o.sigma + h }).gamma - bs.greeks({ ...o, sigma: o.sigma - h }).gamma) / (2 * h), 1e-5);
-  close(m.color, (bs.greeks({ ...o, T: o.T - 1 / 365 }).gamma - bs.greeks(o).gamma), 2e-5);
+  for (const T of [0.3, 9 / 365]) {
+    const oo = { ...o, T }, mm = bs.moreGreeks(oo), ht = 1e-6;
+    close(mm.color, -(bs.greeks({ ...oo, T: T + ht }).gamma - bs.greeks({ ...oo, T: T - ht }).gamma) / (2 * ht) / 365, 1e-7, `color T=${T}`);
+    close(mm.veta, -(bs.greeks({ ...oo, T: T + ht }).vega - bs.greeks({ ...oo, T: T - ht }).vega) / (2 * ht) / 365, 1e-7, `veta T=${T}`);
+  }
 });
 
 test('pnlExplain: small moves are explained, residual is small', () => {

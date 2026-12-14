@@ -9,6 +9,9 @@ const GREEKS = {
   gamma: { label: 'Gamma', unit: 'delta change per $1', get: (g) => g.gamma, fmt: (v) => num(v, 4) },
   theta: { label: 'Theta', unit: '$ per share per day', get: (g) => g.theta, fmt: (v) => num(v, 3) },
   vega: { label: 'Vega', unit: '$ per share per vol point', get: (g) => g.vega, fmt: (v) => num(v, 3) },
+  vanna: { label: 'Vanna', unit: 'delta change per vol point', get: (g) => g.vanna / 100, fmt: (v) => num(v, 4) },
+  volga: { label: 'Volga', unit: 'vega change per vol point', get: (g) => g.volga / 10000, fmt: (v) => num(v, 4) },
+  charm: { label: 'Charm', unit: 'delta change per day', get: (g) => g.charm, fmt: (v) => num(v, 4) },
 };
 const COLORS = ['var(--call)', 'var(--put)', 'var(--series-3)'];
 

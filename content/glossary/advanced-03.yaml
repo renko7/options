@@ -1,0 +1,45 @@
+- term: Taylor expansion
+  aka: [Taylor series]
+  def: >-
+    Writing the change in a smooth function as a sum of its derivatives times powers of the change in its inputs: \(f(x+h) = f(x) + f'(x)h + \tfrac12 f''(x)h^2 + \cdots\). The Greek P&L estimate is a Taylor expansion of the option value in the stock price, volatility and time.
+  lesson: advanced-03-greeks-as-derivatives
+- term: Vanna
+  aka: [DdeltaDvol, DvegaDspot]
+  def: >-
+    The second derivative of an option's value with respect to the stock price and implied volatility: how much delta changes when volatility moves, which equals how much vega changes when the stock moves. It is the same for a call and a put at one strike, positive above the forward and negative below it.
+  lesson: advanced-03-vanna
+- term: Volga
+  aka: [vomma, vega convexity, DvegaDvol]
+  def: >-
+    The second derivative of an option's value with respect to implied volatility: how much vega changes when volatility moves. It is near zero at the money and positive in the wings, so long wing options gain from large volatility moves in either direction.
+  lesson: advanced-03-volga-and-veta
+- term: Veta
+  aka: [DvegaDtime, vega decay]
+  def: >-
+    The change in an option's vega as one day passes with everything else unchanged. Short-dated options lose vega faster than long-dated ones, which changes a calendar spread's vega over time.
+  lesson: advanced-03-volga-and-veta
+- term: Charm
+  aka: [delta decay, delta bleed, DdeltaDtime]
+  def: >-
+    The change in an option's delta as one day passes with everything else unchanged. Out-of-the-money deltas drift toward zero and in-the-money deltas toward one, fastest near expiration, so a delta-hedged book drifts over weekends and holidays.
+  lesson: advanced-03-charm-speed-zomma-color
+- term: Speed
+  aka: [DgammaDspot]
+  def: >-
+    The third derivative of an option's value with respect to the stock price: how much gamma changes for a $1 move. It tells you whether a large move will leave you with more or less gamma, and it is the next term after gamma in the Taylor expansion.
+  lesson: advanced-03-charm-speed-zomma-color
+- term: Zomma
+  aka: [DgammaDvol]
+  def: >-
+    The change in an option's gamma when implied volatility moves. It is negative at the money (higher volatility spreads gamma out) and positive in the wings, so a volatility spike moves gamma from at-the-money strikes toward the wings.
+  lesson: advanced-03-charm-speed-zomma-color
+- term: Color
+  aka: [gamma decay, DgammaDtime]
+  def: >-
+    The change in an option's gamma as one day passes with everything else unchanged. At-the-money gamma grows into expiration while out-of-the-money gamma shrinks.
+  lesson: advanced-03-charm-speed-zomma-color
+- term: P&L attribution
+  aka: [P&L explain, profit and loss attribution]
+  def: >-
+    Splitting a position's profit or loss over a period into the parts due to each risk (delta, gamma, vega, theta, vanna, volga and so on), using a Taylor expansion in the Greeks, and comparing the sum with the actual repriced change. The difference, the residual, measures what the Greeks did not capture.
+  lesson: advanced-03-pnl-attribution

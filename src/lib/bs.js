@@ -110,10 +110,12 @@ export function moreGreeks(o) {
   const g = greeks(o);
   if (o.T === 0) return { zomma: 0, color: 0, veta: 0, ultima: 0 };
   const zomma = g.gamma * (g.d1 * g.d2 - 1) / o.sigma;
-  const h = Math.min(1 / 365, o.T / 4);
-  const back = { ...o, T: o.T - h }, fwd = { ...o, T: o.T + h };
-  const color = -(greeks(fwd).gamma - greeks(back).gamma) / (2 * h) / 365;
-  const veta = -(greeks(fwd).vega - greeks(back).vega) / (2 * h) / 365;
+  const { T, sigma } = o, r = o.r ?? 0, q = o.q ?? 0;
+  const sqT = Math.sqrt(T);
+  const dd1dT = (2 * (r - q) * T - g.d2 * sigma * sqT) / (2 * T * sigma * sqT);
+  // time-passing convention, per calendar day
+  const color = g.gamma * (q + 1 / (2 * T) + g.d1 * dd1dT) / 365;
+  const veta = g.vega * (q + g.d1 * dd1dT - 1 / (2 * T)) / 365;
   const hs = 1e-4;
   const ultima = (greeks({ ...o, sigma: o.sigma + hs }).volga - greeks({ ...o, sigma: o.sigma - hs }).volga) / (2 * hs);
   return { zomma, color, veta, ultima };
