@@ -122,7 +122,7 @@ wrap: >-
 { caption: `The first decision's three choices at the 4:00 p.m. settlement, each panel with HBR from 4,880 to 5,120 and its worst case against the ${usd(budget, 0)} daily cap. One condor's loss stops at ${usd(maxLoss, 0)}, inside the cap. Five condors have the same shape at five times the size, ${usd(-payoff.extremes(five).maxLoss, 0)} at worst. The strangle collects more, ${num(strCredit)} points, but its loss keeps growing beyond the strikes, ${signedUsd(payoff.pnlAtExpiry(strangle, 4880), 0)} already at 4,880 or 5,120.`, alt: 'Three small payoff charts: one iron condor with capped losses, five iron condors with the same shape five times larger, and a short strangle whose losses keep growing on both sides.', cols: 1, panels: [
   { title: '1 iron condor', tone: 'accent', legs: one, range: [4880, 5120], notes: [`Worst ${signedUsd(payoff.extremes(one).maxLoss, 0)}`, 'Inside the cap'] },
   { title: '5 iron condors', tone: 'warn', legs: five, range: [4880, 5120], notes: [`Worst ${signedUsd(payoff.extremes(five).maxLoss, 0)}`, `Cap ${usd(budget, 0)}: far over`] },
-  { title: 'Naked strangle', tone: 'loss', legs: strangle, range: [4880, 5120], notes: ['Worst: no limit', 'Cannot be sized'], openBottom: true } ] }
+  { title: 'Naked strangle', tone: 'ink', legs: strangle, range: [4880, 5120], notes: ['Worst: no limit', 'Cannot be sized'], openBottom: true } ] }
 ```
 
 ```figure ladder
