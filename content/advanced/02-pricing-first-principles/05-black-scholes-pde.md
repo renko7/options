@@ -39,7 +39,7 @@ const sdW = errSd(168), sdD = errSd(24), sdH = errSd(1);
 const bsC = bs.price({ ...o, type: 'call' });
 // quiz numbers
 const gammaRentDay = c.tGamma / 365;
-const qTheta = -(0.5 * 0.36 * 100 * 100 * 0.04) / 365;
+const qTheta = -(0.5 * 0.36 ** 2 * 100 * 100 * 0.04) / 365;
 ```
 
 The [previous Lesson](#advanced-02-black-scholes-derivation) derived the Black-Scholes formula from an expectation. Black and Scholes themselves got there another way: they built a hedge, showed it was riskless, and concluded that the option's value had to satisfy a differential equation. That equation, the [[Black-Scholes PDE]], is how desks think about the daily life of a hedged option. It says theta is the rent you pay for gamma, it holds for every European payoff at once, and its numerical solution is how many exotic and American options are priced. This Lesson derives it in full, using the self-financing idea from the [binomial trees Lesson](#advanced-02-binomial-trees) and [[Itô's lemma]] from [Math Foundations](#advanced-01), and then checks it against the formula.

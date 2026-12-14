@@ -62,7 +62,7 @@ const stress = payoff.pnlAt(legs0, 93, 1, { r, q, ivShift: 0.07 });
 const legsNow = book.map((x) => ({ kind: x.type, qty: x.qty, strike: x.K, dte: x.dte, iv: iv0(x.K, x.dte) + x.dv, premium: bs.price(mk(x.K, x.type, x.dte)) })).concat([{ kind: 'stock', qty: hedge, price: 100 }]);
 ```
 
-You run the ACME options book on a derivatives desk. The positions came from client business, and the desk delta-hedges with stock at every close. This Scenario starts the morning after a bad day.
+You run the ACME options book on a derivatives desk. The positions came from client business, and the desk normally delta-hedges with stock at the close. This Scenario starts the morning after a bad day.
 
 ```figure compare
 { caption: `Thursday's ${signedUsd(A.actual, 0)} explained three ways. With the four Core terms (delta, gamma, vega, theta) and one at-the-money vol move, ${signedUsd(A.res4, 0)} is unexplained; adding vanna and volga leaves ${signedUsd(A.res6, 0)}; using each option's own vol move leaves ${signedUsd(B.res6, 0)}.`, alt: 'Three bars of unexplained P&L shrinking from a large negative bar to a smaller negative bar to a small positive bar.', series: [{ name: 'Unexplained', tone: 'muted' }], groups: [{ label: 'Four terms, one vol move', values: [A.res4] }, { label: 'Plus vanna and volga', values: [A.res6] }, { label: 'Plus vol move by strike', values: [B.res6] }], fmt: 'signed', axisFmt: 'usd0' }
@@ -70,7 +70,7 @@ You run the ACME options book on a derivatives desk. The positions came from cli
 
 ```scenario
 setup: >-
-  At Wednesday's close ACME was at $100 and the book held: short 150 December 90 puts, short 40 December 100 straddles, and long 60 January 110 calls, delta-hedged with {{ int(Math.abs(hedge)) }} shares sold short. After the close ACME warned that quarterly sales would miss. On Thursday it opened down and closed at $93, a $7 fall. The desk's end-of-day volatility marks rose by strike: December 90 up 9 points, December 100 up 7, January 110 up 4.
+  At Wednesday's close ACME was at $100 and the book held: short 150 December 90 puts, short 40 December 100 straddles, and long 60 January 110 calls, delta-hedged with {{ int(Math.abs(hedge)) }} shares sold short. After the close ACME warned that quarterly sales would miss. On Thursday it opened down and closed at $93, a $7 fall. The desk's end-of-day volatility marks rose by strike: December 90 up 9 points, December 100 up 7, January 110 up 4. In the scramble on Thursday the stock hedge was not adjusted: the book still carries Wednesday's short shares.
 
 
   Thursday's P&L, from repricing every position at the close, is {{ signedUsd(A.actual, 0) }}. Friday morning's automated explain shows delta {{ signedUsd(A.delta, 0) }}, gamma {{ signedUsd(A.gamma, 0) }}, vega {{ signedUsd(A.vega, 0) }} (computed with the at-the-money move of 7 points for every option) and theta {{ signedUsd(A.theta, 0) }}. Unexplained: {{ signedUsd(A.res4, 0) }}. Your head of desk wants an answer before the open.
@@ -100,7 +100,7 @@ steps:
           Re-run the explain with each option's own vol move from the marks
         grade: best
         feedback: >-
-          The December 90 puts' volatility rose 9 points, not 7, and the January 110 calls' only 4. With each position's own move, vega becomes {{ signedUsd(B.vega, 0) }} instead of {{ signedUsd(A.vega, 0) }}, vanna {{ signedUsd(B.vanna, 0) }}, volga {{ signedUsd(B.volga, 0) }}, and the unexplained part is {{ signedUsd(B.res6, 0) }}. The skew steepened, and that money belongs in the vega line. What is left is third order, as expected on a move of this size.
+          The December 90 puts' volatility rose 9 points, not 7, and the January 110 calls' only 4. With each position's own move, vega becomes {{ signedUsd(B.vega, 0) }} instead of {{ signedUsd(A.vega, 0) }}, vanna {{ signedUsd(B.vanna, 0) }}, volga {{ signedUsd(B.volga, 0) }}, and the unexplained part is {{ signedUsd(B.res6, 0) }}. The skew steepened, and that money belongs in the vega line. What is left is the higher-order tail of the expansion, as expected on a move of this size.
       - text: >-
           Add speed and zomma terms
         grade: acceptable
@@ -118,7 +118,7 @@ steps:
           Solve for gamma and vega with the two straddles, then flatten delta with stock
         grade: best
         feedback: >-
-          The short-dated straddle carries much more gamma per unit of vega than the January one, so the pair can steer both. Solving the two equations gives: buy {{ int(a) }} December 95 straddles and {{ b < 0 ? 'sell' : 'buy' }} {{ int(Math.abs(b)) }} January 95 straddles. That leaves delta at {{ signed(newDelta, 0) }} shares, which you sell. You pay up for options after the vol spike, but the book is no longer exposed to the next leg down. Use limit orders: spreads are wide after a gap.
+          The short-dated straddle carries much more gamma per unit of vega than the January one, so the pair can steer both. Solving the two equations gives: buy {{ int(a) }} December 95 straddles and {{ b < 0 ? 'sell' : 'buy' }} {{ int(Math.abs(b)) }} January 95 straddles. That leaves delta at {{ signed(newDelta, 0) }} shares, which you sell. You pay up for options after the vol spike, but the book is no longer short gamma and vega into the next leg down. Use limit orders: spreads are wide after a gap.
       - text: >-
           Sell {{ int(post.delta) }} shares and leave the options alone
         grade: acceptable
@@ -151,7 +151,7 @@ steps:
           A tighter delta limit
         grade: poor
         feedback: >-
-          The book was delta-flat at the close. Its delta appeared overnight from gamma and vanna; a delta limit measured on Wednesday would not have been breached.
+          The book was delta-flat at the close. Its delta appeared during Thursday's fall, from gamma and vanna; a delta limit measured on Wednesday would not have been breached.
 wrap: >-
   The four Core Greeks left {{ usd(-A.res4, 0) }} unexplained because vanna and volga are the same order as gamma and theta, and on a large day they are large: vanna ({{ signedUsd(B.vanna, 0) }}) and volga ({{ signedUsd(B.volga, 0) }}) belonged in the explain, and the skew's steepening belonged in vega once each option got its own vol move. The book was short downside wings, so it was long vanna and short volga, the exposure the market pays for in quiet times and collects on days like this. Explain with all six terms and the right inputs, triage residuals cheapest check first, hedge delta before anything else, solve for gamma and vega with instruments that carry them in different proportions, and limit the stress loss, not just the Greeks.
 ```

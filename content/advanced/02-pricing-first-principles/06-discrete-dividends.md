@@ -93,7 +93,7 @@ Assume \(S^*\) follows geometric Brownian motion with constant volatility \(\sig
 
 **Step 2: at expiration the two agree.** After the last dividend before \(T\) has been paid, the sum is empty, so \(S^*_T = S_T\). The call's payoff \(\max(S_T - K, 0)\) is therefore \(\max(S^*_T - K, 0)\): a call on the non-dividend asset \(S^*\).
 
-**Step 3: apply Black-Scholes with no yield.** From the Derivation in the [previous Lesson](#advanced-02-black-scholes-derivation) with \(q = 0\) and spot \(S^*_0 = S - \text{PV}(D)\):
+**Step 3: apply Black-Scholes with no yield.** From the Derivation in [Deriving the Black-Scholes formula](#advanced-02-black-scholes-derivation) with \(q = 0\) and spot \(S^*_0 = S - \text{PV}(D)\):
 \[ C = S^*_0\,N(d_1^*) - K e^{-rT} N(d_2^*), \qquad d_1^* = \frac{\ln(S^*_0/K) + (r + \tfrac12\sigma^{*2})T}{\sigma^*\sqrt{T} }, \qquad d_2^* = d_1^* - \sigma^*\sqrt{T} , \]
 and the put by parity, \(P = C - S^*_0 + K e^{-rT}\).
 
@@ -138,7 +138,7 @@ Three things stand out. Every call is worth less and every put more once the ful
 { caption: `American value with the real dividend minus the chain's 2%-yield value, in cents per share. Calls lose up to ${num(cents(C[100].theo - C[100].amer), 1)} cents near the money; puts gain, up to ${num(cents(P[110].amer - P[110].theo), 1)} cents at the 110 strike.`, alt: 'Grouped bars by strike from 90 to 110: negative bars for calls, positive bars for puts that grow with the strike.', series: [{ name: 'Calls', tone: 'call' }, { name: 'Puts', tone: 'put' }], groups: ks.map((k) => ({ label: `${k} strike`, values: [cents(C[k].amer - C[k].theo), cents(P[k].amer - P[k].theo)] })), fmt: 'num', axisFmt: 'num0' }
 ```
 
-How big is that? The chain's December 100 put is offered at {{ usd(P[100].ask) }}. With the dividend priced properly it is worth {{ usd(P[100].amer, 3) }}, more than the ask. In the Course's fictional market the chain is the market, so this is a modelling gap, not a trade; in a real market, quotes reflect the real dividend, and a desk whose model used a yield would see "cheap" puts and "rich" calls everywhere and lose money acting on them.
+How big is that? The chain's December 100 put is offered at {{ usd(P[100].ask) }}. With the dividend priced properly it is worth {{ usd(P[100].amer, 3) }}, more than the ask. In the Course's fictional market the chain is the market, so this is a modelling gap, not a trade; in a real market, quotes reflect the real dividend, and a desk whose model used a yield would see "rich" puts and "cheap" calls everywhere and lose money acting on them.
 
 ## The fingerprints of a wrong dividend
 

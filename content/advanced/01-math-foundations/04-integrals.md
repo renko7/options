@@ -26,12 +26,14 @@ const sdS = 100 * 0.30 * Math.sqrt(T);
 const dens = (x) => normal.pdf((x - F) / sdS) / sdS;
 const nModel = (K) => { const h = 0.01; let s = 0; for (let x = K; x < F + 10 * sdS; x += h) { const m = x + h / 2; s += (m - K) * dens(m) * h; } return s * Math.exp(-RATE * T); };
 const bsK = (K) => bs.price({ ...o, S: 100, K });
-const atf = sdS / Math.sqrt(2 * Math.PI) * Math.exp(-RATE * T);
+const atf = 0.4 * sdS * Math.exp(-RATE * T);
 const bsF = bsK(F);
 const strikes = [90, 95, 100, 105, 110, 115];
 const T121 = 121 / 365;
 const rule121 = 0.4 * 100 * 0.30 * Math.sqrt(T121);
-const bs121 = bs.price({ ...o, S: 100, K: bs.forward({ S: 100, T: T121, r: RATE, q: ACME.q }), T: T121 });
+const F121 = bs.forward({ S: 100, T: T121, r: RATE, q: ACME.q });
+const bs121 = bs.price({ ...o, S: 100, K: F121, T: T121 });
+const bs121k100 = bs.price({ ...o, S: 100, T: T121 });
 const pv2 = (1 - Math.exp(-RATE * 2)) / RATE;
 const th1 = th(30);
 ```
@@ -142,7 +144,7 @@ So \(E[\max(x, 0)] = s_d^2 / (s_d\sqrt{2\pi}) = s_d/\sqrt{2\pi}\). Since \(1/\sq
 \[ C_{\text{at the forward} } \approx e^{-rT} \times 0.4\,S\sigma\sqrt T . \]
 :::
 
-Check it against the Black-Scholes price of a call struck at the forward, {{ usd(F) }}: the rule gives {{ usd(atf, 3) }}, Black-Scholes gives {{ usd(bsF, 3) }}. Traders use \(0.4\,S\sigma\sqrt T\) to price at-the-money options in their heads, and to turn a [[straddle]] price into an [[implied volatility]]: a straddle is worth about twice the call, so \(\sigma \approx \text{straddle} / (0.8\,S\sqrt T)\).
+Check it against the Black-Scholes price of a call struck at the forward, {{ usd(F) }}: the rule, discounted, gives {{ usd(atf, 3) }}, Black-Scholes gives {{ usd(bsF, 3) }}. Traders use \(0.4\,S\sigma\sqrt T\) to price at-the-money options in their heads, and to turn a [[straddle]] price into an [[implied volatility]]: a straddle is worth about twice the call, so \(\sigma \approx \text{straddle} / (0.8\,S\sqrt T)\).
 
 For other strikes there is no shortcut, so compute the area numerically. The figure shows the integrand for the 105 call: zero below the strike, then payoff times density, rising as the payoff grows and fading as the density thins out.
 
@@ -166,7 +168,7 @@ At the money the two agree to within {{ usd(Math.abs(nModel(100) - bsK(100)), 3)
 
 ## Try it
 
-Check the \(0.4\,S\sigma\sqrt T\) rule in the pricer. At 30 days and 30% volatility the 100 call shows about {{ usd(bsK(100)) }}. Move the days to 121: the rule gives \(0.4 \times 100 \times 0.30 \times \sqrt{121/365}\) = {{ usd(rule121) }} before discounting, and the at-the-forward Black-Scholes price is {{ usd(bs121) }}. Then try a volatility of 60% and confirm the price roughly doubles.
+Check the \(0.4\,S\sigma\sqrt T\) rule in the pricer. At 30 days and 30% volatility the 100 call shows about {{ usd(bsK(100)) }}. Move the days to 121: the rule gives \(0.4 \times 100 \times 0.30 \times \sqrt{121/365}\) = {{ usd(rule121) }} before discounting and {{ usd(rule121 * Math.exp(-RATE * T121)) }} after, against {{ usd(bs121) }} from Black-Scholes for a call struck at the 121-day forward, {{ usd(F121) }}. The pricer's 100 call shows a little more, {{ usd(bs121k100) }}, because at 121 days the 100 strike is {{ usd(F121 - 100) }} below the forward. Then try a volatility of 60% and confirm the price roughly doubles.
 
 ```tool pricer
 { S: 100, K: 100, dte: 30, iv: 0.30, r: RATE, q: ACME.q, type: 'call' }

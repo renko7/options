@@ -26,7 +26,7 @@
 - term: Hedging error
   aka: [discrete hedging error, replication error]
   def: >-
-    The difference between the P&L of a position hedged at intervals and the P&L it would have with continuous hedging. It averages zero but adds dispersion, with a standard deviation that shrinks roughly with the square root of the number of rebalances.
+    The difference between the P&L of a position hedged at intervals and the P&L it would have with continuous hedging. It averages zero but adds dispersion, with a standard deviation that shrinks roughly in proportion to one over the square root of the number of rebalances.
   lesson: advanced-05-discrete-hedging
 - term: Hedge frequency
   aka: [rebalancing frequency, hedging frequency]

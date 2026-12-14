@@ -65,7 +65,7 @@ steps:
           Refit the December slice to this morning's screen mids (out-of-the-money options with a bid), check it for butterfly arbitrage, and mark the book there
         grade: best
         feedback: >-
-          The puts are worth about {{ usd(P90(mkt(90)), 2) }} at the screen's {{ pct(mkt(90), 1) }}, so the book, puts plus hedge, is at {{ signedUsd(markScreen, 0) }}. That is the number Risk needs: it is what it would cost to close. The overnight rules are for the hours when there is no market; once the screen is open, the quotes are the surface, and Lesson 1's process (out-of-the-money mids, drop no-bid strikes, fit, check) is how you read it.
+          The puts are worth about {{ usd(P90(mkt(90)), 2) }} at the screen's {{ pct(mkt(90), 1) }}, so the book, puts plus hedge, is at {{ signedUsd(markScreen, 0) }}. That is the number Risk needs: it is where the market values the position. The overnight rules are for the hours when there is no market; once the screen is open, the quotes are the surface, and Lesson 1's process (out-of-the-money mids, drop no-bid strikes, fit, check) is how you read it.
       - text: >-
           Use sticky strike: the 90 strike keeps yesterday's {{ pct(vSS, 1) }}
         grade: poor
@@ -98,7 +98,7 @@ steps:
           Lower December until its total variance matches January's
         grade: poor
         feedback: >-
-          December has a live market at {{ pct(mkt(90), 1) }}; January has a stale number. Moving the observed slice to fit the unobserved one marks your short December puts well below where they trade and reinstates the losses you just recognized in step 1. Fix the stale slice, not the live one.
+          December has a live market at {{ pct(mkt(90), 1) }}; January has a stale number. Moving the observed slice to fit the unobserved one marks your short December puts well below where they trade and hides again the loss you just recognized in step 1. Fix the stale slice, not the live one.
       - text: >-
           Set January equal to December's {{ pct(decAtm, 1) }} at the money
         grade: acceptable

@@ -80,7 +80,7 @@ Start from the definition with \(r = h\): \(e^h = \lim_{n\to\infty}(1 + h/n)^n\)
 
 \[ \left(1 + \frac hn\right)^n = 1 + n\cdot\frac hn + \frac{n(n-1)}{2}\cdot\frac{h^2}{n^2} + \frac{n(n-1)(n-2)}{6}\cdot\frac{h^3}{n^3} + \cdots \]
 
-As \(n \to \infty\), \(n(n-1)/n^2 \to 1\), \(n(n-1)(n-2)/n^3 \to 1\), and so on, which leaves
+As \(n \to \infty\), \(n(n-1)/n^2 \to 1\), \(n(n-1)(n-2)/n^3 \to 1\), and so on. Taking the limit term by term in an infinite sum needs a justification that we only sketch: the \(k\)-th term never exceeds \(|h|^k/k!\) in size, and those bounds add up to a finite total. The limit leaves
 
 \[ e^h = 1 + h + \frac{h^2}{2} + \frac{h^3}{6} + \cdots \]
 
@@ -128,7 +128,7 @@ The [[log return]] from price \(P_0\) to \(P_1\) is \(\ln(P_1 / P_0)\). For smal
 Simple returns do not. A stock that rises 10% and then falls 10% has simple returns that sum to zero, but it ends at \(1.1 \times 0.9 = 0.99\) of where it started. The log returns, {{ num(up10, 4) }} and {{ num(dn10, 4) }}, sum to {{ num(up10 + dn10, 4) }}, and \(e^{ {{ num(up10 + dn10, 4) }} }\) = 0.99, the right answer.
 
 ```figure compare
-{ caption: `Log returns are symmetric where simple returns are not: rising 50% is a log return of ${num(up50, 3)}, falling 50% is ${num(dn50, 3)}. A +10% then −10% round trip sums to ${num(up10 + dn10, 4)} in logs, a 1% loss.`, alt: 'Paired bars of simple and log returns for a 10% rise, a 10% fall, a 50% rise and a 50% fall.', series: [{ name: 'Simple return', tone: 's3' }, { name: 'Log return', tone: 'accent' }], groups: [{ label: 'Up 10%', values: [0.10, up10] }, { label: 'Down 10%', values: [-0.10, dn10] }, { label: 'Up 50%', values: [0.50, up50] }, { label: 'Down 50%', values: [-0.50, dn50] }], fmt: 'num', axisFmt: 'num' }
+{ caption: `Equal simple moves up and down are not equal log moves: rising 50% is a log return of ${num(up50, 3)}, falling 50% is ${num(dn50, 3)}. That is why a +10% then −10% round trip sums to ${num(up10 + dn10, 4)} in logs, a 1% loss.`, alt: 'Paired bars of simple and log returns for a 10% rise, a 10% fall, a 50% rise and a 50% fall.', series: [{ name: 'Simple return', tone: 's3' }, { name: 'Log return', tone: 'accent' }], groups: [{ label: 'Up 10%', values: [0.10, up10] }, { label: 'Down 10%', values: [-0.10, dn10] }, { label: 'Up 50%', values: [0.50, up50] }, { label: 'Down 50%', values: [-0.50, dn50] }], fmt: 'num', axisFmt: 'num' }
 ```
 
 :::example A month of ACME closes

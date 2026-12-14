@@ -87,7 +87,7 @@ A [[Taylor expansion]] writes the change in a smooth function as a sum of its de
 
 \[ f(x + h) = f(x) + f'(x)\,h + \tfrac12 f''(x)\,h^2 + \tfrac16 f'''(x)\,h^3 + \cdots \]
 
-where \(f'\), \(f''\), \(f'''\) are the first, second and third derivatives at \(x\) and \(h\) is the change. Each term is smaller than the last when \(h\) is small, so cutting the sum off after a few terms gives a good approximation. [Math Foundations](#advanced-01) proves this. For two inputs, with changes \(h\) in \(x\) and \(k\) in \(y\),
+where \(f'\), \(f''\), \(f'''\) are the first, second and third derivatives at \(x\) and \(h\) is the change. Each term is smaller than the last when \(h\) is small, so cutting the sum off after a few terms gives a good approximation. [Math Foundations](#advanced-01) checked the first two terms; the general expansion is a standard theorem of calculus (Taylor's theorem), used here without proof. For two inputs, with changes \(h\) in \(x\) and \(k\) in \(y\),
 
 \[ f(x+h, y+k) = f + f_x h + f_y k + \tfrac12\left(f_{xx}h^2 + 2 f_{xy}\,hk + f_{yy}k^2\right) + \cdots \]
 

@@ -67,7 +67,7 @@ The two minus signs cancel, and \(S e^{-qT}\sqrt{T}\,n(d_1)\) is vega again:
 \[ \text{volga} = \text{vega}\cdot\frac{d_1 d_2}{\sigma} . \]
 Vega is the same for calls and puts, so volga is too.
 
-**Sign.** Vega and \(\sigma\) are positive, so volga has the sign of \(d_1 d_2\). Far from the money on either side, \(d_1\) and \(d_2\) have the same sign and volga is positive. Only in the narrow band of strikes where \(d_1 > 0 > d_2\) (between the strike where \(d_2 = 0\) and the one where \(d_1 = 0\), a band about \(\sigma\sqrt{T}\) wide in log-strike) is it slightly negative.
+**Sign.** Vega and \(\sigma\) are positive, so volga has the sign of \(d_1 d_2\). Far from the money on either side, \(d_1\) and \(d_2\) have the same sign and volga is positive. Only in the narrow band of strikes where \(d_1 > 0 > d_2\) (between the strike where \(d_2 = 0\) and the one where \(d_1 = 0\), a band \(\sigma^2 T\) wide in log-strike) is it slightly negative.
 
 **Units.** This is per share per (1.00 of vol)². Divide by \(100^2\) for the change in vega per vol point for each vol point; per contract, multiply by 100.
 :::
@@ -121,7 +121,7 @@ For one December 115 call contract the expected volga gain is {{ usd(p115.daily,
 { caption: `Extra implied volatility justified by 1.5-point daily vol moves, by December strike: about ${num(pK[0].pts, 1)} points at the 85 put, ${num(pK[3].pts, 1)} at the money and ${num(pK[6].pts, 1)} at the 115 call. Volga alone draws a smile.`, alt: 'Bar chart by strike of the vol-of-vol premium in vol points: tall bars at the wings, near zero at the money.', series: [{ name: 'Vol-of-vol premium (vol points)', tone: 's4' }], groups: pK.map((p) => ({ label: `${p.K} ${p.K < 100 ? 'put' : 'call'}`, values: [p.pts] })), fmt: 'num', axisFmt: 'num' }
 ```
 
-That is the curvature of the [[volatility smile]]: the market charging for volga. The slope of the smile, the [[volatility skew|skew]], comes from the spot–vol correlation acting through [vanna](#advanced-03-vanna). Pricing desks often build a first estimate of a wing's fair volatility exactly this way, from the at-the-money volatility plus the cost of its vanna and volga; [The volatility surface](#advanced-04) fits the whole smile.
+That is the curvature of the [[volatility smile]]: the market charging for volga. The slope of the smile, the [[volatility skew|skew]], comes from the spot–vol correlation acting through [vanna](#advanced-03-vanna). The vanna-volga method, standard on FX option desks, builds a first estimate of a wing's volatility exactly this way, from the at-the-money volatility plus the cost of its vanna and volga. Equity desks more often fit a parametric smile to the whole chain, as [The volatility surface](#advanced-04) does.
 
 :::warning Short wings are short volga
 Selling far out-of-the-money options for "small, steady premium" is short volga as well as short vega. On a quiet day the position looks small. When volatility jumps 10 points, its vega has grown on the way up, so the loss is larger than vega predicted, and the rise in vega is largest exactly when you would want to cut the position.

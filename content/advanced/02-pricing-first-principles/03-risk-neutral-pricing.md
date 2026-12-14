@@ -176,7 +176,7 @@ An option's price is its discounted expected payoff under the risk-neutral proba
 
 ```quiz
 - q: >-
-    A contract pays $1 if ACME finishes above $105 at December expiration and nothing otherwise. Under the chain's inputs, the risk-neutral probability of finishing above $105 is {{ pct(qDigital * Math.exp(RATE * T), 1) }}. What is the contract worth today?
+    A contract pays $1 if ACME finishes above $105 at December expiration and nothing otherwise. In a Black-Scholes model with a flat {{ pct(sig5, 2) }} volatility, the risk-neutral probability of finishing above $105 is {{ pct(qDigital * Math.exp(RATE * T), 2) }}. What is the contract worth today?
   choices:
     - >-
       {{ usd(qDigital, 4) }}

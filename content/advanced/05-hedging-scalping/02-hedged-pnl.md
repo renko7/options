@@ -67,6 +67,8 @@ const m$ = (x) => usd(x).replace('$', '\\$');
 const qW = 50000, qAns = qW * (0.0001 - 0.09 / 365);
 const idCheck = g0.gamma * 100 * 100 * iv * (30 / 365);
 const dist = (p) => Math.abs(p[p.length - 1] - 100);
+// how much of the simulator-minus-formula gap arrives on the last day (the last 4 steps)
+const lastDayGap = (run.pnl - run.records[steps - 4].pnl) - (formulaCum[steps] - formulaCum[steps - 4]);
 ```
 
 The five-day example in the [previous Lesson](#advanced-05-hedging-mechanics) ended with a column labelled "Formula" that predicted each day's hedged P&L to within a few dollars, using nothing but the morning's gamma and the size of the day's move. This Lesson derives that formula from the Black-Scholes equation, checks it against the library, and follows it to its main consequence: a delta-hedged option is a position in *variance*, and the payout depends on when the variance arrives.
@@ -122,11 +124,11 @@ Three things have disappeared: the direction of the move (the hedge removed it),
 ```
 
 :::example Checking one day against a full reprice
-The 10 ACME December 100 calls from the previous Lesson, priced at {{ pct(iv, 0) }}, have \(\Gamma\) = {{ num(g0.gamma, 6) }} per call, so for the position \(\tfrac12\Gamma S^2\) = \(\tfrac12 \times 1{,}000 \times {{ num(g0.gamma, 6) }} \times 100^2\) = {{ usd(0.5 * N * g0.gamma * 1e4) }}. One day is \(\delta t = 1/365\), so the implied variance for the day is \({{ num(iv, 2) }}^2/365\) = {{ num(iv * iv * dt, 6) }}, a daily standard deviation of {{ pct(beDay, 2) }}.
+The 10 ACME December 100 calls from the previous Lesson, priced at {{ pct(iv, 0) }}, have \(\Gamma\) = {{ num(g0.gamma, 6) }} per call, so for the position \(\tfrac12\Gamma S^2\) = \(\tfrac12 \times 1{,}000 \times {{ num(g0.gamma, 6) }} \times 100^2\) = {{ usd(0.5 * N * g0.gamma * 1e4) }}. One day is \(\delta t = 1/365\), so the implied variance for the day is \({{ num(iv, 2) }}^2/365\) = {{ num(iv * iv * dt, 8) }}, a daily standard deviation of {{ pct(beDay, 2) }}.
 
 For a 2% move, the formula gives
 
-\[ {{ m$(0.5 * N * g0.gamma * 1e4) }} \times (0.02^2 - {{ num(iv * iv * dt, 6) }}) = {{ m$(formulaDay(0.02)) }} . \]
+\[ {{ m$(0.5 * N * g0.gamma * 1e4) }} \times (0.02^2 - {{ num(iv * iv * dt, 8) }}) = {{ m$(formulaDay(0.02)) }} . \]
 
 Repricing the calls at $102 with 29 days left, adding the shares' loss and a day of interest and dividends gives {{ signedUsd(exactDay(0.02)) }}. The full table:
 
@@ -166,7 +168,7 @@ ACME's calls are bought at {{ pct(iv, 0) }} implied, and the stock then follows 
 - Summing the boxed formula over the 120 steps, with each step's gamma, gives **{{ signedUsd(formulaCum[steps]) }}**: gamma gains of {{ usd(gainSum) }} against a rent of {{ usd(rentSum) }}.
 - The constant-gamma shortcut, vega of {{ usd(vegaN) }} per 1.00 of volatility times {{ pct(run.realizedVol - iv, 1) }}, gives {{ signedUsd(vegaEst) }}.
 
-The formula tracks the simulator closely. The {{ usd(Math.abs(run.pnl - formulaCum[steps])) }} gap is the sum, over 120 steps, of the small terms the Taylor expansion dropped. (Both numbers contain the noise from hedging only four times a day, the subject of [Hedge frequency](#advanced-05-discrete-hedging).) The shortcut is the right size but misses by {{ usd(Math.abs(vegaEst - run.pnl)) }}, because gamma did not stay at its starting value.
+The formula tracks the simulator until the final day. The {{ usd(Math.abs(run.pnl - formulaCum[steps])) }} gap is the sum of the terms the Taylor expansion dropped, and {{ usd(lastDayGap) }} of it arrives on that last day, when the option sits near the strike with hours left and its gamma changes sharply within each six-hour step. (Both numbers contain the noise from hedging only four times a day, the subject of [Hedge frequency](#advanced-05-discrete-hedging).) The shortcut is the right size but misses by {{ usd(Math.abs(vegaEst - run.pnl)) }}, because gamma did not stay at its starting value.
 :::
 
 ```figure line
@@ -184,7 +186,7 @@ The decomposition is worth keeping in view. The gamma gains come from the moves,
 The weight \(\tfrac12\Gamma_t S_t^2\) is not constant. Gamma is largest when the stock is near the strike and when expiration is near, and it shrinks as the stock wanders away. So the same realized variance pays a different amount depending on *when* and *where* it is delivered: a big move near the strike late in the option's life is worth far more than the same move far from the strike.
 
 :::example 200 months, all at exactly 35%
-Take 200 seeded paths and scale each one's daily returns so that every path realizes exactly 35% volatility over the month. Hedge the same 1,000 calls bought at {{ pct(iv, 0) }} on each, 32 times a day so that the gaps between hedges add little noise. If only realized volatility mattered, every path would make the same amount. Instead:
+Take 200 seeded paths and scale each one's returns so that every path realizes exactly 35% volatility over the month. Hedge the same 1,000 calls bought at {{ pct(iv, 0) }} on each, 32 times a day so that the gaps between hedges add little noise. If only realized volatility mattered, every path would make the same amount. Instead:
 
 - the worst path {{ worst.pnl < 0 ? `loses ${usd(-worst.pnl)}` : `makes ${signedUsd(worst.pnl)}` }} and the best makes {{ signedUsd(best.pnl) }};
 - the median is {{ signedUsd(median.pnl) }}, and 90% of paths fall between {{ signedUsd(p05) }} and {{ signedUsd(p95) }}.
@@ -193,7 +195,7 @@ Every path delivered the same five-point edge over implied volatility, yet the b
 :::
 
 ```figure line
-{ caption: `Two of the 200 paths, both realizing exactly 35%. The best (P&L ${signedUsd(best.pnl, 0)}) spends the last two weeks near the $100 strike, where gamma is largest; the worst (${signedUsd(worst.pnl, 0)}) falls away from it in the first week.`, alt: 'Two ACME price paths over 30 days: one dipping and returning to about 100, the other falling to the low 80s and staying there.', x: { min: 0, max: 30, fmt: 'days', label: 'Days since purchase' }, y: { fmt: 'strike', label: 'ACME' }, series: [{ name: 'Best path', tone: 's3', points: best.p.map((S, i) => [i / 32, S]).filter((_, i) => i % 8 === 0) }, { name: 'Worst path', tone: 's4', points: worst.p.map((S, i) => [i / 32, S]).filter((_, i) => i % 8 === 0) }], marks: [] }
+{ caption: `Two of the 200 paths, both realizing exactly 35%. The best (P&L ${signedUsd(best.pnl, 0)}) spends the last ten days near the $100 strike, where gamma is largest; the worst (${signedUsd(worst.pnl, 0)}) falls away from it in the first week.`, alt: 'Two ACME price paths over 30 days: one dipping into the low 90s and returning to about 100, the other falling below 80 and ending in the low 80s.', x: { min: 0, max: 30, fmt: 'days', label: 'Days since purchase' }, y: { fmt: 'strike', label: 'ACME' }, series: [{ name: 'Best path', tone: 's3', points: best.p.map((S, i) => [i / 32, S]).filter((_, i) => i % 8 === 0) }, { name: 'Worst path', tone: 's4', points: worst.p.map((S, i) => [i / 32, S]).filter((_, i) => i % 8 === 0) }], marks: [] }
 ```
 
 ```figure line
@@ -232,7 +234,7 @@ Over a short step, a delta-hedged option earns \(\tfrac12\Gamma S^2\big[(\delta 
       About {{ signedUsd(-qW * 0.09 / 365) }}
   answer: 1
   explain: >-
-    The implied variance for a day is 0.30² / 365 = {{ num(0.09 / 365, 6) }}. The squared move is 0.01² = 0.0001. The difference, {{ num(0.0001 - 0.09 / 365, 6) }}, times $50,000 is {{ signedUsd(qAns) }}: a 1% move is smaller than the day's implied standard deviation of {{ pct(0.3 / Math.sqrt(365), 2) }}, so the position loses. {{ signedUsd(qW * 0.0001) }} counts the gamma gain and forgets the rent; {{ signedUsd(-qW * 0.09 / 365) }} counts the rent and forgets the gain; {{ signedUsd(qW * 0.01) }} also forgets to square the move.
+    The implied variance for a day is 0.30² / 365 = {{ num(0.09 / 365, 8) }}. The squared move is 0.01² = 0.0001. The difference, {{ num(0.0001 - 0.09 / 365, 8) }}, times $50,000 is {{ signedUsd(qAns) }}: a 1% move is smaller than the day's implied standard deviation of {{ pct(0.3 / Math.sqrt(365), 2) }}, so the position loses. {{ signedUsd(qW * 0.0001) }} counts the gamma gain and forgets the rent; {{ signedUsd(-qW * 0.09 / 365) }} counts the rent and forgets the gain; {{ signedUsd(qW * 0.01) }} also forgets to square the move.
 - q: >-
     In the derivation, what makes the interest and dividend terms disappear from the final formula?
   choices:

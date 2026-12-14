@@ -38,6 +38,7 @@ const treeSd = Math.sqrt(N * 4 * t3.p * (1 - t3.p)) * sig * Math.sqrt(t3.dt);
 const treeMean = Array.from({ length: N + 1 }, (_, j) => nodeProb(j) * nodeS(j)).reduce((a, b) => a + b, 0);
 const pathCount = 2 ** 30;
 const nodes1000 = 1001 * 1002 / 2;
+const nodes100pair = 101 * 102 / 2 + 102 * 103 / 2;
 // quiz
 const qVu = 9.2, qVd = 3.1;
 const qNode = disc2 * (t2.p * qVu + (1 - t2.p) * qVd);
@@ -61,7 +62,7 @@ The tree needs three numbers: \(u\), \(d\) and the risk-neutral probability \(p\
 
 **Step 1: the risk-neutral probability with a yield.** Hold \(\Delta\) shares and bond \(B\). Matching the option's values \(V_u\), \(V_d\) after one step:
 \[ \Delta e^{q\Delta t} S u + B e^{r\Delta t} = V_u, \qquad \Delta e^{q\Delta t} S d + B e^{r\Delta t} = V_d . \]
-Subtracting gives \(\Delta = e^{-q\Delta t}(V_u - V_d)/\bigl(S(u - d)\bigr)\). The algebra of the one-step Derivation, with \(\Delta e^{q\Delta t}\) in the place of \(\Delta\) and \(S u\), \(S d\) for \(S_u\), \(S_d\), then gives
+Subtracting gives \(\Delta = e^{-q\Delta t}(V_u - V_d)/\bigl(S(u - d)\bigr)\). The portfolio costs \(\Delta S + B = (\Delta e^{q\Delta t})(S e^{-q\Delta t}) + B\) today, so the algebra of the one-step Derivation, with \(\Delta e^{q\Delta t}\) in the place of \(\Delta\), \(S e^{-q\Delta t}\) in the place of \(S\), and \(S u\), \(S d\) for \(S_u\), \(S_d\), then gives
 \[ V = e^{-r\Delta t}\bigl[\,p\,V_u + (1 - p)\,V_d\,\bigr], \qquad p = \frac{e^{(r-q)\Delta t} - d}{u - d} . \]
 Under \(p\) the expected stock price after one step is \(S\bigl(p u + (1-p) d\bigr) = S e^{(r-q)\Delta t}\): the price grows at \(r - q\), and with the dividend the holder earns \(r\) in total.
 
@@ -145,7 +146,7 @@ For the December 100 call, Black-Scholes gives {{ usd(bsP, 4) }}. The tree gives
 | average of 100 and 101 | {{ usd(avg, 4) }} | {{ signed(cents(avg), 3) }}¢ |
 | 1,000 | {{ usd(p1000, 4) }} | {{ signed(cents(p1000), 2) }}¢ |
 
-At 1,000 steps the tree is within a tenth of a cent of the formula. Averaging two neighbouring step counts cancels most of the zigzag for a fifth of the work: two trees of about 100 steps instead of one of 1,000.
+At 1,000 steps the tree is within a tenth of a cent of the formula. Averaging two neighbouring step counts cancels most of the zigzag for about {{ pct(nodes100pair / nodes1000, 0) }} of the work: the 100- and 101-step trees have {{ int(nodes100pair) }} nodes between them, against {{ int(nodes1000) }} for one tree of 1,000 steps.
 :::
 
 ```figure compare

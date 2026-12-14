@@ -68,10 +68,10 @@ The density is the derivative of this with respect to \(x\). The slope of \(N\) 
 
 \[ f(x) = \frac{1}{x\,s}\;n\!\left(\frac{\ln(x/S_0) - m}{s}\right) = \frac{1}{x\,s\sqrt{2\pi} }\exp\!\left(-\frac{\big(\ln(x/S_0) - m\big)^2}{2s^2}\right), \qquad x > 0 . \]
 
-The \(1/x\) squeezes the density near zero and stretches it to the right. The curve starts at zero, rises steeply, and trails off in a long right tail: a rise of 50% is as likely as a fall of a third, because \(\ln 1.5 = -\ln(2/3)\).
+The \(1/x\) squeezes the density near zero and stretches it to the right. The curve starts at zero, rises steeply, and trails off in a long right tail: measured from the median, a rise of 50% is as likely as a fall of a third, because \(\ln 1.5 = -\ln(2/3)\).
 
 ```figure line
-{ caption: `ACME in 394 days at 30% volatility, both centred on the forward, ${usd(mean)}. The normal (dashed) is symmetric, giving a fall to ${usd(mean - 52)} the same weight as a rise to ${usd(mean + 52)}; the lognormal is zero at $0, peaks at ${usd(mode)} and has the longer right tail.`, alt: 'Two densities of the ACME price in 394 days from 0 to 250 dollars: a symmetric dashed normal curve and a right-skewed lognormal curve peaking near 88 dollars.', x: { min: 0, max: 250, fmt: 'strike', label: 'ACME price in 394 days' }, y: { fmt: 'num', label: 'Density, % per $1', min: 0 }, series: [{ name: 'Lognormal', tone: 'call', points: grid(0.5, 250, 1).map((x) => [x, 100 * lpdf(x)]) }, { name: 'Normal, same mean and SD', tone: 'muted', dash: true, points: grid(0, 250, 1).map((x) => [x, 100 * npdf(x)]) }] }
+{ caption: `ACME in 394 days at 30% volatility, both with their mean at the forward, ${usd(mean)}. The normal (dashed) is symmetric, giving a fall to ${usd(mean - 52)} the same weight as a rise to ${usd(mean + 52)}; the lognormal is zero at $0, peaks at ${usd(mode)} and has the longer right tail.`, alt: 'Two densities of the ACME price in 394 days from 0 to 250 dollars: a symmetric dashed normal curve and a right-skewed lognormal curve peaking near 88 dollars.', x: { min: 0, max: 250, fmt: 'strike', label: 'ACME price in 394 days' }, y: { fmt: 'num', label: 'Density, % per $1', min: 0 }, series: [{ name: 'Lognormal', tone: 'call', points: grid(0.5, 250, 1).map((x) => [x, 100 * lpdf(x)]) }, { name: 'Normal, same mean, SD Sσ√T', tone: 'muted', dash: true, points: grid(0, 250, 1).map((x) => [x, 100 * npdf(x)]) }] }
 ```
 
 ## Mean, median and the −σ²/2 term

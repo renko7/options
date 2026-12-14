@@ -155,7 +155,7 @@ The explorer shows delta across stock prices for a December 100 call. Raise impl
 ```
 
 :::key
-Vanna, \(-e^{-qT}n(d_1)d_2/\sigma\), is both the change in delta per vol move and the change in vega per stock move; calls and puts at one strike share it, positive above the forward and negative below. A delta-hedged book with vanna is unhedged against vol moves. Because equity volatility rises as prices fall, the vanna term \(\text{vanna}\cdot dS\,d\sigma\) systematically hurts long-vanna positions (upside calls, short downside puts) and helps short-vanna ones, which is a large part of why the skew exists.
+Vanna, \(-e^{-qT}n(d_1)d_2/\sigma\), is both the change in delta per vol move and the change in vega per stock move; calls and puts at one strike share it, positive for strikes above about the forward and negative below. A delta-hedged book with vanna is unhedged against vol moves. Because equity volatility rises as prices fall, the vanna term \(\text{vanna}\cdot dS\,d\sigma\) systematically hurts long-vanna positions (upside calls, short downside puts) and helps short-vanna ones, which is a large part of why the skew exists.
 :::
 
 ```quiz

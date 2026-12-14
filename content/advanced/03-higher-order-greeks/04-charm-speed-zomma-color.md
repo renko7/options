@@ -44,6 +44,10 @@ const gK = (K, shift) => bs.greeks({ S: 100, K, T: 30 / 365, r, q, sigma: ivD(K)
 // color
 const colorF = (x) => { const g = bs.greeks(x); const s = Math.sqrt(x.T); const d = (2 * (r - q) * x.T - g.d2 * x.sigma * s) / (2 * x.T * x.sigma * s); return g.gamma * (q + 1 / (2 * x.T) + g.d1 * d) / 365; };
 const gDays = (K, d) => f30(K, d).gamma * 100;
+// quiz: short December 90 puts, ACME $100 -> $93, vol +8 points, one day later
+const gQ0 = bs.greeks(o(90, 30, 'put')).gamma * 100;
+const gQS = bs.greeks(o(90, 29, 'put', { S: 93 })).gamma * 100;
+const gQSV = bs.greeks(o(90, 29, 'put', { S: 93, sigma: ivD(90) + 0.08 })).gamma * 100;
 ```
 
 Delta and gamma are not fixed numbers you set once and hedge. They move with the stock, with volatility and with the calendar. [Vanna](#advanced-03-vanna) covered delta's response to volatility. This Lesson covers the other three Greeks a desk uses to forecast its own hedges: [[charm]] (delta's response to time), and [[speed]], [[zomma]] and [[color]] (gamma's response to the stock, to volatility and to time).
@@ -143,7 +147,7 @@ Higher volatility spreads gamma out: at-the-money gamma falls and wing gamma ris
 { caption: `December gamma per contract across strikes with volatility shifted 0, +5 and +10 points. At the 100 strike gamma falls from ${num(gK(100, 0), 2)} to ${num(gK(100, 0.1), 2)}; at the 85 strike it rises from ${num(gK(85, 0), 2)} to ${num(gK(85, 0.1), 2)}.`, alt: 'Three gamma curves across strikes; higher volatility lowers the peak and raises the tails.', x: { min: 75, max: 125, fmt: 'strike', label: 'Strike' }, y: { fmt: 'num', label: 'Gamma (shares per $1)', zero: true }, series: [{ name: 'Unchanged', tone: 'call', points: grid(75, 125, 0.5).map((K) => [K, gK(K, 0)]) }, { name: 'Vol +5', tone: 's3', points: grid(75, 125, 0.5).map((K) => [K, gK(K, 0.05)]) }, { name: 'Vol +10', tone: 's4', points: grid(75, 125, 0.5).map((K) => [K, gK(K, 0.1)]) }], marks: [{ x: 85, label: '85' }, { x: 100, label: '100' }] }
 ```
 
-Combine speed and zomma and you have the crash case for a book short downside puts. The stock falls, so speed adds short gamma; volatility rises, so zomma adds more on the wing strikes. The gamma the book has to manage after the move is much larger than the gamma it reported before it.
+Combine speed and zomma and you have the crash case for a book short downside puts. The stock falls, so speed adds short gamma; volatility rises, so zomma adds more on the strikes that are still in the wings. (On a strike the stock has fallen to, now near the money, zomma is negative and the vol rise takes some gamma back; the fall usually dominates.) The gamma the book has to manage after the move is much larger than the gamma it reported before it.
 
 ## Color: how gamma moves with time
 
@@ -212,12 +216,12 @@ Charm is delta's time decay: out-of-the-money deltas drift to zero and in-the-mo
     - >-
       Smaller, because the puts are closer to the money and vega has risen
     - >-
-      Larger, because speed adds gamma as the stock falls toward the strike and zomma adds gamma at wing strikes when volatility rises
+      Larger, because speed adds gamma as the stock falls toward the strike, more than the vol jump takes away
     - >-
       Unchanged; gamma only changes as time passes
   answer: 1
   explain: >-
-    With the stock above the strike, speed is negative, so a fall raises the put's gamma; and the 90 put was a wing option, where zomma is positive, so the vol jump raises it again. Both make the short position shorter gamma. Gamma changes with time too (color), but that is the smallest of the three effects over one day.
+    Per contract, the 90 put's gamma goes from {{ num(gQ0, 2) }} to {{ num(gQSV, 2) }} shares per $1. With the stock above the strike, speed is negative, so the fall alone would take it to {{ num(gQS, 2) }}. At $93 the 90 put is close to the money, where zomma is negative, so the vol jump takes some of that back, but the fall dominates and the short position ends up shorter gamma. Moving closer to the money raises gamma rather than lowering it, so the answer that gamma is smaller has it backward. Gamma changes with time too (color), but that is the smallest of the three effects over one day.
 - q: >-
     With 2 days left, which option's gamma is growing fastest per day, all else unchanged?
   choices:

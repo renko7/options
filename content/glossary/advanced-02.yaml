@@ -46,5 +46,5 @@
 - term: Early exercise boundary
   aka: [exercise boundary, critical stock price]
   def: >-
-    For an American option, the stock price at each date beyond which exercising immediately is worth more than holding: below it for a put, above it for a call. It moves toward the strike as expiration approaches; for calls on dividend-paying stocks it matters only just before an ex-dividend date.
+    For an American option, the stock price at each date beyond which exercising immediately is worth more than holding: below it for a put, above it for a call. For a put it rises toward the strike as expiration approaches (when the rate is at least the dividend yield); for calls on stocks that pay discrete cash dividends it matters only just before an ex-dividend date.
   lesson: advanced-02-american-exercise

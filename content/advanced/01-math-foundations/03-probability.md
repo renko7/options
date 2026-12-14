@@ -136,7 +136,7 @@ Real stocks have more 4% days than the normal distribution predicts, and far mor
 
 ## Why sums look normal: the central limit theorem
 
-Why should returns be anywhere near normal? The [[central limit theorem]] says that the sum of many independent random effects, none of which dominates, is approximately normal *whatever the shape of the individual effects*. Precisely: if \(X_1, \dots, X_n\) are independent with the same mean \(\mu\) and a finite standard deviation \(s\), the z-score of their sum,
+Why should returns be anywhere near normal? The [[central limit theorem]] says that the sum of many independent random effects, none of which dominates, is approximately normal *whatever the shape of the individual effects*. Precisely: if \(X_1, \dots, X_n\) are independent and all have the same distribution, with mean \(\mu\) and a finite standard deviation \(s\), the z-score of their sum,
 
 \[ \frac{X_1 + \cdots + X_n - n\mu}{s\sqrt n} , \]
 

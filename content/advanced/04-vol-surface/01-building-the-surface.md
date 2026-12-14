@@ -72,9 +72,9 @@ Here is the December chain run through those steps. The implied volatility colum
 
 {{ tbl30 }}
 
-Near the money the three volatilities sit within about a point of each other: the 100 strike is {{ fmtVol(p30(100).volBid) }} bid, {{ fmtVol(p30(100).volAsk) }} ask. In the wings the price spread is still only a few cents, but the options are so cheap that a few cents is a large share of their value. The 120 call is {{ fmtVol(p30(120).volBid) }} bid and {{ fmtVol(p30(120).volAsk) }} ask, a {{ num((p30(120).volAsk - p30(120).volBid) * 100, 1) }}-point range.
+Near the money the bid and ask volatilities are one to two points apart: the 100 strike is {{ fmtVol(p30(100).volBid) }} bid, {{ fmtVol(p30(100).volAsk) }} ask. In the wings the price spread is still only a few cents, but the options are so cheap that a few cents is a large share of their value. The 120 call is {{ fmtVol(p30(120).volBid) }} bid and {{ fmtVol(p30(120).volAsk) }} ask, a {{ num((p30(120).volAsk - p30(120).volBid) * 100, 1) }}-point range.
 
-The 75, 125 and 130 strikes have no bid. Their mids imply {{ fmtVol(p30(75).vol) }}, {{ fmtVol(p30(125).vol) }} and {{ fmtVol(p30(130).vol) }}, but those numbers come from a minimum-tick ask, not from anyone's view of ACME. They are dropped, leaving {{ int(kept(30).length) }} usable strikes from {{ usd(kept(30)[0].K, 0) }} to {{ usd(kept(30)[kept(30).length - 1].K, 0) }}.
+The 70, 75, 125 and 130 strikes have no bid. Their mids imply {{ fmtVol(p30(70).vol) }}, {{ fmtVol(p30(75).vol) }}, {{ fmtVol(p30(125).vol) }} and {{ fmtVol(p30(130).vol) }}, but those numbers come from a minimum-tick ask, not from anyone's view of ACME. They are dropped, leaving {{ int(kept(30).length) }} usable strikes from {{ usd(kept(30)[0].K, 0) }} to {{ usd(kept(30)[kept(30).length - 1].K, 0) }}.
 :::
 
 ```figure compare
@@ -171,7 +171,7 @@ A volatility surface is built one expiration at a time: find the forward, take t
 
 ```quiz
 - q: >-
-    On the 30-day ACME chain the 125 call is quoted {{ usd(p30(125).bid) }} bid, {{ usd(p30(125).ask) }} ask. Its mid implies {{ fmtVol(p30(125).vol) }}, well above the neighbouring strikes. What should the desk do with that point when building the December smile?
+    On the 30-day ACME chain the 125 call is quoted {{ usd(p30(125).bid) }} bid, {{ usd(p30(125).ask) }} ask. Its mid implies {{ fmtVol(p30(125).vol) }}, above the neighbouring strikes. What should the desk do with that point when building the December smile?
   choices:
     - >-
       Keep it: it shows the smile turning up sharply in the right wing

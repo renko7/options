@@ -154,8 +154,8 @@ Delta hedging needs the stock to trade through the prices in between. A gap skip
 :::example An 8% gap down
 Your 10 straddles are hedged with {{ int(Math.round(pg.delta)) }} shares sold short at $100, theta {{ signedUsd(pg.theta) }} a day. ACME opens at $92 the next morning.
 
-- With implied volatility unchanged, the position is up {{ signedUsd(gapFlat) }}. The one-step estimate \(\tfrac12\Gamma\,\delta S^2 + \Theta\) = \(\tfrac12 \times {{ num(pg.gamma, 1) }} \times 8^2\) − {{ usd(-pg.theta) }} = {{ signedUsd(gapEst) }} overstates it, because gamma shrinks as ACME moves away from the strike; reprice for moves this large.
-- Implied volatility usually rises on a gap down. With it 5 points higher, the position is up {{ signedUsd(gapVol) }}.
+- With implied volatility unchanged, the position is up {{ usd(gapFlat) }}. The one-step estimate \(\tfrac12\Gamma\,\delta S^2 + \Theta\) = \(\tfrac12 \times {{ num(pg.gamma, 1) }} \times 8^2\) − {{ usd(-pg.theta) }} = {{ signedUsd(gapEst) }} overstates it, because gamma shrinks as ACME moves away from the strike; reprice for moves this large.
+- Implied volatility usually rises on a gap down. With it 5 points higher, the position is up {{ usd(gapVol) }}.
 - That gain is about {{ num(daysRent, 0) }} days of the position's rent, earned overnight.
 
 The short-gamma trader who sold the same straddles has the mirror: down {{ usd(gapFlat) }} at unchanged volatility and {{ usd(gapVol) }} with it 5 points higher, and nothing they could have done between the close and the open would have changed that.
@@ -173,7 +173,7 @@ A stop order on the hedge (buy shares if ACME trades above some level) is trigge
 
 ## Try it
 
-Switch the simulator to the short call and hedge daily with implied and realized volatility equal: most paths end slightly positive, with a few losers. Raise realized volatility above implied and watch the losses widen, then compare the same settings on the long side.
+The simulator starts on the short call, hedged daily, with implied and realized volatility equal: the 200 paths centre on zero, roughly half winners and half losers, because the rent collected and the gamma paid cancel on average. Raise realized volatility above implied and watch the losses widen, then compare the same settings on the long side.
 
 ```tool hedge-sim
 { K: 100, dte: 30, iv: 0.30, realized: 0.30, hedge: 'daily', side: 'short', seed: 3 }

@@ -161,7 +161,7 @@ Puts are different. Exercising a put collects the strike now, and cash now earns
 
 **Step 2.** As \(S\) falls toward zero, the call becomes worthless, \(C_E \to 0\), and \(S e^{-qT} \to 0\), so \(P_E \to K e^{-rT}\).
 
-**Step 3.** Exercise pays \(K - S \to K\). Since \(K e^{-rT} < K\), for small enough \(S\) the European put is worth less than its intrinsic value. An American put must be worth at least \(K - S\), so for those prices the American holder exercises: holding is worth only what the European put is, and exercising is worth more.
+**Step 3.** Exercise pays \(K - S \to K\). Since \(K e^{-rT} < K\), for small enough \(S\) the European put is worth less than its intrinsic value. An American put can be exercised at any time, so it is worth at least \(K - S\), strictly more than the European put at those prices: the right to exercise early has value, so there are prices at which using it is optimal. Deep enough in the money, waiting gains almost nothing, because the put is almost certain to finish in the money and pay \(K - S_T\) either way, while it costs the interest on \(K\); there the holder exercises.
 :::
 
 So for each time \(t\) there is a price \(S^*(t)\) below which exercising the American put is optimal and above which holding is. The curve \(S^*(t)\) is the put's [[early exercise boundary]]. It lies below the strike, and it rises toward the strike as expiration approaches (when \(r \ge q\), as for ACME), because with less time left there is less optionality to give up. On the boundary the put is worth exactly \(K - S^*\) (*value matching*), and its slope is exactly \(-1\), the slope of intrinsic value (*smooth pasting*): the put's value curve meets the exercise line tangentially, not at an angle.

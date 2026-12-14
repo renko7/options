@@ -160,10 +160,12 @@ So the choice comes down to this:
 
 | | Hedge at implied | Hedge at your forecast |
 |---|---|---|
-| Expected P&L | same | same |
+| Expected P&L (stock with no drift) | same | same |
 | Final P&L if the forecast is exactly right | depends on the path | locked in at \(V^h_0 - V^i_0\) |
 | Daily marks | smooth, delta-neutral by the market's measure | noisy, carry a delta of \(\Delta^i - \Delta^h\) |
 | If the forecast is wrong | no extra damage | wider spread of outcomes |
+
+The equal averages are exact for a stock with no drift, as in these simulations. With a real-world drift the implied hedge's average shifts a little, because the drift changes where the path spends its time and so how much gamma its variance meets; the forecast hedge's locked-in amount does not depend on the drift.
 
 :::practice What desks do
 Market makers and most bank desks hedge at implied volatility, or more precisely at the delta their volatility surface gives. Their risk reports, P&L explain and limits are all built on market marks, so the hedge that keeps the marks flat is the natural one, and they manage the volatility exposure separately, through vega. Volatility-arbitrage funds that hold options to expiration sometimes hedge at their forecast, or at a volatility between the two, to cut the dependence on the path, and accept noisier marks in return. Nobody knows realized volatility in advance, so "hedging at realized" in practice means hedging at a forecast, with the risk in the last example.
@@ -197,17 +199,17 @@ Hedging at implied and hedging at your forecast earn the same on average. Hedgin
   explain: >-
     With the hedge at the volatility the stock delivers, Step 5 of the derivation gives \(V^h_0 - V^i_0\) = {{ usd(locked) }}, independent of the path. "Depends on the path" is what happens when you hedge at implied: then the gamma weights come from the 30% gamma and the outcome varies. Doubling vega times the gap has no basis; vega times the gap, {{ usd(vegaN * 0.05) }}, is only an approximation to the locked-in amount.
 - q: >-
-    Halfway through the month, your forecast-hedged position shows a loss even though the stock has been realizing 35%. What is the most likely reason?
+    Halfway through the month, your forecast-hedged position shows only about half of the {{ usd(locked, 0) }} you expect to lock in, even though the stock has been realizing 35%. What is the most likely reason?
   choices:
     - >-
       The forecast was wrong
     - >-
-      The marks include \(V^i_t - V^h_t\), which moves with the stock; the locked-in profit appears only as expiration approaches
+      The marks include \(V^i_t - V^h_t\), which is negative and moves with the stock; the locked-in profit reaches the marks only as expiration approaches
     - >-
       The hedge ratio was computed incorrectly
   answer: 1
   explain: >-
-    Along the way the P&L is \((V^h_0 - V^i_0) + (V^i_t - V^h_t)\) plus noise. The market still values the option at 30%, so \(V^i_t - V^h_t\) is negative and changes with the stock: a mid-month loss on the marks is normal and says nothing about the forecast. Blaming the forecast is the tempting reaction, and it is how forecast hedgers get shaken out of correct trades.
+    Along the way the P&L is \((V^h_0 - V^i_0) + (V^i_t - V^h_t)\) plus noise. The market still values the option at 30%, so \(V^i_t - V^h_t\) is negative and holds back part of the profit until the two values meet at expiration; on the one path in this Lesson the marks showed {{ signedUsd(m2mid, 0) }} at the halfway point. A mid-month shortfall is normal and says nothing about the forecast. Blaming the forecast is the tempting reaction, and it is how forecast hedgers get shaken out of correct trades.
 - q: >-
     Why do most market makers hedge at implied volatility rather than at a forecast?
   choices:

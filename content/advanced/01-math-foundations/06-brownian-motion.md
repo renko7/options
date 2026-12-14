@@ -76,7 +76,7 @@ The means sit near zero and the variances near \(t\), within the sampling noise 
 { caption: `Variance of W across ${int(N)} simulated paths against elapsed time: ${num(vars[0], 3)} at a quarter year, ${num(vars[3], 3)} at a full year. Variance grows in proportion to time.`, alt: 'Paired bars of simulated variance of W and the value of t at 0.25, 0.5, 0.75 and 1 year; each pair is nearly equal.', series: [{ name: 'Simulated variance', tone: 'accent' }, { name: 't', tone: 'muted' }], groups: idx.map((d, k) => ({ label: `t = ${num(d / 252, 2)}`, values: [vars[k], d / 252] })), fmt: 'num', axisFmt: 'num' }
 ```
 
-Brownian paths are continuous but nowhere smooth. Over a step \(dt\), the path moves about \(\sqrt{dt}\), so its secant slope is about \(\sqrt{dt}/dt = 1/\sqrt{dt}\), which grows without limit as \(dt \to 0\). The derivative of [the first Lesson](#advanced-01-slopes-and-rates) does not exist anywhere on the path. You cannot write \(dW/dt\); you can only work with the increments \(dW\) themselves, and that changes the rules.
+Brownian paths are continuous but nowhere smooth. Over a step \(dt\), the path moves about \(\sqrt{dt}\), so its secant slope is about \(\sqrt{dt}/dt = 1/\sqrt{dt}\), which grows without limit as \(dt \to 0\). The derivative of [the first Lesson](#advanced-01-slopes-and-rates) does not exist anywhere on the path. (This size argument is a heuristic; the full proof that a Brownian path has a derivative at no point is harder, and we take the result on trust.) You cannot write \(dW/dt\); you can only work with the increments \(dW\) themselves, and that changes the rules.
 
 ## Why (dW)² behaves like dt
 
@@ -105,7 +105,7 @@ Each individual \((\Delta W)^2\) is random, but added up over many steps they be
 Higher powers really do vanish: \(\sum |\Delta W|^3\) is of the order of \(n \cdot dt^{3/2} = T\sqrt{dt} \to 0\), and so is \(\sum \Delta W\,dt\). The sum of absolute increments, \(\sum |\Delta W|\), goes the other way: of the order of \(n\sqrt{dt} = \sqrt{nT}\), it grows without limit, another sign of how rough the path is.
 
 :::example Squared increments along one path
-Sample one Brownian path on \([0, 1]\) with finer and finer steps:
+Simulate a Brownian path on \([0, 1]\) with \(n\) steps, for larger and larger \(n\) (a new path for each row):
 
 | Steps \(n\) | \(\sum (\Delta W)^2\) | Predicted SD \(\sqrt{2/n}\) | \(\sum \lvert\Delta W\rvert\) | \(\sum (\Delta W)^3\) |
 |---|---|---|---|---|

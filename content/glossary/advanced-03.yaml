@@ -36,7 +36,7 @@
 - term: Color
   aka: [gamma decay, DgammaDtime]
   def: >-
-    The change in an option's gamma as one day passes with everything else unchanged. At-the-money gamma grows into expiration while out-of-the-money gamma shrinks.
+    The change in an option's gamma as one day passes with everything else unchanged. At-the-money gamma grows into expiration while far out-of-the-money gamma shrinks.
   lesson: advanced-03-charm-speed-zomma-color
 - term: P&L attribution
   aka: [P&L explain, profit and loss attribution]

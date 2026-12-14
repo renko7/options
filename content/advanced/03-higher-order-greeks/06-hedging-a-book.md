@@ -114,7 +114,7 @@ Round to whole contracts: {{ a < 0 ? 'sell' : 'buy' }} {{ int(Math.abs(a)) }} Ja
 
 {{ bookTbl }}
 
-The answer surprises most people the first time: the hedge *sells* at-the-money straddles. Buying enough January strangles to replace the lost volga brings far more vega than the book needs, {{ usd(bX * H2.vega, 0) }} against {{ usd(-B.vega, 0) }}, so the excess is sold back where vega is cheapest in volga, at the money.
+The answer surprises most people the first time: the hedge *sells* at-the-money straddles. Buying enough January strangles to replace the lost volga brings far more vega than the book needs, {{ usd(b * H2.vega, 0) }} against {{ usd(-B.vega, 0) }}, so the excess is sold back where vega is cheapest in volga, at the money.
 :::
 
 ```figure flow
@@ -137,7 +137,7 @@ A hedge neutralizes the Greeks you solved for, at today's prices, for the move y
 { caption: `Book gamma across ACME prices (shares per $1). Unhedged it is ${signed(gam(bare, 100), 0)} at $100 and ${signed(gam(bare, 87), 0)} at $87; hedged it is ${signed(gam(full, 100), 0)} and ${signed(gam(full, 87), 0)}. The hedge reduces gamma but does not remove it, and the profile still dips at the short strikes.`, alt: 'Two gamma profiles across the stock price: the unhedged book negative with dips near 85 and 115, the hedged book with a different shape, also negative near the short strikes.', x: { min: 78, max: 122, fmt: 'strike', label: 'ACME price' }, y: { fmt: 'num0', label: 'Gamma (shares per $1)', zero: true }, series: [{ name: 'Unhedged', tone: 'put', points: grid(78, 122, 0.5).map((S) => [S, gam(bare, S)]) }, { name: 'Vega and volga hedged', tone: 'accent', points: grid(78, 122, 0.5).map((S) => [S, gam(full, S)]) }], marks: [{ x: 85, label: 'Short 85' }, { x: 100, label: 'Spot' }, { x: 115, label: 'Short 115' }] }
 ```
 
-**Term structure.** The hedge is in January; the risk is in December. If December volatility rises 5 points and January only 2, the hedged book makes {{ signedUsd(termMove(full), 0) }} instead of roughly zero, while the unhedged book makes {{ signedUsd(termMove(bare), 0) }}. Hedging with the same expiry removes this but is often impossible: the clients hold the December options the desk would need to buy.
+**Term structure.** The hedge is in January; the risk is in December. If December volatility rises 5 points and January only 2, the hedged book makes {{ signedUsd(termMove(full), 0) }} instead of roughly zero, while the unhedged book makes {{ signedUsd(termMove(bare), 0) }}. Hedging with the same expiry removes this, but buying December wings back means paying away the premium the desk was paid for selling them.
 
 **Skew.** Vanna was small to start with and the strangle hedge keeps it small ({{ signed(after.vanna, 1) }} shares per vol point after the hedge). A book with large vanna adds a third instrument, typically the risk reversal, and solves a three-equation system the same way.
 
@@ -172,7 +172,7 @@ The builder holds the hedged book. Move the implied volatility slider and watch 
 ```
 
 :::key
-Greeks on one underlying add across positions, with signs. Stock hedges only delta; every other Greek needs options, and \(n\) Greeks need \(n\) option structures whose Greeks are not proportional, solved as a linear system, then stock for the leftover delta. Hedging vega and volga together usually means buying wings and selling at-the-money options. A hedge in a different expiry or strike leaves term-structure and gamma risk, which a stress grid shows.
+Greeks on one underlying add across positions, with signs. Stock hedges only delta; every other Greek needs options, and \(n\) Greeks need \(n\) option structures whose Greeks are not proportional, solved as a linear system, then stock for the leftover delta. For a book short wings, hedging vega and volga together usually means buying wings and selling at-the-money options. A hedge in a different expiry or strike leaves term-structure and gamma risk, which a stress grid shows.
 :::
 
 ```quiz

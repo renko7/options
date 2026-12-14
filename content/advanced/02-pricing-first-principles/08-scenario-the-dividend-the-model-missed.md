@@ -67,7 +67,7 @@ steps:
         feedback: >-
           A call-put gap at one strike is the fingerprint of a wrong forward. With the escrowed dividend in an American tree, the December 100 call is worth {{ usd(c100, 3) }} and the put {{ usd(p100, 3) }}: both inside the street's markets. The street is pricing the real dividend and the engine is not. The trade the junior wanted would have lost {{ usd(-revReal * 100 * nRev) }} if held to expiration.
       - text: >-
-          Leave the trade, but raise the engine's December call volatility and lower its put volatility until the theoretical values match the street
+          Leave the trade, but lower the engine's December call volatility and raise its put volatility until the theoretical values match the street
         grade: acceptable
         feedback: >-
           The quotes would stop being wrong for this strike, which avoids the immediate loss. But the cause is the forward, not volatility. A call-put volatility split hides a dividend error inside the surface, where it will misprice every other strike's Greeks and leak into the weeklies, which have no dividend at all and so need the opposite correction. Fix the input, not the output.

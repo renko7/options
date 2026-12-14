@@ -32,6 +32,8 @@ const itoHedged = (dS) => 0.5 * g.gamma * dS * dS + g.theta;
 const grid = (a, b, st) => Array.from({ length: Math.round((b - a) / st) + 1 }, (_, i) => a + i * st);
 const sizes = [['\\(dt\\)', dt1], ['\\(dW\\) (one standard deviation)', Math.sqrt(dt1)], ['\\((dW)^2\\), on average', dt1], ['\\(dt\\,dW\\)', dt1 * Math.sqrt(dt1)], ['\\((dt)^2\\)', dt1 * dt1]];
 const hp3 = 0.5 * g.gamma * (9 - be * be);
+const beIto = Math.sqrt(-2 * g.theta / g.gamma);
+const hs = (rv) => { const Th = 30 / 365, path = sim.gbmPath({ S0: 100, sigma: rv, T: Th, steps: 120, seed: 19 }); return sim.deltaHedge({ path, K: 100, T: Th, r: 0, q: 0, iv: 0.30, type: 'call', qty: 100, hedgeEvery: 4 }).pnl; };
 ```
 
 Ordinary calculus has a chain rule: if \(x\) changes by \(dx\), then \(f(x)\) changes by \(f'(x)\,dx\). On a Brownian path that rule gives wrong answers, because the path is too rough for its second-order terms to vanish. Itô's lemma is the corrected chain rule. It is the single most important result in option-pricing mathematics: applied to \(\ln S\), it produces the \(-\tfrac12\sigma^2\) you met in [the lognormal Lesson](#advanced-01-lognormal); applied to an option's value, it produces the \(\tfrac12\sigma^2S^2\Gamma\) term on which the Black-Scholes equation is built.
@@ -53,7 +55,7 @@ In ordinary calculus the last sum would vanish. Here, as [the previous Lesson](#
 \[ d(W^2) = 2W\,dW + dt . \]
 
 ```figure line
-{ caption: `Along one 1,000-step Brownian path, \\(W_t^2\\) and the chain-rule sum \\(\\sum 2W\\,\\Delta W\\) drift apart, and the gap grows like \\(t\\). At \\(t = 1\\): \\(W^2\\) = ${num(wEnd[2], 3)}, the sum is ${num(wEnd[1], 3)}, the gap ${num(wEnd[2] - wEnd[1], 3)}.`, alt: 'Over one year, W squared wanders near zero, the sum of 2W delta W falls to about minus 0.96, and their difference rises steadily along the dashed line t to about 1.02.', x: { min: 0, max: 1, fmt: 'num', label: 'Time t in years' }, y: { fmt: 'num', label: 'Value', zero: true }, series: [{ name: 'W²', tone: 'accent', points: every(ws, 5).map((w) => [w[0], w[2]]) }, { name: 'Σ 2W ΔW', tone: 's3', points: every(ws, 5).map((w) => [w[0], w[1]]) }, { name: 'Gap', tone: 'call', points: every(ws, 5).map((w) => [w[0], w[2] - w[1]]) }, { name: 't', tone: 'muted', dash: true, points: [[0, 0], [1, 1]] }] }
+{ caption: `Along one 1,000-step Brownian path, \\(W_t^2\\) and the chain-rule sum \\(\\sum 2W\\,\\Delta W\\) drift apart, and the gap grows like \\(t\\). At \\(t = 1\\): \\(W^2\\) = ${num(wEnd[2], 3)}, the sum is ${num(wEnd[1], 3)}, the gap ${num(wEnd[2] - wEnd[1], 3)}.`, alt: 'Over one year, W squared wanders near zero, the sum of 2W delta W falls to about minus 0.96, and their difference rises steadily along the dashed line t to about 1.02.', x: { min: 0, max: 1, fmt: 'num', label: 'Time t in years' }, y: { fmt: 'num', label: 'Value', zero: true }, series: [{ name: 'W²', tone: 'accent', points: every(ws, 5).map((w) => [w[0], w[2]]) }, { name: 'Σ 2W ΔW', tone: 's3', points: every(ws, 5).map((w) => [w[0], w[1]]) }, { name: 'Gap', tone: 's4', points: every(ws, 5).map((w) => [w[0], w[2] - w[1]]) }, { name: 't', tone: 'muted', dash: true, points: [[0, 0], [1, 1]] }] }
 ```
 
 The extra \(dt\) is not a curiosity. Take expectations: \(E[2W\,dW] = 0\), because the next increment is independent of where \(W\) is now and has mean zero. Without the \(dt\), \(E[W_T^2]\) would be 0; with it, \(E[W_T^2] = T\), the variance of \(W_T\), as it must be.
@@ -84,6 +86,8 @@ Now expand each piece in \(t\): \(f(t + dt, x) \approx f + f_t\,dt + \tfrac12 f_
 Over a short interval, \(dW\) is of the order of \(\sqrt{dt}\). So \(dt\,dW\) is of the order of \(dt^{3/2}\), and \(dt^2\) is smaller still; summed over the \(1/dt\) intervals in a unit of time, they total about \(\sqrt{dt}\) and \(dt\), which vanish as \(dt \to 0\). But \((dW)^2\) sums to elapsed time exactly ([previous Lesson](#advanced-01-brownian-motion)). The rules are:
 
 \[ dt^2 = 0, \qquad dt\,dW = 0, \qquad (dW)^2 = dt . \]
+
+*This step is the heuristic part of the derivation.* The rules describe sums over many short steps, not a single step: one \((dW)^2\) is still random. Two points are taken on trust. First, in \(df\) the \((dW)^2\) terms carry weights \(\tfrac12 b^2 f_{xx}\) that change along the path. Each weight is known at the start of its step and the next increment is independent of it, so the mean-and-variance argument of the previous Lesson still works with the weights inside, and the weighted sum of \((dW)^2\) converges to the same weighted sum of \(dt\). Second, the Taylor terms of third order and higher, such as \(\tfrac16 f_{xxx}\,(dX)^3\), are of the order of \(dt^{3/2}\) and vanish when summed, like \(dt\,dW\). A rigorous proof bounds both carefully; the result is the same.
 
 **Step 3: apply them.** \((dX)^2 = b^2\,dt\) and \(dt\,dX = 0\), and the \(dt^2\) term drops:
 
@@ -163,19 +167,19 @@ Two things cancel. The \(dW\) terms: the hedged position has no random term at a
 You can already check the numbers. For the December 100 call, \(\Theta + \tfrac12\sigma^2S^2\Gamma\) = {{ usd(thA, 4) }} + {{ usd(gamA, 4) }} = {{ usd(thA + gamA, 4) }} per year. The financing of the hedged position, interest \(r(V - \Delta S)\) on its value plus the dividend yield \(q\,S\Delta\) that the short shares owe, comes to {{ usd(pde, 4) }}. They match to the cent, as [Pricing from first principles](#advanced-02) proves they must.
 
 :::practice The break-even move
-Over one day, the hedged option's P&L is approximately \(\tfrac12\Gamma\,(dS)^2 + \Theta\,dt\). It is zero when \((dS)^2 = \sigma^2S^2\,dt\), that is, when the stock moves by \(\sigma S\sqrt{dt}\) = \(0.30 \times 100 \times \sqrt{1/365}\) = {{ usd(be) }}. Bigger moves pay the long-option holder; smaller ones pay the writer. Desks call this the [[break-even move]], and [Delta hedging and gamma scalping](#advanced-05) builds the whole practice of trading volatility on it.
+Over one day, the hedged option's P&L is approximately \(\tfrac12\Gamma\,(dS)^2 + \Theta\,dt\). Apart from the small financing term above, \(\Theta = -\tfrac12\sigma^2S^2\Gamma\), so once the hedge's financing is counted the P&L is about \(\tfrac12\Gamma\big((dS)^2 - \sigma^2S^2\,dt\big)\). It is zero when \((dS)^2 = \sigma^2S^2\,dt\), that is, when the stock moves by \(\sigma S\sqrt{dt}\) = \(0.30 \times 100 \times \sqrt{1/365}\) = {{ usd(be) }}. Bigger moves pay the long-option holder; smaller ones pay the writer. Desks call this the [[break-even move]], and [Delta hedging and gamma scalping](#advanced-05) builds the whole practice of trading volatility on it.
 :::
 
 ```figure line
-{ caption: `One day's P&L of the delta-hedged December 100 call against ACME's move. It is ${usd(hedged(0), 3)}, one day of decay, if ACME does not move and crosses zero near ±${usd(be)}, one daily standard deviation, as Itô's \\(\\tfrac12\\Gamma(dS)^2 + \\Theta\\,dt\\) (dashed) predicts.`, alt: 'A U-shaped curve of hedged P&L per share against the stock move from minus 4 to plus 4 dollars, slightly below zero in the middle and crossing zero at about plus and minus 1.57 dollars, with a dashed parabola almost on top of it.', x: { min: -4, max: 4, fmt: 'signed', label: 'ACME move over one day' }, y: { fmt: 'usd', label: 'Hedged P&L per share', zero: true }, series: [{ name: 'Repriced', tone: 'call', points: grid(-4, 4, 0.05).map((d) => [d, hedged(d)]) }, { name: '½Γ dS² + Θ dt', tone: 'accent', dash: true, points: grid(-4, 4, 0.05).map((d) => [d, itoHedged(d)]) }], marks: [{ x: -be, label: `−${usd(be)}` }, { x: be, label: `+${usd(be)}` }] }
+{ caption: `One day's P&L of the delta-hedged December 100 call against ACME's move. It is ${usd(hedged(0), 3)}, one day of decay, if ACME does not move, and crosses zero at about ±${usd(beIto)}, as Itô's \\(\\tfrac12\\Gamma(dS)^2 + \\Theta\\,dt\\) (dashed) predicts: a few cents beyond the one-standard-deviation move, ±${usd(be)} (marked), because this P&L leaves out the hedge's financing.`, alt: 'A U-shaped curve of hedged P&L per share against the stock move from minus 4 to plus 4 dollars, slightly below zero in the middle and crossing zero at about plus and minus 1.60 dollars, just outside marks at plus and minus 1.57 dollars, with a dashed parabola almost on top of it.', x: { min: -4, max: 4, fmt: 'signed', label: 'ACME move over one day' }, y: { fmt: 'usd', label: 'Hedged P&L per share', zero: true }, series: [{ name: 'Repriced', tone: 'call', points: grid(-4, 4, 0.05).map((d) => [d, hedged(d)]) }, { name: '½Γ dS² + Θ dt', tone: 'accent', dash: true, points: grid(-4, 4, 0.05).map((d) => [d, itoHedged(d)]) }], marks: [{ x: -be, label: `−${usd(be)}` }, { x: be, label: `+${usd(be)}` }] }
 ```
 
 ## Try it
 
-The simulator hedges a long 30-day ACME call every day along a random path. With realized volatility equal to the implied volatility you paid, each day's \(\tfrac12\Gamma(dS)^2\) and \(\Theta\,dt\) roughly cancel and the hedged P&L wanders near zero. Raise the realized volatility to 40%: the squared moves now average more than \(\sigma^2S^2dt\) at the implied 30%, the convexity term wins, and the P&L climbs. Lower it to 20% and theta wins.
+The simulator hedges a long 30-day ACME call every day along a random path. With realized volatility equal to the implied volatility you paid, each day's \(\tfrac12\Gamma(dS)^2\) and \(\Theta\,dt\) roughly cancel and the hedged P&L wanders near zero: on the starting path it ends at {{ signedUsd(hs(0.30)) }} for one contract. Raise the realized volatility to 40%: the squared moves now average more than \(\sigma^2S^2dt\) at the implied 30%, the convexity term wins, and the same path ends at {{ signedUsd(hs(0.40)) }}. Lower it to 20% and theta wins: {{ signedUsd(hs(0.20)) }}.
 
 ```tool hedge-sim
-{ K: 100, dte: 30, iv: 0.30, realized: 0.30, hedge: 'daily', side: 'long', seed: 7 }
+{ K: 100, dte: 30, iv: 0.30, realized: 0.30, hedge: 'daily', side: 'long', seed: 19 }
 ```
 
 :::key

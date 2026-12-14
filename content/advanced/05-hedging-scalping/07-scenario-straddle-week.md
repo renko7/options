@@ -72,10 +72,10 @@ steps:
         feedback: >-
           Cheap, about {{ usd(costDay(1), 0) }} a day, and simple. But a single re-hedge leaves one day's worth of hedging noise, about {{ usd(sdDay(1), 0) }} a day, more than three times the {{ usd(edgeDay, 0) }} a day you expect to earn, and it misses intraday swings that a band would scalp.
       - text: >-
-          Hedge every 15 minutes (26 times a day) to keep delta as close to zero as possible.
+          Hedge every minute (390 times a day) to keep delta as close to zero as possible.
         grade: poor
         feedback: >-
-          The noise falls to about {{ usd(sdDay(26), 0) }} a day, but the costs rise to about {{ usd(costDay(26), 0) }} a day, roughly half of the {{ usd(edgeDay, 0) }} edge you expect, and a fixed clock trades even when nothing has happened. Costs grow with the square root of the number of rebalances; past a point each extra hedge costs more than the noise it removes.
+          The noise falls to about {{ usd(sdDay(390), 0) }} a day, but the costs rise to about {{ usd(costDay(390), 0) }} a day, more than the whole {{ usd(edgeDay, 0) }} edge you expect, and a fixed clock trades even when nothing has happened. Costs grow with the square root of the number of rebalances; past a point each extra hedge costs more than the noise it removes.
       - text: >-
           Do not hedge. The straddle is already neutral and will profit from a big move either way.
         grade: poor
@@ -105,7 +105,7 @@ steps:
         feedback: >-
           This locks in {{ signedUsd(closeAll1) }} (before the options' bid-ask spread) and is a reasonable exit if the gap has already delivered more than you expected from the whole week. But your thesis was the investor day, and the position still has a gamma of {{ num(g1.gamma, 0) }} shares per $1 for it. Re-hedging keeps the trade alive while banking the gap.
   - prompt: >-
-      You re-hedged at $106. ACME then goes quiet: it closes at {{ closes.slice(1).map((x) => usd(x)).join(', ') }} on Friday, Monday and Tuesday, all inside your band, so you have not traded. That is {{ pct(rvQuiet, 0) }} realized volatility. Implied volatility has eased to 33%. Since the re-hedge the position has given back {{ usd(-quietLoss) }} and is up {{ signedUsd(tue) }} in total. Its theta is {{ signedUsd(rent3) }} a day and the trading-day break-even is now {{ usd(be3) }}. The investor day is tomorrow. What do you do before the close?
+      You re-hedged at $106. ACME then goes quiet: it closes at {{ closes.slice(1).map((x) => usd(x)).join(', ') }} on Friday, Monday and Tuesday, all inside your band, and the closing deltas were small enough that you left the hedge as it was. That is {{ pct(rvQuiet, 0) }} realized volatility. Implied volatility has eased to 33%. Since the re-hedge the position has given back {{ usd(-quietLoss) }} and is up {{ signedUsd(tue) }} in total. Its theta is {{ signedUsd(rent3) }} a day and the trading-day break-even is now {{ usd(be3) }}. The investor day is tomorrow. What do you do before the close?
     choices:
       - text: >-
           Close the position: sell the straddles at 33% and buy back the shares.
@@ -126,7 +126,7 @@ steps:
           Keep everything through the investor day; the event is why you bought.
         grade: poor
         feedback: >-
-          The event was the reason to buy at 30%, not at 33%. By Tuesday the options price the event, and you are paying {{ usd(-rent3) }} a day plus {{ usd(g3.vega) }} of vega per point for a move the market now expects. Wednesday's modest move and the fall to 27% took the position from {{ signedUsd(tue) }} to {{ signedUsd(wed) }}, giving back {{ usd(-crush) }} in one day.
+          The event was the reason to buy at 30%, not at 33%. By Tuesday the options price the event, and you are paying {{ usd(-rent3) }} a day, with {{ usd(g3.vega) }} of vega per point at risk, for a move the market now expects. Wednesday's modest move and the fall to 27% took the position from {{ signedUsd(tue) }} to {{ signedUsd(wed) }}, giving back {{ usd(-crush) }} in one day.
 wrap: >-
   The week showed each part of the Module. The hedging plan decided how much noise and cost the position carried each day, a band of about one break-even move with a close re-hedge being the usual compromise. The gap paid weeks of rent overnight, and re-hedging at the open turned it into cash instead of a directional bet. The quiet stretch charged the rent with nothing to show for it, as most days do for a long-gamma position. And the change in implied volatility, up on the gap and down after the event, mattered as much as the stock's moves: the hedged P&L is realized against implied variance plus the vega on whatever implied volatility does. Knowing when the implied volatility you can sell at has caught up with your forecast is the exit signal.
 ```

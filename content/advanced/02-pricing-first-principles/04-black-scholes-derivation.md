@@ -29,7 +29,7 @@ const intA = Math.exp(-RATE * T) * I1;
 const intB = Math.exp(-RATE * T) * K * I0;
 const tree = binomial.price({ ...o, type: 'call', steps: 2000 }).price;
 const dens = Array.from({ length: 101 }, (_, i) => 80 + i * 0.4).map((x) => [x, f(x)]);
-const integrand = Array.from({ length: 51 }, (_, i) => K + i * 0.4).map((x) => [x, Math.exp(-RATE * T) * (x - K) * f(x)]);
+const integrand = Array.from({ length: 101 }, (_, i) => K + i * 0.4).map((x) => [x, Math.exp(-RATE * T) * (x - K) * f(x)]);
 const lhsId = 100 * Math.exp(-ACME.q * T) * normal.pdf(g.d1);
 const rhsId = K * Math.exp(-RATE * T) * normal.pdf(g.d2);
 const hS = 0.01;
@@ -116,7 +116,7 @@ A 2,000-step binomial tree, which knows nothing of integrals, gives {{ usd(tree,
 :::
 
 ```figure line
-{ caption: `The integrand of Step 1, the discounted payoff times the density, for ACME prices above $105. The area under this curve is the call price, ${usd(intCall, 4)}.`, alt: 'A hump-shaped curve starting at zero at $105, peaking a few dollars above the strike and decaying to the right.', x: { min: K, max: K + 20, fmt: 'strike', label: 'ACME price at December expiration' }, y: { fmt: 'num', label: 'Discounted payoff × density', zero: true }, series: [{ name: 'e^(−rT)(x − K) f(x)', tone: 'call', points: integrand }] }
+{ caption: `The integrand of Step 1, the discounted payoff times the density, for ACME prices above $105. The area under this curve is the call price, ${usd(intCall, 4)}.`, alt: 'A hump-shaped curve starting at zero at $105, peaking a few dollars above the strike and decaying to the right.', x: { min: K, max: K + 40, fmt: 'strike', label: 'ACME price at December expiration' }, y: { fmt: 'num', label: 'Discounted payoff × density', zero: true }, series: [{ name: 'e^(−rT)(x − K) f(x)', tone: 'call', points: integrand }] }
 ```
 
 ```figure compare

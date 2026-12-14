@@ -94,7 +94,7 @@ You own {{ int(n1) }} ACME December 95 puts at {{ pct(p95.sigma, 2) }} implied v
 | **Actual (repriced)** | | **{{ signedUsd(e.actual * m1, 0) }}** |
 | Residual | | {{ signedUsd(res6, 0) }} |
 
-With only the Core Track's four terms the explain would have been {{ signedUsd(core * m1, 0) }}, leaving {{ signedUsd(res4, 0) }} unexplained. Vanna and volga account for {{ signedUsd((e.vanna + e.volga) * m1, 0) }} of that. The vanna term is large and positive because a put has negative vanna and \(dS\,d\sigma\) is negative: as volatility rose, the puts' deltas became more negative, so they gained more from the fall than their starting delta said.
+With only the Core Track's four terms the explain would have been {{ signedUsd(core * m1, 0) }}, leaving {{ signedUsd(res4, 0) }} unexplained. Adding vanna and volga, {{ signedUsd((e.vanna + e.volga) * m1, 0) }} together, slightly overshoots and leaves the {{ signedUsd(res6, 0) }} in the table. The vanna term is large and positive because a put has negative vanna and \(dS\,d\sigma\) is negative: as volatility rose, the puts' deltas became more negative, so they gained more from the fall than their starting delta said.
 :::
 
 ```figure compare
@@ -104,7 +104,7 @@ With only the Core Track's four terms the explain would have been {{ signedUsd(c
 The remaining {{ signedUsd(res6, 0) }} is higher order. Adding speed, zomma, ultima, the vol sensitivity of vanna, and the time cross terms charm, veta and color (each computed from the start-of-day Greeks) leaves {{ signedUsd(res3, 0) }}. Each extra order of terms buys less, and on a really large move the series converges slowly, so for gaps and crashes desks reprice the book outright rather than add terms.
 
 ```figure compare
-{ caption: `The unexplained part of the same day shrinks as terms are added: ${signedUsd(res4, 0)} with the four Core Greeks, ${signedUsd(res6, 0)} with vanna and volga, ${signedUsd(res3, 0)} with every third-order term.`, alt: 'Three bars of residual P&L: a tall first bar, a much smaller negative second bar and a smaller third bar.', series: [{ name: 'Residual', tone: 'muted' }], groups: [{ label: 'Delta, gamma, vega, theta', values: [res4] }, { label: 'Plus vanna and volga', values: [res6] }, { label: 'Plus third order', values: [res3] }], fmt: 'signed', axisFmt: 'usd0' }
+{ caption: `The unexplained part of the same day shrinks as terms are added: ${signedUsd(res4, 0)} with the four Core Greeks, ${signedUsd(res6, 0)} with vanna and volga, ${signedUsd(res3, 0)} with speed, zomma, ultima and the time cross terms added.`, alt: 'Three bars of residual P&L: a tall first bar, a much smaller negative second bar and a smaller third bar.', series: [{ name: 'Residual', tone: 'muted' }], groups: [{ label: 'Delta, gamma, vega, theta', values: [res4] }, { label: 'Plus vanna and volga', values: [res6] }, { label: 'Plus third order', values: [res3] }], fmt: 'signed', axisFmt: 'usd0' }
 ```
 
 On an ordinary day the residual is small. If ACME falls $1.50 and volatility rises 1.5 points, the four-term residual on the same position is {{ signedUsd(small.four, 0) }} and the six-term residual {{ signedUsd(small.six, 0) }}. The residual of a correct explain stays small for ordinary moves and grows quickly once the move is several times a typical day.

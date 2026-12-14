@@ -133,14 +133,14 @@ The averages scatter around zero at every frequency: hedging error adds no expec
 Plotted against \(1/\sqrt{N}\), the square-root law becomes a straight line through the origin, and the simulated points sit along it.
 
 ```figure line
-{ caption: `Standard deviation against 1/√N for ten frequencies. The points lie on a straight line, the signature of the square-root law; its slope is about ${usd(b, 0)}, the formula's √(π/4) × vega × σ.`, alt: 'Ten dots of simulated standard deviation against one over the square root of the number of rebalances, lying close to a straight line through the origin.', x: { min: 0, max: 1, fmt: 'num', label: '1 / √N' }, y: { fmt: 'usd0', zero: true, label: 'Standard deviation' }, series: [{ name: 'Formula', tone: 's4', dash: true, points: [[0, 0], [1, b]] }], dots: Ns.map((n) => ({ x: 1 / Math.sqrt(n), y: res[n].sd, tone: 'accent' })) }
+{ caption: `Standard deviation against 1/√N for ten frequencies. Apart from N = 1, where the formula's short-interval approximations fail, the points lie on a straight line, the signature of the square-root law; its slope is about ${usd(b, 0)}, the formula's √(π/4) × vega × σ.`, alt: 'Ten dots of simulated standard deviation against one over the square root of the number of rebalances, lying close to a straight line through the origin, except the point for a single hedge, which falls below it.', x: { min: 0, max: 1, fmt: 'num', label: '1 / √N' }, y: { fmt: 'usd0', zero: true, label: 'Standard deviation' }, series: [{ name: 'Formula', tone: 's4', dash: true, points: [[0, 0], [1, b]] }], dots: Ns.map((n) => ({ x: 1 / Math.sqrt(n), y: res[n].sd, tone: 'accent' })) }
 ```
 
 ```figure line
 { caption: `Distributions of the final P&L on the 240 paths. Weekly hedging spreads outcomes widely (standard deviation ${usd(res[4].sd, 0)}); daily narrows them (${usd(res[30].sd, 0)}); 16 times a day leaves a tight spike (${usd(res[480].sd, 0)}). All three are centred near zero.`, alt: 'Three histograms drawn as lines over P&L from minus 3,000 to plus 3,000 dollars: a wide flat one, a medium one and a tall narrow spike, all centred at zero.', x: { min: hlo, max: hhi, fmt: 'usd0', label: 'Final P&L' }, y: { fmt: 'num0', zero: true, label: 'Paths' }, series: [{ name: 'Weekly', tone: 's3', points: hist(4) }, { name: 'Daily', tone: 's4', points: hist(30) }, { name: '16× a day', tone: 'accent', points: hist(480) }] }
 ```
 
-Put the error next to what the position is trying to earn. A five-point edge on these calls is worth about vega × 0.05 = {{ usd(vegaN * 0.05, 0) }}. Hedged daily, the error's standard deviation of {{ usd(res[30].sd, 0) }} is {{ num(res[30].sd / (vegaN * 0.05), 1) }} times that: on a single position for a single month, the edge is swamped. Professionals make volatility edges pay by hedging often, by holding many positions whose errors partly cancel, and by repeating the trade over many months.
+Put the error next to what the position is trying to earn. A five-point edge on these calls is worth about vega × 0.05 = {{ usd(vegaN * 0.05, 0) }}. Hedged daily, the error's standard deviation of {{ usd(res[30].sd, 0) }} is {{ num(res[30].sd / (vegaN * 0.05), 1) }} times that: on a single position for a single month, the noise is nearly as large as the edge itself. Professionals make volatility edges pay by hedging often, by holding many positions whose errors partly cancel, and by repeating the trade over many months.
 
 ## What hedging costs
 
@@ -183,7 +183,7 @@ On 160 of the same paths, hedge with a band checked 16 times a day, for band wid
 |---|---|---|---|
 {{ bres.map((x) => `| ${int(x.B)} | ${num(x.trades, 0)} | ${usd(x.cost, 0)} | ${usd(x.sd, 0)} |`).join('\n') }}
 
-A band of {{ int(b70.B) }} shares trades about {{ num(b70.trades, 0) }} times and costs {{ usd(b70.cost, 0) }}, with a standard deviation of {{ usd(b70.sd, 0) }}. Spending the same {{ usd(b70.cost, 0) }} on clock hedging, somewhere between daily ({{ usd(res[30].cost, 0) }}) and twice a day ({{ usd(res[60].cost, 0) }}), leaves a standard deviation of about {{ usd(clock70, 0) }}.
+A band of {{ int(b70.B) }} shares trades about {{ num(b70.trades, 0) }} times and costs {{ usd(b70.cost, 0) }}, with a standard deviation of {{ usd(b70.sd, 0) }}. Spending the same {{ usd(b70.cost, 0) }} on clock hedging, somewhere between twice a day ({{ usd(res[60].cost, 0) }}) and four times a day ({{ usd(res[120].cost, 0) }}), leaves a standard deviation of about {{ usd(clock70, 0) }}.
 :::
 
 ```figure line
@@ -198,7 +198,7 @@ Frequent hedging only removes noise around the expected P&L. It does not change 
 
 ## Try it
 
-The simulator below runs 200 paths at each setting and reports their standard deviation under the distribution. Keep implied and realized at 30%, and switch the hedge from "Weekly" to "Daily" to "4× a day": the average stays near zero and the spread narrows by about half at each step, as \(\sqrt{N}\) predicts. Then move realized volatility away from implied: the whole distribution shifts, whatever the frequency.
+The simulator below runs 200 paths at each setting and reports their standard deviation under the distribution. Keep implied and realized at 30%, and switch the hedge from "Weekly" to "Daily" to "4× a day": the average stays near zero and the spread narrows, by about {{ num(Math.sqrt(7), 1) }} times from weekly to daily (seven times the rebalances) and by about half from daily to four times a day, as \(\sqrt{N}\) predicts. Then move realized volatility away from implied: the whole distribution shifts, whatever the frequency.
 
 ```tool hedge-sim
 { K: 100, dte: 30, iv: 0.30, realized: 0.30, hedge: 'weekly', side: 'long', seed: 11 }
