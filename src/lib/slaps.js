@@ -6,7 +6,7 @@ import { usd, num, pct } from './fmt.js';
 
 /** Every kind of Slap: title, teaching Module and the points it takes off the Decision Score. */
 export const SLAPS = {
-  'market-order': { title: 'Paid the spread', module: 'core-02', penalty: 3 },
+  'market-order': { title: 'Paid the spread', module: 'core-08', penalty: 3 },
   'unlimited-risk': { title: 'Unlimited risk', module: 'core-03', penalty: 10 },
   'risk-breach': { title: 'Over the risk limit', module: 'core-12', penalty: 0 },
   'earnings-premium': { title: 'Bought an overpriced report', module: 'core-06', penalty: 6 },
@@ -14,10 +14,10 @@ export const SLAPS = {
   'early-exercise': { title: 'Threw away time value', module: 'core-07', penalty: 6 },
   'dividend-assignment': { title: 'Assigned for the dividend', module: 'core-07', penalty: 10 },
   'pin-risk': { title: 'Pinned at expiration', module: 'core-10', penalty: 5 },
-  'expiry-assignment': { title: 'Assigned at expiration', module: 'core-02', penalty: 4 },
+  'expiry-assignment': { title: 'Assigned at expiration', module: 'core-07', penalty: 4 },
   'margin-call': { title: 'Margin call', module: 'core-08', penalty: 5 },
   'forced-close': { title: 'Liquidated by the broker', module: 'core-08', penalty: 15 },
-  'lottery-ticket': { title: 'Lottery ticket', module: 'core-04', penalty: 3 },
+  'lottery-ticket': { title: 'Lottery ticket', module: 'core-03', penalty: 3 },
   'thesis-expired': { title: 'Holding past your thesis', module: 'core-05', penalty: 4 },
   'delta-band': { title: 'Out of your delta band', module: 'core-05', penalty: 2 },
 };
@@ -77,6 +77,26 @@ export function slapsForOrder(mission, acct, state, order, res, before) {
   return out;
 }
 
+/** Slaps for a spread order: paying the natural price, and the same risk checks as single orders. */
+export function slapsForCombo(mission, acct, state, combo, res, before) {
+  const out = [];
+  if (!res.ok) return out;
+  if (res.filled && combo.limit === undefined) {
+    const cost = combo.legs.reduce((a, l, k) => {
+      if (l.ins.type === 'stock') return a;
+      const q = F.quote(state, l.ins.K, l.ins.expiry, l.ins.type);
+      return a + Math.abs(l.qty) * F.MULT * Math.abs(res.prices[k] - q.mid);
+    }, 0);
+    if (cost >= 10) out.push(make('market-order', state.date, `Spread at the natural price: every leg filled at its bid or ask, ${usd(cost, 0)} worse than the mids. Spreads entered as one order at a net limit near the mid usually fill there.`, cost));
+  }
+  const worst = F.worstCase(acct, state);
+  if (!Number.isFinite(worst) && Number.isFinite(before.worst)) out.push(make('unlimited-risk', state.date, 'This spread left you short more calls than it covers. A gap up has no ceiling, and your loss has none either.'));
+  else if (Number.isFinite(mission.riskLimit) && worst > mission.riskLimit && before.worst <= mission.riskLimit) {
+    out.push(make('risk-breach', state.date, `Your worst case is now ${Number.isFinite(worst) ? usd(worst, 0) : 'unlimited'}, over the ${usd(mission.riskLimit, 0)} limit. A breach caps this Mission's Decision Score at 40, however it ends.`, Number.isFinite(worst) ? worst - mission.riskLimit : null));
+  }
+  return out;
+}
+
 /** A long put against long stock, or a long call against short stock, is a hedge, not a bet. */
 function hedgesStock(acct, ins) {
   const stock = acct.positions.stock?.qty || 0;
@@ -99,13 +119,14 @@ export function slapsForExercise(state, ins, n, q) {
  */
 export function slapsForStep(mission, acct, prev, next, events) {
   const out = [];
+  const paired = netsOut(events, next.date);
   for (const e of events) {
     if (e.type === 'early assignment') {
       const ex = (next.cfg.events || []).find((x) => x.type === 'exdiv' && x.date > next.date);
       const div = ex ? ex.amount : 0;
       out.push(make('dividend-assignment', next.date, `Your ${plural(Math.abs(e.n), `short ${optName(e.ins)}`)} were assigned the night before the ex-dividend date. The holders exercised to collect the ${usd(div)} dividend that you would have received, and you are now ${e.shares < 0 ? `down ${Math.abs(e.shares)} shares` : `holding ${e.shares} more shares`}. Short in-the-money calls whose time value is below the dividend get assigned: close or roll them the day before.`, Math.abs(e.shares) * div));
     }
-    if (e.type === 'assignment' && !(mission.allowAssignment && mission.allowAssignment(e))) {
+    if (e.type === 'assignment' && !paired && !(mission.allowAssignment && mission.allowAssignment(e))) {
       const dist = Math.abs(next.S - e.ins.K);
       if (dist < 1) out.push(make('pin-risk', next.date, `You held a short ${optName(e.ins)} into expiration with ACME ${usd(dist)} from the strike. Whether you'd be assigned was a coin flip decided after the close, and you now hold ${e.shares > 0 ? e.shares : `${Math.abs(e.shares)} short`} shares over the weekend that you never chose. Close short options near the strike before the last day.`));
       else out.push(make('expiry-assignment', next.date, `Your short ${optName(e.ins)} expired ${usd(dist)} in the money and was assigned: you now hold ${e.shares > 0 ? `${e.shares} shares` : `${Math.abs(e.shares)} shares short`}, which you did not plan for.`));
@@ -114,6 +135,12 @@ export function slapsForStep(mission, acct, prev, next, events) {
     if (e.type === 'forced close') out.push(make('forced-close', next.date, `The broker closed ${plural(Math.abs(e.n), optName(e.ins).replace(/s$/, ''))} at ${usd(e.price)}, at the bid or ask, at the worst moment, without asking. A margin call ignored for one day ends this way.`));
   }
   return out;
+}
+
+/** True when the exercises and assignments on `date` leave no net shares (a spread settling at expiration). */
+export function netsOut(events, date) {
+  const day = events.filter((e) => e.date === date && (e.type === 'assignment' || e.type === 'exercise'));
+  return day.some((e) => e.type === 'assignment') && Math.abs(day.reduce((a, e) => a + e.shares, 0)) < 1e-9;
 }
 
 /** Total Decision Score points taken off by a list of Slaps. */

@@ -185,11 +185,13 @@ export const equity = (acct, state) => acct.cash + marketValue(acct, state);
 /**
  * Margin requirement (Reg T / FINRA minimums, simplified): long options paid in full; short calls
  * covered by stock or by long calls, short puts by long puts (requirement = strike gap); otherwise
- * the uncovered-option formula; short stock 50% of its value on top of the proceeds.
+ * the uncovered-option formula; short stock 50% of its value on top of the proceeds. Uncovered
+ * short calls and puts together count only the greater side (the straddle rule).
  */
 export function requirement(acct, state) {
   const pos = Object.values(acct.positions);
   let req = 0;
+  const naked = { call: 0, put: 0 };
   let stockFree = Math.max(acct.positions.stock?.qty || 0, 0);
   const longs = { call: [], put: [] };
   for (const p of pos) if (p.ins.type !== 'stock' && p.qty > 0) longs[p.ins.type].push({ K: p.ins.K, expiry: p.ins.expiry, n: p.qty });
@@ -212,10 +214,12 @@ export function requirement(acct, state) {
       const base = Math.max(0.2 * state.S - otm, 0.1 * (type === 'call' ? state.S : K));
       // the sale proceeds already sit in cash and the short is marked against equity, so only the
       // margin on top of the premium is required here (the premium + 20% formula, net of the premium)
-      req += n * MULT * base;
+      naked[type] += n * MULT * base;
     }
   }
-  return req;
+  // uncovered short calls and puts together (a short straddle or strangle) are margined on the
+  // greater side only: the stock cannot be far above the calls and far below the puts at once
+  return req + (naked.call && naked.put ? Math.max(naked.call, naked.put) : naked.call + naked.put);
 }
 /** Equity left after the margin requirement; orders that would push it below zero are refused. */
 export const buyingPower = (acct, state) => equity(acct, state) - requirement(acct, state);
@@ -237,7 +241,8 @@ function applyFill(acct, ins, qty, price, state, why = 'trade') {
  * block fills half a spread worse. A limit that crosses fills like a market order up to its price.
  * A limit inside the spread may fill at once at its own price: always at or past halfway from the mid
  * to the touch, otherwise with a chance of 35% at the mid rising toward the touch (decided by a hash
- * of the seed, date and order, so a Replay repeats it). Otherwise it rests.
+ * of the seed, date, option and side, so a Replay repeats it and re-sending cannot re-roll it).
+ * Otherwise it rests.
  * Returns { ok, filled, price?, reason? }. Orders that would leave buying power below zero are refused.
  */
 export function placeOrder(acct, state, order) {
@@ -254,7 +259,8 @@ export function placeOrder(acct, state, order) {
     const half = Math.max((q.ask - q.bid) / 2, 0.005);
     const a = buy ? (order.limit - q.mid) / half : (q.mid - order.limit) / half;
     const p = a >= 0.5 ? 1 : a >= 0 ? 0.35 + 1.3 * a : 0;
-    const draw = hash01(`${state.cfg.seed ?? 1}|${state.date}|${key(order.ins)}|${order.qty}|${order.limit}`);
+    // one draw per option per day: re-sending the same order cannot re-roll it; only a better price helps
+    const draw = hash01(`${state.cfg.seed ?? 1}|${state.date}|${key(order.ins)}|${buy ? 'b' : 's'}`);
     if (draw < p) price = order.limit;
     else { acct.orders.push({ ...order, placed: state.date }); return { ok: true, filled: false }; }
   }
@@ -263,6 +269,63 @@ export function placeOrder(acct, state, order) {
   if (buyingPower(trial, state) < 0 && !reduces(acct, order)) return { ok: false, filled: false, reason: 'Not enough buying power for this order.' };
   applyFill(acct, order.ins, order.qty, price, state);
   return { ok: true, filled: true, price };
+}
+
+/**
+ * The combined quote for a spread order (legs: [{ ins, qty }]), per unit of the spread: the price is
+ * net per one spread (positive = you pay). bid/ask are the natural prices (every leg at its touch).
+ */
+export function comboQuote(state, legs) {
+  let mid = 0, buyAt = 0, sellAt = 0;
+  for (const l of legs) {
+    const q = priceOf(state, l.ins);
+    const m = l.ins.type === 'stock' ? 0.01 : MULT;
+    mid += l.qty * q.mid * m / MULT;
+    buyAt += l.qty * (l.qty > 0 ? q.ask : q.bid) * m / MULT;
+    sellAt += l.qty * (l.qty > 0 ? q.bid : q.ask) * m / MULT;
+  }
+  return { mid, ask: buyAt, bid: sellAt };
+}
+
+/**
+ * Place a spread order: every leg fills together or none does. combo: { legs: [{ ins, qty }], limit? }
+ * where limit is the net price per spread (positive = debit you pay, negative = credit you receive).
+ * Without a limit the legs fill at their touches (the natural price). With a limit, spreads fill near
+ * the mid (the Course convention): at the mid half the time, surely at or past halfway to the natural
+ * price (one draw per spread per day). Legs fill at their mids shifted by the same share of their
+ * half-spreads.
+ */
+export function placeCombo(acct, state, combo) {
+  const q = comboQuote(state, combo.legs);
+  const half = Math.max((q.ask - q.mid), 0.005);
+  let frac;
+  if (combo.limit === undefined) frac = 1;
+  else {
+    const a = (combo.limit - q.mid) / half;
+    if (a >= 1) frac = 1;
+    else {
+      const p = a >= 0.5 ? 1 : a >= 0 ? 0.5 + a : 0;
+      const draw = hash01(`${state.cfg.seed ?? 1}|${state.date}|combo|${combo.legs.map((l) => `${key(l.ins)}:${l.qty}`).join(',')}`);
+      if (draw >= p) { acct.orders.push({ ...combo, combo: true, placed: state.date }); return { ok: true, filled: false }; }
+      frac = Math.max(a, -1);
+    }
+  }
+  return fillCombo(acct, state, combo.legs, frac, 'spread');
+}
+
+/** Fill every leg at its mid shifted by `frac` of its half-spread (1 = natural price). */
+function fillCombo(acct, state, legs, frac, why) {
+  const prices = legs.map((l) => {
+    const lq = priceOf(state, l.ins);
+    const toward = l.qty > 0 ? lq.ask - lq.mid : lq.mid - lq.bid;
+    return Math.round((lq.mid + Math.sign(l.qty) * frac * toward) * 100) / 100;
+  });
+  const trial = structuredClone(acct);
+  legs.forEach((l, k) => applyFill(trial, l.ins, l.qty, prices[k], state, why));
+  if (buyingPower(trial, state) < 0 && buyingPower(trial, state) < buyingPower(acct, state)) return { ok: false, filled: false, reason: 'Not enough buying power for this order.' };
+  legs.forEach((l, k) => applyFill(acct, l.ins, l.qty, prices[k], state, why));
+  const net = legs.reduce((a, l, k) => a + l.qty * prices[k] * (l.ins.type === 'stock' ? 0.01 : 1), 0);
+  return { ok: true, filled: true, price: net, prices };
 }
 
 /** Average fill price for n contracts taking liquidity, walking the book past the displayed size. */
@@ -326,6 +389,15 @@ export function advance(acct, prev, next) {
   // resting limit orders
   const resting = acct.orders; acct.orders = [];
   for (const o of resting) {
+    if (o.combo) {
+      const q = comboQuote(next, o.legs);
+      const half = Math.max(q.ask - q.mid, 0.005);
+      if (o.limit >= q.mid + 0.3 * half) {
+        const r = fillCombo(acct, next, o.legs, Math.max(-1, Math.min(1, (o.limit - q.mid) / half)), 'limit');
+        if (!r.filled) acct.orders.push(o);
+      } else acct.orders.push(o);
+      continue;
+    }
     const q = priceOf(next, o.ins);
     const fillAt = o.qty > 0 ? q.mid + 0.3 * (q.ask - q.mid) : q.mid - 0.3 * (q.mid - q.bid);
     if (o.qty > 0 ? o.limit >= fillAt : o.limit <= fillAt) applyFill(acct, o.ins, o.qty, o.limit, next, 'limit');
@@ -422,6 +494,8 @@ export function replayDecisions(pathCfg, startAccount, log, seed) {
     if (i > 0) advance(acct, prev, st);
     for (const a of byDay.get(i) || []) {
       if (a.kind === 'order') placeOrder(acct, st, a.order);
+      if (a.kind === 'combo') placeCombo(acct, st, a.combo);
+      if (a.kind === 'cancel') acct.orders = [];
       if (a.kind === 'exercise') exercise(acct, st, a.ins, a.n);
     }
     prev = st;

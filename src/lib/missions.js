@@ -33,6 +33,14 @@ export const MISSIONS = [
     market: { start: '2026-11-18', end: '2026-12-18', realized: 0.1, events: [EXDIV, { type: 'regime', date: '2026-12-07', realized: 0.3 }] },
     account: { cash: 10000 }, preload: [{ ins: { type: 'call', K: 100, expiry: '2026-12-18' }, qty: 2, at: 'ask' }],
     riskLimit: 1000, weights: { execution: 0.2, risk: 0.2, objective: 0.6 },
+    slapStep(s, prev, next) {
+      const holding = Object.values(s.acct.positions).some((p) => p.ins.type === 'call' && p.ins.expiry === '2026-12-18' && p.qty > 0);
+      if (holding && prev.date <= '2026-12-04' && next.date > '2026-12-04') {
+        const g = F.positionGreeks(s.acct, next);
+        return [{ id: 'thesis-expired', ...SL.SLAPS['thesis-expired'], date: next.date, cost: -g.theta, text: `Your two weeks are up and the move never came, yet you still hold the calls. They now lose about ${usd(-g.theta, 0)} a day to time decay, faster each day toward expiration. A thesis with a deadline needs an exit on that deadline.` }];
+      }
+      return [];
+    },
     objective(s) {
       const thesisEnd = '2026-12-04';
       const exitDay = s.firstDayFlat((p) => !(p.ins.type === 'call' && p.ins.expiry === '2026-12-18'));
@@ -74,7 +82,156 @@ export const MISSIONS = [
       return { score: 1, notes: ['You closed or rolled the short calls before the ex-date and kept all 500 shares.'] };
     },
   },
+  {
+    id: 'getting-filled', number: 2, title: 'Getting filled', module: 'core-08', modules: [2, 8],
+    brief: 'You want 10 ACME January 110 calls for a longer-term view. This strike trades thinly: the spread is wide and only a few contracts show at the bid and ask. Own all 10 by the close on Friday, Nov 20, paying as little over fair value as you can.',
+    goal: 'Own 10 January 110 calls by the Nov 20 close, filled close to the mid.',
+    hint: 'A market order for 10 takes the 2 contracts shown at the ask, then walks up the book. A limit near the mid often fills; the further toward the ask you go, the surer the fill. Each option gets one chance to fill inside the spread per day, so re-sending the same price the same day changes nothing.',
+    market: { start: '2026-11-18', end: '2026-11-24', depth: 2, spreadMult: 4, realized: 0.25, events: [] },
+    account: { cash: 10000 }, riskLimit: 3000, mustTrade: true,
+    weights: { execution: 0.6, risk: 0, objective: 0.4 },
+    objective(s) {
+      const deadline = '2026-11-20';
+      const target = { type: 'call', K: 110, expiry: '2027-01-15' };
+      const owned = s.fills.filter((f) => f.date <= deadline && f.ins.type === 'call' && f.ins.K === target.K && f.ins.expiry === target.expiry).reduce((a, f) => a + f.qty, 0);
+      const got = Math.max(0, Math.min(10, owned));
+      const score = got >= 10 ? 1 : 0.6 * got / 10;
+      return { score, notes: [got >= 10 ? 'You owned all 10 calls by the deadline.' : `By the Nov 20 close you owned ${got} of the 10 calls. A position you meant to have and didn't get is its own cost.`] };
+    },
+  },
+  {
+    id: 'stay-neutral', number: 4, title: 'Stay neutral', module: 'core-05', modules: [5],
+    brief: 'Your desk sold 10 ACME December 100 straddles this morning (10 calls and 10 puts). The market has turned violent. Your job for the next eight sessions: keep the book within ±150 shares of delta at every close, hedging with ACME shares.',
+    goal: 'At each close, after your trades, net delta between −150 and +150 shares.',
+    hint: 'Short gamma: every move pushes your delta against you, so you must buy shares after rallies and sell after drops. The Delta stat under your positions is the number that is graded. Shares fill one cent from the price with no commission.',
+    market: { start: '2026-11-18', end: '2026-12-01', realized: 0.5, gapProb: 0.15, gapSize: 0.03, events: [] },
+    account: { cash: 60000 },
+    preload: [{ ins: { type: 'call', K: 100, expiry: '2026-12-18' }, qty: -10, at: 'bid' }, { ins: { type: 'put', K: 100, expiry: '2026-12-18' }, qty: -10, at: 'bid' }],
+    riskLimit: Infinity, weights: { execution: 0.15, risk: 0, objective: 0.85 },
+    band: 150,
+    slapStep(s, prev) {
+      const d = F.positionGreeks(s.acct, prev).delta;
+      (s.track = s.track || []).push({ date: prev.date, delta: d });
+      if (Math.abs(d) <= this.band) return [];
+      return [{ id: 'delta-band', ...SL.SLAPS['delta-band'], date: prev.date, cost: null, text: `You closed ${prev.date} with a net delta of ${Math.round(d)} shares, outside the ±${this.band} band. A ${usd(1)} move against you from here costs about ${usd(Math.abs(d), 0)}, and the gamma makes the next dollar cost more.` }];
+    },
+    objective(s) {
+      const t = s.track || [];
+      if (!t.length) return { score: 0, notes: ['No closes were recorded.'] };
+      const ok = t.filter((x) => Math.abs(x.delta) <= this.band).length;
+      const worst = t.reduce((a, x) => (Math.abs(x.delta) > Math.abs(a.delta) ? x : a));
+      return { score: ok / t.length, notes: [`${ok} of ${t.length} closes inside the ±${this.band} band. Largest miss: ${Math.round(worst.delta)} shares on ${worst.date}.`] };
+    },
+  },
+  {
+    id: 'margin-call', number: 7, title: 'The margin call', module: 'core-08', modules: [8],
+    brief: 'You sold 10 ACME December 95 puts in a $25,000 margin account, collecting the premium. The position uses most of your buying power. Run it to the December expiration.',
+    goal: 'Get through December without a forced liquidation, and without a margin call if you can manage it.',
+    hint: 'Naked puts are margined at 20% of the stock price minus the out-of-the-money amount, and the requirement rises as the stock falls, exactly when your losses grow. Watch buying power, not just P&L. A margin call must be met by the next close, or the broker closes positions for you at the bid and ask.',
+    market: { start: '2026-11-18', end: '2026-12-18', realized: 0.32, events: [{ type: 'gap', date: '2026-11-24', size: -0.11 }, { type: 'regime', date: '2026-11-24', iv: 0.5, realized: 0.45 }, EXDIV] },
+    account: { cash: 25000 },
+    preload: [{ ins: { type: 'put', K: 95, expiry: '2026-12-18' }, qty: -10, at: 'bid' }],
+    riskLimit: Infinity, weights: { execution: 0.2, risk: 0, objective: 0.8 },
+    allowAssignment: (e) => e.type === 'assignment' && e.ins.type === 'put',
+    objective(s) {
+      const called = s.events.filter((e) => e.type === 'margin call');
+      const forced = s.events.some((e) => e.type === 'forced close');
+      if (forced) return { score: 0, notes: ['The broker liquidated your positions. A margin call left unmet for one day ends this way, at the worst prices of the move.'] };
+      if (called.length) return { score: 0.55, notes: [`You received ${called.length} margin call${called.length > 1 ? 's' : ''} and met ${called.length > 1 ? 'them' : 'it'} in time. The position was sized so that one bad gap took the account to the edge.`] };
+      return { score: 1, notes: ['No margin call: you cut size or bought protection before the drop could force your hand.'] };
+    },
+  },
+  {
+    id: 'covered-calls', number: 8, title: 'Three months of covered calls', module: 'core-09', modules: [9],
+    brief: 'You own 500 ACME shares and want income from them through February. Sell covered calls each month: the December, January and February expirations. ACME goes ex-dividend on Dec 10 and reports earnings on Jan 12.',
+    goal: 'Keep at least 4 calls sold against the shares in each of the three monthly cycles, at sensible strikes (delta 0.15 to 0.45 when sold), without losing the shares to early assignment.',
+    hint: 'Being called away at expiration is part of the deal and is not penalised. Early assignment the night before the ex-date is: in-the-money calls with little time value get exercised for the dividend. Earnings week makes January premium richer, and riskier.',
+    market: { start: '2026-11-18', end: '2027-02-19', events: [EXDIV, { type: 'earnings', date: '2027-01-12', move: 0.06, priced: 1.2 }] },
+    account: { cash: 5000, stock: 500, stockCost: 100 },
+    riskLimit: Infinity, weights: { execution: 0.25, risk: 0, objective: 0.75 },
+    allowAssignment: (e) => e.type === 'assignment',
+    objective(s) {
+      const cycles = ['2026-12-18', '2027-01-15', '2027-02-19'];
+      const calledAway = s.events.find((e) => e.type === 'assignment' && e.ins.type === 'call');
+      const notes = [];
+      const scores = cycles.map((exp) => {
+        if (calledAway && calledAway.date < exp && !s.fills.some((f) => f.ins.type === 'call' && f.ins.expiry === exp && f.qty < 0)) { notes.push(`${exp}: shares already called away.`); return 0.7; }
+        const sold = s.fills.filter((f) => f.ins.type === 'call' && f.ins.expiry === exp && f.qty < 0 && f.why !== 'forced');
+        const n = -sold.reduce((a, f) => a + f.qty, 0);
+        if (n < 4) { notes.push(`${exp} cycle: ${n} calls sold, fewer than the 4 needed.`); return 0.25 * n / 4; }
+        const deltas = sold.map((f) => s.deltaAt(f));
+        const avg = deltas.reduce((a, d) => a + d, 0) / deltas.length;
+        const good = avg >= 0.15 && avg <= 0.45;
+        notes.push(`${exp} cycle: ${n} calls sold at an average delta of ${avg.toFixed(2)}${good ? '.' : avg > 0.45 ? ', close enough to the money that the shares were likely to go.' : ', so little premium that the shares carried nearly all the risk for almost no income.'}`);
+        return good ? 1 : 0.6;
+      });
+      return { score: scores.reduce((a, b) => a + b, 0) / 3, notes };
+    },
+  },
+  {
+    id: 'protect-the-gain', number: 9, title: 'Protect the gain', module: 'core-09', modules: [9],
+    brief: 'You bought 500 ACME shares at $60 and they now trade near $100. Earnings come out after the close on Tuesday, Jan 12, and you will not sell before the report. Limit the damage a bad report can do, spending no more than $1,500 net on protection.',
+    goal: 'From the first close through the morning after the report, a worst case at the Jan 15 expiration of at most $6,000, for a net cost of $1,500 or less, keeping the shares.',
+    hint: 'Your worst case now is the whole $50,000 position. A put sets a floor; selling a call above the market pays for the put but caps the upside (a collar). Implied vol is high into the report, so puts are expensive and calls rich. You have until the first close to get the protection on.',
+    market: { start: '2027-01-05', end: '2027-01-15', events: [{ type: 'earnings', date: '2027-01-12', move: 0.07, priced: 1.1 }] },
+    account: { cash: 3000, stock: 500, stockCost: 60 },
+    riskLimit: 6000, riskFromDay: 1, riskUntil: '2027-01-13', weights: { execution: 0.2, risk: 0.3, objective: 0.5 },
+    objective(s) {
+      const hedgeFills = s.fills.filter((f) => f.ins.type !== 'stock' && f.why !== 'preload' && f.date <= '2027-01-12');
+      const net = hedgeFills.reduce((a, f) => a + f.qty * F.MULT * f.price + f.fee, 0);
+      const shares = s.final.stock;
+      const notes = [`Net spent on protection: ${usd(net, 0)} against a $1,500 budget.`];
+      let score = net <= 1500 ? 1 : Math.max(0, 1 - (net - 1500) / 1500);
+      if (shares < 500) { score *= 0.3; notes.push(`You ended with ${shares} shares: the brief was to keep them.`); }
+      if (!hedgeFills.length) { score = 0; notes.push('No protection was bought: the report hit an unhedged $50,000 position.'); }
+      return { score, notes };
+    },
+  },
+  {
+    id: 'defined-risk-bull', number: 10, title: 'Defined-risk bull', module: 'core-10', modules: [10],
+    brief: 'You expect ACME to reach about $108 by the January expiration on Jan 15, but you will not risk more than $750 on the idea. Build the position, then manage it through the Dec 10 ex-dividend date, the Jan 12 report and expiration.',
+    goal: 'A position whose worst case is at most $750 that pays as much as possible at $108, managed to the end without an unplanned assignment.',
+    hint: 'A call spread trades some upside above your target for a much lower cost. The short strike near the target gives the most per dollar risked at the target. Watch the short call before the ex-date, and close the spread before expiration if the stock sits near a strike.',
+    market: { start: '2026-11-18', end: '2027-01-15', events: [EXDIV, { type: 'earnings', date: '2027-01-12', move: 0.05, priced: 1 }] },
+    account: { cash: 10000 }, riskLimit: 750,
+    weights: { execution: 0.2, risk: 0.25, objective: 0.55 },
+    objective(s) {
+      const first = s.snapshots.find((x) => x.hasOptions);
+      if (!first) return { score: 0, notes: ['You never opened a position.'] };
+      if (!Number.isFinite(first.worst)) return { score: 0, notes: ['Your opening position had unlimited risk.'] };
+      const atTarget = first.payoffAt(108), ratio = atTarget / Math.max(first.worst, 1);
+      return { score: Math.max(0, Math.min(1, ratio / 1.6)), notes: [`At $108 the opening position makes ${usd(atTarget, 0)} for a worst case of ${usd(first.worst, 0)}: ${ratio.toFixed(2)} dollars per dollar risked.`, ratio < 0.8 ? 'A single long call pays for upside far past the target that the view does not need. Selling a call near the target pays for most of the one you buy.' : 'The structure matches the view: most of the payoff sits at the target.'] };
+    },
+  },
+  {
+    id: 'range-trade', number: 11, title: 'The range trade', module: 'core-12', modules: [11, 12],
+    brief: 'You sold 2 ACME December 85/90/110/115 iron condors this morning for a credit, betting ACME stays between $90 and $110 until Dec 18. Manage the position as the month unfolds.',
+    goal: 'If ACME tests a short strike (closes within $2 of it), cut or roll that side within two trading days. If it never does, leave the trade alone.',
+    hint: 'The maximum loss is the $5 width minus the credit, times 200. Adjusting late is the classic way condors lose: the tested side gains delta fast as the stock approaches the short strike. Closing the whole condor is also a valid cut.',
+    market: { start: '2026-11-18', end: '2026-12-18', drift: 0.6, events: [EXDIV, { type: 'gap', date: '2026-11-30', size: 0.05 }] },
+    account: { cash: 10000 },
+    preload: [
+      { ins: { type: 'put', K: 85, expiry: '2026-12-18' }, qty: 2, at: 'ask' }, { ins: { type: 'put', K: 90, expiry: '2026-12-18' }, qty: -2, at: 'bid' },
+      { ins: { type: 'call', K: 110, expiry: '2026-12-18' }, qty: -2, at: 'bid' }, { ins: { type: 'call', K: 115, expiry: '2026-12-18' }, qty: 2, at: 'ask' }],
+    riskLimit: 1200, weights: { execution: 0.2, risk: 0.2, objective: 0.6 },
+    objective(s) {
+      const days = s.path.days.slice(0, s.i + 1);
+      const tested = days.find((d) => d.close >= 108 || d.close <= 92);
+      const side = tested ? (tested.close >= 108 ? 'call' : 'put') : null;
+      const shortK = side === 'call' ? 110 : 90;
+      const cut = s.fills.find((f) => f.why !== 'preload' && f.ins.type === side && f.ins.K === shortK && f.qty > 0);
+      if (!tested) {
+        const fiddled = s.fills.some((f) => f.why !== 'preload' && f.ins.type !== 'stock');
+        return { score: fiddled ? 0.7 : 1, notes: [fiddled ? 'ACME never tested a short strike, so the adjustments only paid spreads and fees.' : 'ACME stayed in range and you let the trade work.'] };
+      }
+      if (!cut) return { score: 0, notes: [`ACME closed at ${usd(tested.close)} on ${tested.date}, testing the ${shortK} ${side}s, and you never cut that side.`] };
+      const late = Math.max(0, F.tradingDays(tested.date, cut.date).length - 3);
+      return { score: Math.max(0, 1 - 0.25 * late), notes: [`Tested on ${tested.date} (close ${usd(tested.close)}); you bought back the short ${shortK} ${side}s on ${cut.date}${late ? `, ${late} trading day${late > 1 ? 's' : ''} later than the rule` : ', inside two trading days'}.`] };
+    },
+  },
 ];
+
+MISSIONS.sort((a, b) => a.number - b.number);
 
 export const missionById = (id) => MISSIONS.find((m) => m.id === id);
 
@@ -100,7 +257,8 @@ export function startMission(mission, seed) {
 export const sessionState = (s) => F.stateAt(s.path, s.i);
 
 function snapshot(acct, st) {
-  const pos = Object.values(acct.positions);
+  // copies, so later exercises and assignments cannot rewrite what this day looked like
+  const pos = Object.values(acct.positions).map((p) => ({ ins: p.ins, qty: p.qty }));
   const value = (S) => pos.reduce((a, p) => a + (p.ins.type === 'stock' ? p.qty * S : p.qty * F.MULT * Math.max(p.ins.type === 'call' ? S - p.ins.K : p.ins.K - S, 0)), 0);
   const v0 = F.marketValue(acct, st);
   return {
@@ -112,17 +270,22 @@ function snapshot(acct, st) {
   };
 }
 
-/** Apply a Learner action now: { kind: 'order', order } or { kind: 'exercise', ins, n }. Returns the result with any new Slaps. */
+/** Apply a Learner action now: { kind: 'order', order }, { kind: 'combo', combo }, { kind: 'cancel' } or { kind: 'exercise', ins, n }. Returns the result with any new Slaps. */
 export function act(s, action) {
   const st = sessionState(s);
   const before = { worst: F.worstCase(s.acct, st) };
   const q = action.kind === 'exercise' ? F.quote(st, action.ins.K, action.ins.expiry, action.ins.type) : null;
-  const res = action.kind === 'order' ? F.placeOrder(s.acct, st, action.order) : F.exercise(s.acct, st, action.ins, action.n);
+  const res = action.kind === 'order' ? F.placeOrder(s.acct, st, action.order)
+    : action.kind === 'combo' ? F.placeCombo(s.acct, st, action.combo)
+    : action.kind === 'cancel' ? (s.acct.orders = [], { ok: true })
+    : F.exercise(s.acct, st, action.ins, action.n);
   let slaps = [];
   if (res.ok) {
     s.log.push({ day: s.i, action });
     s.snapshots[s.snapshots.length - 1] = snapshot(s.acct, st);
-    slaps = action.kind === 'order' ? SL.slapsForOrder(s.mission, s.acct, st, action.order, res, before) : SL.slapsForExercise(st, action.ins, action.n, q);
+    slaps = action.kind === 'order' ? SL.slapsForOrder(s.mission, s.acct, st, action.order, res, before)
+      : action.kind === 'combo' ? SL.slapsForCombo(s.mission, s.acct, st, action.combo, res, before)
+      : action.kind === 'exercise' ? SL.slapsForExercise(st, action.ins, action.n, q) : [];
     addSlaps(s, slaps);
   }
   return { ...res, slaps };
@@ -159,6 +322,9 @@ export function stepToEvent(s) {
 /** Advance to the end, stopping early at any Slap. */
 export function stepToEnd(s) { while (step(s)) if (s.fresh.length) break; }
 
+/** Advance to the end without stopping (tests and automated play). */
+export function stepAll(s) { while (step(s)); }
+
 /**
  * Finish: Replay the decisions over `n` Market Paths and compute the Decision Score.
  * Execution: fills near the mid score 1, at the bid/ask 0.5. Risk: worst case within the limit scores 1.
@@ -174,7 +340,7 @@ export function finish(s, n = 120) {
   const replay = { n, results, mean, sd, p10: sorted[Math.floor(n * 0.1)], p50: sorted[Math.floor(n * 0.5)], p90: sorted[Math.floor(n * 0.9)], rank: results.filter((x) => x < pnl).length / n };
 
   const fills = s.acct.fills.filter((f) => f.why !== 'preload' && f.ins.type !== 'stock');
-  let execution = 1;
+  let execution = fills.length || !m.mustTrade ? 1 : 0;
   if (fills.length) {
     const w = fills.reduce((a, f) => a + Math.abs(f.qty), 0);
     const rel = fills.reduce((a, f) => {
@@ -184,13 +350,18 @@ export function finish(s, n = 120) {
     }, 0) / w;
     execution = Math.max(0, Math.min(1, 1 - 0.6 * rel));
   }
-  const worst = Math.max(0, ...s.snapshots.map((x) => x.worst));
+  // risk is judged on the closes the Learner managed: from riskFromDay to the day before the end
+  // (the final close is after expiration settled, when the Mission is already over)
+  const from = m.riskFromDay || 0;
+  const managed = s.snapshots.slice(from, Math.max(from + 1, s.snapshots.length - 1)).filter((x) => !m.riskUntil || x.date <= m.riskUntil);
+  const worst = Math.max(0, ...managed.map((x) => x.worst));
   const risk = !Number.isFinite(m.riskLimit) ? 1 : worst <= m.riskLimit ? 1 : Number.isFinite(worst) ? m.riskLimit / worst : 0;
   const riskBreach = Number.isFinite(m.riskLimit) && worst > m.riskLimit;
-  const unintended = s.acct.events.some((e) => (e.type === 'assignment' || e.type === 'early assignment') && !(m.allowAssignment && m.allowAssignment(e)));
+  const unintended = s.acct.events.some((e) => (e.type === 'early assignment' || (e.type === 'assignment' && !SL.netsOut(s.acct.events, e.date))) && !(m.allowAssignment && m.allowAssignment(e)));
   const liquidated = s.acct.events.some((e) => e.type === 'forced close');
 
   const finished = { ...s, fills: s.acct.fills, events: s.acct.events, replay, final: { stock: s.acct.positions.stock?.qty || 0 },
+    deltaAt: (f) => { const k = s.path.days.findIndex((d) => d.date === f.date); return Math.abs(F.quote(F.stateAt(s.path, Math.max(0, k)), f.ins.K, f.ins.expiry, f.ins.type).delta); },
     firstDayFlat: (pred) => { for (const snap of s.snapshots) if (snap.positions.every((p) => pred(p))) return snap.date; return null; } };
   const obj = m.objective.call(m, finished);
   const w = m.weights;
