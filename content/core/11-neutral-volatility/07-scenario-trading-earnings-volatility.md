@@ -40,6 +40,15 @@ const strJunTheta = payoff.positionGreeks([
 
 This exercise follows one trader through ACME's earnings announcement on {{ longDate(earn) }} and the month after it. Prices in it are theoretical values at the implied volatilities given; real fills would be a little worse.
 
+```figure timeline
+{ caption: `The week of the trade. You decide on Monday, January 11; ACME reports after the close on ${longDate(earn)}; the January options you trade expire three days later, on ${longDate(expiryDate(58))}.`, alt: 'Timeline from January 11 to January 15, 2027: decision on Monday, earnings after the close on Tuesday, January expiration on Friday.', start: '2027-01-11', end: expiryDate(58), events: [{ date: '2027-01-11', label: 'Decide: ACME $100', tone: 'ink' }, { date: earn, label: 'Earnings after the close', tone: 'warn' }, { date: expiryDate(58), label: 'January expiration', tone: 'accent' }] }
+```
+
+```figure compare
+{ caption: `The numbers the decision turns on: the January straddle implies a move of about ${pct(strad / 100, 1)}, against ACME's average reaction of 4% over its last eight reports and its largest, 9%.`, alt: 'Three bars: the implied move from the straddle price, the average past earnings move, and the largest past move.', series: [{ name: 'Size of the move', tone: 'accent' }], groups: [{ label: 'Implied by the straddle', values: [strad / 100] }, { label: 'Average past reaction', values: [0.04] }, { label: 'Largest past reaction', values: [0.09] }], fmt: 'pct1', axisFmt: 'pct' }
+```
+
+
 ```scenario
 setup: >-
   It is Monday, January 11, 2027. ACME is at $100 and reports earnings after the close on Tuesday, {{ longDate(earn) }}. The January 15 options have four days left, and their at-the-money implied volatility has risen to {{ pct(evIV(100), 0) }} for the event. The January 100 straddle costs about {{ usd(strad) }}: the market expects a move of about {{ pct(strad / 100, 1) }}. Over its last eight reports ACME moved 4% on average, and 9% at most. You have a $50,000 account, no view on the direction of the news, and a rule of risking no more than $1,000 on any one trade.

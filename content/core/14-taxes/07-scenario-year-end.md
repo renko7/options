@@ -91,3 +91,12 @@ steps:
 wrap: >-
   Each decision depended on a rule your broker's forms would not have applied for you: wash sales triggered by options or by purchases in other accounts, the qualified covered call test that keeps stock and calls out of the straddle rules, and the Section 1256 status that separates SPX and XSP from SPY. The trading decision always comes first, but knowing the rules lets you choose between trades that are economically similar and taxed very differently.
 ```
+
+```figure timeline
+{ caption: `The harvest that works: sell the March lot on ${longDate(TODAY)}, buy no ACME shares or calls in any account through ${longDate('2026-12-18')}, and the ${usd(loss, 0)} short-term loss stays on the 2026 return. Day 31, ${longDate('2026-12-19')}, is the first day back in.`, alt: 'Timeline from November 18 to December 31, 2026: sell the March lot, a 30-day span with no ACME purchases, the first safe day to buy back, and year end.', start: TODAY, end: '2026-12-31', events: [{ date: TODAY, label: 'Sell March lot at a loss', tone: 'loss' }, { date: '2026-12-19', label: 'Day 31: may buy ACME again', tone: 'accent' }, { date: '2026-12-31', label: 'Loss on 2026 return', tone: 'muted' }], spans: [{ from: TODAY, to: '2026-12-18', label: 'No ACME shares or calls, any account' }] }
+```
+
+```figure stack
+{ caption: `The third decision in numbers: the hoped-for ${usd(gainPlan, 0)} of short-term index-call gains costs ${usd(taxIdx)} as Section 1256 contracts (60/40) and ${usd(taxEtf)} as SPY options, all short-term, at the Module's assumed rates.`, alt: 'Two stacked bars of tax on the same gains: index options split into long-term and short-term portions, SPY options all short-term and longer.', labelWidth: 130, bars: [{ label: 'SPX or XSP', parts: [{ label: '60% at LT', value: gainPlan * 0.6 * LT, tone: 'accent' }, { label: '40% at ST', value: gainPlan * 0.4 * ST, tone: 'warn' }], total: usd(taxIdx, 0) }, { label: 'SPY options', parts: [{ label: 'All at ST', value: taxEtf, tone: 'warn' }], total: usd(taxEtf, 0) }] }
+```
+

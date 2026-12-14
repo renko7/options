@@ -84,7 +84,7 @@ A Section 1256 contract you hold at the end of the tax year is treated as sold a
 :::
 
 ```figure timeline
-{ caption: 'The HBR call in the example below is taxed twice over its life: once at the December 31 mark, as if sold, and again on the change from that mark when it is actually sold in February.', alt: 'Timeline from November 18, 2026 to March 19, 2027: buy the call, the December 31 mark-to-market in the 2026 tax year, the February 10 sale in 2027, and the March expiration.', start: TODAY, end: expiryDate(121), events: [{ date: TODAY, label: 'Buy HBR March call', tone: 'call' }, { date: '2026-12-31', label: 'Marked as if sold', tone: 'warn' }, { date: '2027-02-10', label: 'Sold: change from mark', tone: 'accent' }, { date: expiryDate(121), label: 'Expiration', tone: 'muted' }], spans: [{ from: TODAY, to: '2026-12-31', label: '2026' }, { from: '2027-01-01', to: expiryDate(121), label: '2027' }] }
+{ caption: 'The HBR call in the example below is taxed twice over its life: once at the December 31 mark, as if sold, and again on the change from that mark when it is actually sold in February.', alt: 'Timeline from November 18, 2026 to March 19, 2027: buy the call, the December 31 mark-to-market in the 2026 tax year, the February 10 sale in 2027, and the March expiration.', start: TODAY, end: expiryDate(121), events: [{ date: TODAY, label: 'Buy HBR March call', tone: 'call' }, { date: '2027-02-10', label: 'Sold: change from mark', tone: 'accent' }, { date: '2026-12-31', label: 'Marked as if sold', tone: 'warn' }, { date: expiryDate(121), label: 'Expiration', tone: 'muted' }], spans: [{ from: TODAY, to: '2026-12-31', label: '2026' }, { from: '2027-01-01', to: expiryDate(121), label: '2027' }] }
 ```
 
 
@@ -148,7 +148,7 @@ Report gains and losses from all Section 1256 contracts open at year end or clos
 :::
 
 ```figure flow
-{ caption: 'The route for index options: one aggregate number from the 1099-B goes to Form 6781 Part I, which splits it 40/60 onto Schedule D. Stock and ETF options go trade by trade through Form 8949 instead.', alt: 'Flowchart: Form 1099-B box 11 aggregate; Form 6781 Part I; 40 percent to Schedule D line 4 short-term; 60 percent to Schedule D line 11 long-term.', steps: [{ label: 'Form 1099-B', sub: 'box 11, one aggregate' }, { label: 'Form 6781 Part I', tone: 'accent' }, { label: '40% short-term', sub: 'Schedule D line 4', tone: 'warn' }, { label: '60% long-term', sub: 'Schedule D line 11', tone: 'accent' }], perRow: 4 }
+{ caption: 'The route for index options: one aggregate number from the 1099-B goes to Form 6781 Part I, which splits it 40/60 onto Schedule D. Stock and ETF options go trade by trade through Form 8949 instead.', alt: 'Flowchart: Form 1099-B box 11 aggregate; Form 6781 Part I; 40 percent to Schedule D line 4 short-term; 60 percent to Schedule D line 11 long-term.', steps: [{ label: 'Form 1099-B', sub: 'box 11, one aggregate' }, { label: 'Form 6781', sub: 'Part I', tone: 'accent' }, { label: '40% short-term', sub: 'Schedule D line 4', tone: 'warn' }, { label: '60% long-term', sub: 'Schedule D line 11', tone: 'accent' }], perRow: 4 }
 ```
 
 
