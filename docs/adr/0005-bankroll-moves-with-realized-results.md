@@ -1,0 +1,5 @@
+# The Bankroll moves with realized results, while the Decision Score does not
+
+The Decision Score grades decisions and ignores the one Market Path's profit or loss ([ADR 0004](0004-missions-graded-on-decisions.md)). The Bankroll does the opposite: every Mission's actual result on the path the Learner played is added to it, luck included, and the Bankroll alone decides demotion and career restarts. The two measure different things. The Score says whether the Learner traded well; the Bankroll says whether they survived. Real trading careers end on realized losses, not on expected value, so a Learner who sizes too large can be wiped out by a bad draw even while making good decisions, and the game shows that.
+
+We considered moving the Bankroll by each Mission's Replay mean (the expected value of the decisions). That would remove luck from the career entirely and so remove the lesson that position size must survive bad luck. The Edge Record keeps the two apart for the Learner: expected value of decisions on one side, realized results on the other.

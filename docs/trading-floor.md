@@ -11,14 +11,34 @@ Terms are defined in [CONTEXT.md](../CONTEXT.md). Decisions from the design inte
 | Market | Seeded Market Paths with overnight gaps, earnings (implied vol rises before, drops after), ex-dividend drops and early assignment, volatility regime shifts, the smile, bid-ask spreads and fees, margin, assignment and expiration by the real rules |
 | Progress | Separate Missions record saved to the Learner's Claude account (never browser storage); never locked; "recommended after Module N" |
 | Screen | Designed for desktop; playable on a phone with stacked panels |
+| Hurt | Harsh grading (a risk-limit breach caps the Decision Score at 40, an unintended assignment at 30; stars at 95 / 80 / 60), Slaps in play, and a Bankroll that carries every result forward (down 25% from a Rank's entry level: demoted; down 50% from its peak: career restarts) |
+| Hints | Only on the first play of each fixed Mission; replays, Generated Missions and the Daily Challenge give none |
+| Hostility | Realistic and harsh, never rigged: every hazard follows the engine's own statistics, so a good decision is good on average |
+| Difficulty | Grading and Slaps are harsh from the first trade; harsher Market Regimes unlock with Rank |
+| Endless play | Mission generator, Rank ladder, Daily Challenge (one seed per UTC date for everyone; the first attempt of the day counts) |
+| Modes | Drills, then Book mode, then Market-making mode |
+| Edge | Edge Hunts and an Edge Record (expected value of decisions against realized results, with a verdict on whether the edge is statistically real) |
+| Intensity | Live Crises, Hell Week and a Streak multiplier on Rank points; no sound |
+| Shares or options | Some Missions are best answered with shares, so the game never rewards reaching for options by reflex |
 
-## Phase 1
+## Phase 1 (built)
 
 The engine plus Missions 1 (The first call), 3 (The flat fortnight), 5 (Earnings night) and 6 (The dividend trap), with Decision Score and Replay.
 
 ## Phase 2
 
-Missions 2, 4, 7, 8, 9, 10, 11 and 12 (12 in real time, on HBR with cash settlement), and the Sandbox.
+- Harsh grading, Slaps, the Bankroll, Ranks, the Streak multiplier.
+- Drills.
+- Missions 2, 4, 7, 8, 9, 10, 11 and 12 (12 in real time, on HBR with cash settlement).
+- The Mission generator and the Daily Challenge.
+
+## Phase 3
+
+Book mode, the harsh Market Regimes, Edge Hunts, the Edge Record, Live Crises and Hell Week.
+
+## Phase 4
+
+Market-making mode and the Sandbox.
 
 ## Engine rules
 

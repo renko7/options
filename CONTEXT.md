@@ -108,6 +108,58 @@ _Avoid_: P&L score, points
 Playing the Learner's own decisions forward across many Market Paths after a Mission, to show the range of outcomes those decisions produced.
 _Avoid_: Backtest, Monte Carlo (as the Learner-facing name)
 
+**Drill**:
+A fast, timed question with one right answer (price this option, find this break-even, spot the arbitrage), repeated until the mechanic is automatic. Drills missed come back more often.
+_Avoid_: Quiz (Quizzes belong to Lessons), flashcard
+
+**Slap**:
+The game stopping play the moment the Learner makes a known mistake, naming it with its dollar cost and the Lesson that teaches it. Each Slap also lowers the Decision Score.
+_Avoid_: Warning, hint, penalty (as the Learner-facing name)
+
+**Bankroll**:
+The Learner's career money on the Trading Floor. Every Mission's result on its Market Path is added to it, and it decides demotion and restart.
+_Avoid_: Balance, account (an account is the cash and positions inside one Mission)
+
+**Rank**:
+The Learner's level on the career ladder, from Retail trader to Head of volatility. Higher Ranks unlock harsher Market Regimes, bigger Missions and new modes; losing 25% of the Bankroll since reaching a Rank drops the Learner one Rank.
+_Avoid_: Level, tier
+
+**Streak**:
+Consecutive Missions with a Decision Score of 80 or more. It multiplies the Rank points earned; one blow-up resets it.
+_Avoid_: Combo
+
+**Blow-up**:
+A Mission that scores under 40, breaches its risk limit, or loses more than 10% of the Bankroll.
+_Avoid_: Fail, loss (a losing Mission is not necessarily a Blow-up)
+
+**Generated Mission**:
+A Mission built by the game from a template and a seed, rather than one of the fixed twelve. Graded the same way, with no hints.
+_Avoid_: Random level, procedural Mission
+
+**Daily Challenge**:
+One Generated Mission per calendar day (UTC), the same for every Learner. Only the first attempt each day counts toward the record.
+_Avoid_: Daily, puzzle of the day
+
+**Market Regime**:
+The statistical character of a Market Path: calm, clustered volatility, fat-tailed crashes, steepening skew, thinning liquidity. Harsher regimes unlock with Rank.
+_Avoid_: Difficulty, mode
+
+**Edge Hunt**:
+A Mission whose market contains a real, findable mispricing. Graded on spotting it, choosing the structure that captures it, and sizing to survive the noise.
+_Avoid_: Arbitrage Mission (the edge is statistical, not riskless)
+
+**Edge Record**:
+The Learner's record across all Missions: the expected value of their decisions, the results they actually got, and a verdict on whether the edge is statistically real or luck.
+_Avoid_: Stats, leaderboard
+
+**Live Crisis**:
+A stretch of a Mission that switches without warning to real time (a crash, a halt, a volatility spike), giving the Learner seconds to act before the market decides for them.
+_Avoid_: Event, timed mode
+
+**Hell Week**:
+Five Missions played back to back on one Bankroll, with no hints and the harshest Market Regime, ending early if the Learner loses 25%.
+_Avoid_: Gauntlet, marathon
+
 ### Scope
 
 **In-scope Instrument**:

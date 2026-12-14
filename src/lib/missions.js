@@ -1,6 +1,7 @@
 // Trading Floor Missions: definitions, sessions and the Decision Score (docs/adr/0004).
 import * as F from './floor.js';
 import { usd } from './fmt.js';
+import * as SL from './slaps.js';
 
 const EXDIV = { type: 'exdiv', date: '2026-12-10', amount: 0.5 };
 
@@ -77,6 +78,9 @@ export const MISSIONS = [
 
 export const missionById = (id) => MISSIONS.find((m) => m.id === id);
 
+/** Stars from a Decision Score: three need 95, two 80, one 60. */
+export const starsFor = (score) => (score >= 95 ? 3 : score >= 80 ? 2 : score >= 60 ? 1 : 0);
+
 /** Start a session for a Mission on one Market Path. */
 export function startMission(mission, seed) {
   const path = F.generatePath({ ...mission.market, seed });
@@ -90,7 +94,7 @@ export function startMission(mission, seed) {
     acct.fills.push({ date: s0.date, ins: p.ins, qty: p.qty, price, fee: Math.abs(p.qty) * F.PER_CONTRACT_FEE, why: 'preload', mid: q.mid, bid: q.bid, ask: q.ask });
   }
   const startAccount = structuredClone(acct);
-  return { mission, seed, path, i: 0, acct, startAccount, startEquity: F.equity(acct, s0), log: [], snapshots: [snapshot(acct, s0)], done: false };
+  return { mission, seed, path, i: 0, acct, startAccount, startEquity: F.equity(acct, s0), log: [], snapshots: [snapshot(acct, s0)], slaps: [], fresh: [], done: false };
 }
 
 export const sessionState = (s) => F.stateAt(s.path, s.i);
@@ -108,35 +112,52 @@ function snapshot(acct, st) {
   };
 }
 
-/** Apply a Learner action now: { kind: 'order', order } or { kind: 'exercise', ins, n }. */
+/** Apply a Learner action now: { kind: 'order', order } or { kind: 'exercise', ins, n }. Returns the result with any new Slaps. */
 export function act(s, action) {
   const st = sessionState(s);
+  const before = { worst: F.worstCase(s.acct, st) };
+  const q = action.kind === 'exercise' ? F.quote(st, action.ins.K, action.ins.expiry, action.ins.type) : null;
   const res = action.kind === 'order' ? F.placeOrder(s.acct, st, action.order) : F.exercise(s.acct, st, action.ins, action.n);
+  let slaps = [];
   if (res.ok) {
     s.log.push({ day: s.i, action });
     s.snapshots[s.snapshots.length - 1] = snapshot(s.acct, st);
+    slaps = action.kind === 'order' ? SL.slapsForOrder(s.mission, s.acct, st, action.order, res, before) : SL.slapsForExercise(st, action.ins, action.n, q);
+    addSlaps(s, slaps);
   }
-  return res;
+  return { ...res, slaps };
 }
+
+function addSlaps(s, slaps) {
+  for (const x of slaps) { s.slaps.push(x); s.fresh.push(x); }
+}
+
+/** Slaps raised since the last call (the UI shows these and stops play). */
+export function takeFresh(s) { const f = s.fresh; s.fresh = []; return f; }
 
 /** Advance one trading day. Returns false when the Mission has ended. */
 export function step(s) {
   if (s.i >= s.path.days.length - 1) { s.done = true; return false; }
   const prev = sessionState(s);
+  const nEvents = s.acct.events.length;
   s.i += 1;
-  F.advance(s.acct, prev, sessionState(s));
-  s.snapshots.push(snapshot(s.acct, sessionState(s)));
+  const next = sessionState(s);
+  F.advance(s.acct, prev, next);
+  s.snapshots.push(snapshot(s.acct, next));
+  addSlaps(s, SL.slapsForStep(s.mission, s.acct, prev, next, s.acct.events.slice(nEvents)));
+  if (s.mission.slapStep) addSlaps(s, s.mission.slapStep(s, prev, next) || []);
   if (s.i >= s.path.days.length - 1) s.done = true;
   return !s.done;
 }
 
-/** Advance to the next day with an event (earnings, ex-dividend, expiration) or to the end. */
+/** Advance to the next day with an event (earnings, ex-dividend, expiration), to the end, or until a Slap. */
 export function stepToEvent(s) {
   const evDates = new Set([...(s.mission.market.events || []).flatMap((e) => [e.date, F.addDays(e.date, -1)]), ...Object.values(s.acct.positions).filter((p) => p.ins.expiry).map((p) => p.ins.expiry)]);
-  do { if (!step(s)) break; } while (!evDates.has(sessionState(s).date));
+  do { if (!step(s)) break; } while (!evDates.has(sessionState(s).date) && !s.fresh.length);
 }
 
-export function stepToEnd(s) { while (step(s)); }
+/** Advance to the end, stopping early at any Slap. */
+export function stepToEnd(s) { while (step(s)) if (s.fresh.length) break; }
 
 /**
  * Finish: Replay the decisions over `n` Market Paths and compute the Decision Score.
@@ -149,7 +170,8 @@ export function finish(s, n = 120) {
   const results = Array.from({ length: n }, (_, k) => F.replayDecisions(m.market, s.startAccount, s.log, 50000 + k));
   const mean = results.reduce((a, b) => a + b, 0) / n;
   const sorted = [...results].sort((a, b) => a - b);
-  const replay = { n, results, mean, p10: sorted[Math.floor(n * 0.1)], p50: sorted[Math.floor(n * 0.5)], p90: sorted[Math.floor(n * 0.9)], rank: results.filter((x) => x < pnl).length / n };
+  const sd = Math.sqrt(results.reduce((a, b) => a + (b - mean) ** 2, 0) / Math.max(1, n - 1));
+  const replay = { n, results, mean, sd, p10: sorted[Math.floor(n * 0.1)], p50: sorted[Math.floor(n * 0.5)], p90: sorted[Math.floor(n * 0.9)], rank: results.filter((x) => x < pnl).length / n };
 
   const fills = s.acct.fills.filter((f) => f.why !== 'preload' && f.ins.type !== 'stock');
   let execution = 1;
@@ -160,23 +182,33 @@ export function finish(s, n = 120) {
       const cost = f.qty > 0 ? (f.price - f.mid) / half : (f.mid - f.price) / half;
       return a + Math.abs(f.qty) * Math.max(0, cost);
     }, 0) / w;
-    execution = Math.max(0, Math.min(1, 1 - 0.5 * rel));
+    execution = Math.max(0, Math.min(1, 1 - 0.6 * rel));
   }
   const worst = Math.max(0, ...s.snapshots.map((x) => x.worst));
   const risk = !Number.isFinite(m.riskLimit) ? 1 : worst <= m.riskLimit ? 1 : Number.isFinite(worst) ? m.riskLimit / worst : 0;
+  const riskBreach = Number.isFinite(m.riskLimit) && worst > m.riskLimit;
+  const unintended = s.acct.events.some((e) => (e.type === 'assignment' || e.type === 'early assignment') && !(m.allowAssignment && m.allowAssignment(e)));
+  const liquidated = s.acct.events.some((e) => e.type === 'forced close');
 
   const finished = { ...s, fills: s.acct.fills, events: s.acct.events, replay, final: { stock: s.acct.positions.stock?.qty || 0 },
     firstDayFlat: (pred) => { for (const snap of s.snapshots) if (snap.positions.every((p) => pred(p))) return snap.date; return null; } };
   const obj = m.objective.call(m, finished);
   const w = m.weights;
-  const score = Math.round(100 * (w.execution * execution + w.risk * risk + w.objective * obj.score));
-  const stars = score >= 85 ? 3 : score >= 65 ? 2 : score >= 40 ? 1 : 0;
+  const raw = Math.round(100 * (w.execution * execution + w.risk * risk + w.objective * obj.score));
+  const caps = [];
+  if (riskBreach) caps.push({ cap: 40, why: 'risk limit breached' });
+  if (unintended) caps.push({ cap: 30, why: 'unintended assignment' });
+  if (liquidated) caps.push({ cap: 20, why: 'liquidated by the broker' });
+  const cap = Math.min(100, ...caps.map((c) => c.cap));
+  const penalty = SL.slapPenalty(s.slaps);
+  const score = Math.max(0, Math.min(raw, cap) - penalty);
+  const stars = starsFor(score);
   return {
-    score, stars, pnl, replay,
+    score, stars, pnl, replay, raw, caps, penalty, slaps: s.slaps, riskBreach,
     parts: { execution, risk, objective: obj.score },
     worst, notes: [
       ...obj.notes,
-      fills.length ? `Execution: ${Math.round(execution * 100)}/100 (filling at the mid scores 100, at the bid or ask 50).` : 'You made no option trades.',
+      fills.length ? `Execution: ${Math.round(execution * 100)}/100 (filling at the mid scores 100, at the bid or ask 40).` : 'You made no option trades.',
       Number.isFinite(m.riskLimit) ? (worst <= m.riskLimit ? `Your worst case stayed within the ${usd(m.riskLimit, 0)} limit (largest: ${usd(worst, 0)}).` : `Your worst case reached ${Number.isFinite(worst) ? usd(worst, 0) : 'unlimited'}, over the ${usd(m.riskLimit, 0)} limit.`) : '',
     ].filter(Boolean),
   };

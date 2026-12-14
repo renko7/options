@@ -124,8 +124,25 @@ export function quote(state, K, expiry, type) {
   const Sx = state.S - pvDividends(state, expiry);
   const g = bs.greeks({ S: Sx, K, T, r: RATE, q: 0, sigma, type });
   const theo = Math.max(g.price, intrinsic);
-  const { bid, ask } = spreadQuote(theo);
+  const { bid, ask } = widen(spreadQuote(theo), theo, state.cfg.spreadMult);
   return { theo, bid, ask, mid: (bid + ask) / 2, iv: sigma, delta: g.delta, gamma: g.gamma, theta: g.theta, vega: g.vega };
+}
+
+/** Widen a quote around its theoretical value by `mult` (thin markets), keeping the tick grid. */
+function widen(q, theo, mult) {
+  if (!mult || mult === 1) return q;
+  const t = theo < 3 ? 0.01 : 0.05;
+  const bid = Math.max(0, Math.floor((theo - (theo - q.bid) * mult) / t) * t);
+  const ask = Math.ceil((theo + (q.ask - theo) * mult) / t) * t;
+  return { bid: Number(bid.toFixed(2)), ask: Number(ask.toFixed(2)) };
+}
+
+/** Deterministic number in [0,1) from a string (decides fills inside the spread, so Replays repeat). */
+export function hash01(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15;
+  return (h >>> 0) / 4294967296;
 }
 
 /** The listed chain for this state: expirations within `horizon` days, strikes around spot. */
@@ -216,20 +233,47 @@ function applyFill(acct, ins, qty, price, state, why = 'trade') {
 
 /**
  * Place an order now. order: { ins, qty (+ buy / − sell), limit? }.
- * Market orders fill at the ask / bid. A limit that crosses fills at the quote; otherwise it rests.
+ * Market orders fill at the ask / bid; beyond the displayed size (cfg.depth contracts) each further
+ * block fills half a spread worse. A limit that crosses fills like a market order up to its price.
+ * A limit inside the spread may fill at once at its own price: always at or past halfway from the mid
+ * to the touch, otherwise with a chance of 35% at the mid rising toward the touch (decided by a hash
+ * of the seed, date and order, so a Replay repeats it). Otherwise it rests.
  * Returns { ok, filled, price?, reason? }. Orders that would leave buying power below zero are refused.
  */
 export function placeOrder(acct, state, order) {
   const q = priceOf(state, order.ins);
   const buy = order.qty > 0;
   const touch = buy ? q.ask : q.bid;
+  const n = Math.abs(order.qty);
+  let price;
   const crosses = order.limit === undefined || (buy ? order.limit >= touch : order.limit <= touch);
-  if (!crosses) { acct.orders.push({ ...order, placed: state.date }); return { ok: true, filled: false }; }
+  if (crosses) {
+    price = walkPrice(state, q, buy, n);
+    if (order.limit !== undefined && (buy ? price > order.limit : price < order.limit)) price = order.limit;
+  } else {
+    const half = Math.max((q.ask - q.bid) / 2, 0.005);
+    const a = buy ? (order.limit - q.mid) / half : (q.mid - order.limit) / half;
+    const p = a >= 0.5 ? 1 : a >= 0 ? 0.35 + 1.3 * a : 0;
+    const draw = hash01(`${state.cfg.seed ?? 1}|${state.date}|${key(order.ins)}|${order.qty}|${order.limit}`);
+    if (draw < p) price = order.limit;
+    else { acct.orders.push({ ...order, placed: state.date }); return { ok: true, filled: false }; }
+  }
   const trial = structuredClone(acct);
-  applyFill(trial, order.ins, order.qty, touch, state);
+  applyFill(trial, order.ins, order.qty, price, state);
   if (buyingPower(trial, state) < 0 && !reduces(acct, order)) return { ok: false, filled: false, reason: 'Not enough buying power for this order.' };
-  applyFill(acct, order.ins, order.qty, touch, state);
-  return { ok: true, filled: true, price: touch };
+  applyFill(acct, order.ins, order.qty, price, state);
+  return { ok: true, filled: true, price };
+}
+
+/** Average fill price for n contracts taking liquidity, walking the book past the displayed size. */
+function walkPrice(state, q, buy, n) {
+  const touch = buy ? q.ask : q.bid;
+  const depth = state.cfg.depth;
+  if (!depth || n <= depth) return touch;
+  const step = Math.max((q.ask - q.bid) / 2, 0.01);
+  let total = 0, left = n, level = 0;
+  while (left > 0) { const take = Math.min(depth, left); total += take * Math.max(0, touch + (buy ? 1 : -1) * level * step); left -= take; level++; }
+  return Math.round((total / n) * 100) / 100;
 }
 function reduces(acct, order) {
   const p = acct.positions[key(order.ins)];
@@ -274,6 +318,11 @@ export function advance(acct, prev, next) {
     const st = acct.positions.stock;
     if (st) { acct.cash += st.qty * e.amount; acct.events.push({ date: next.date, type: 'dividend', amount: st.qty * e.amount }); }
   }
+  // a margin call left unmet: the broker closes positions at this close, at the bid and ask
+  if (acct.marginCall) {
+    if (buyingPower(acct, next) < 0) liquidate(acct, next);
+    acct.marginCall = null;
+  }
   // resting limit orders
   const resting = acct.orders; acct.orders = [];
   for (const o of resting) {
@@ -296,6 +345,29 @@ export function advance(acct, prev, next) {
       if (p.ins.type !== 'call' || p.qty >= 0 || p.ins.expiry < e.date) continue;
       if (shouldExerciseForDividend(next, p.ins, e)) settleExercise(acct, next, p.ins, p.qty, 'early assignment');
     }
+  }
+  // margin call when equity no longer covers the requirement
+  const bp = buyingPower(acct, next);
+  if (bp < -0.005) { acct.marginCall = { date: next.date, amount: -bp }; acct.events.push({ date: next.date, type: 'margin call', amount: -bp }); }
+}
+
+/** Forced liquidation: close whole positions, largest margin relief first, until buying power is back. */
+function liquidate(acct, state) {
+  let guard = 20;
+  while (buyingPower(acct, state) < 0 && Object.keys(acct.positions).length && guard--) {
+    const req0 = requirement(acct, state);
+    let best = null;
+    for (const p of Object.values(acct.positions)) {
+      const trial = structuredClone(acct);
+      const q = priceOf(state, p.ins);
+      applyFill(trial, p.ins, -p.qty, p.qty > 0 ? q.bid : q.ask, state);
+      const relief = req0 - requirement(trial, state);
+      if (!best || relief > best.relief) best = { p, relief, price: p.qty > 0 ? q.bid : q.ask };
+    }
+    const { p, price } = best;
+    const qty = -p.qty;
+    applyFill(acct, p.ins, qty, price, state, 'forced');
+    acct.events.push({ date: state.date, type: 'forced close', ins: p.ins, n: qty, price });
   }
 }
 
