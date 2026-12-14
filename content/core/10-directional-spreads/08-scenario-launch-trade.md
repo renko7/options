@@ -39,6 +39,9 @@ const rrFill = fillD(c105.mid - p95.mid);
 const rrL = [{ kind: 'put', qty: -n, strike: 95, premium: p95.mid }, { kind: 'call', qty: n, strike: 105, premium: p95.mid + rrFill }];
 const at = (l, x) => payoff.pnlAtExpiry(l, x);
 const afterLaunch = Math.round((Date.parse(expiryDate(30)) - Date.parse(launch)) / 864e5);
+const holdVsClose = (x) => at(bc, x) - profit2;
+const gr = (a, b, st = 0.5) => Array.from({ length: Math.round((b - a) / st) + 1 }, (_, i) => a + i * st);
+const lock3 = (close3 - bcFill) * 100 * n, full3 = (5 - bcFill) * 100 * n;
 ```
 
 This exercise puts the Module's spreads to work on one trade, from choosing the structure to expiration day.
@@ -136,7 +139,17 @@ The first decision in pictures: each panel is one of the four trades, profit or 
   { title: `${callsN} long 100 calls`, tone: 'call', legs: callsL, range: [85, 125], notes: [`Cost ${usd(callsN * c100.ask * 100, 0)}; at $105: ${signedUsd(at(callsL, 105), 0)}`, `Break-even ${usd(100 + c100.ask)}`], openTop: true },
   { title: 'Five 100/105 call spreads', tone: 'accent', legs: bc, range: [85, 125], notes: [`Cost ${usd(-bcs.maxLoss, 0)}; at $105: ${signedUsd(bcs.maxProfit, 0)}`, `Break-even ${usd(bcs.breakevens[0])}`] },
   { title: 'Five 1×2 call ratios', tone: 's4', legs: ratioL, range: [85, 125], notes: [`Cost ${usd(ratioFill * 100 * n, 0)}; at $105: ${signedUsd(at(ratioL, 105), 0)}`, `At $120: ${signedUsd(at(ratioL, 120), 0)}; naked calls`], openBottom: true },
-  { title: 'Five risk reversals (95/105)', tone: 'put', legs: rrL, range: [85, 125], notes: [`Cost ${usd(rrFill * 100 * n, 0)}; at $105: ${signedUsd(at(rrL, 105), 0)}`, `At $85: ${signedUsd(at(rrL, 85), 0)}; naked puts`], openTop: true }] }
+  { title: 'Five risk reversals (95/105)', tone: 's3', legs: rrL, range: [85, 125], notes: [`Cost ${usd(rrFill * 100 * n, 0)}; at $105: ${signedUsd(at(rrL, 105), 0)}`, `At $85: ${signedUsd(at(rrL, 85), 0)}; naked puts`], openTop: true }] }
+```
+
+The second decision turns on what holding still risks against what it can add; the third on what letting the spreads expire can leave you holding.
+
+```figure line
+{ caption: `The second decision on December 2, with ACME at $106. The line is what holding the five spreads to expiration adds to closing them now, by where ACME ends; the zero line is closing now for ${signedUsd(profit2, 0)}. Holding adds at most ${signedUsd(holdVsClose(110), 0)}, from $105 up; below $100 it takes away ${usd(-holdVsClose(95), 0)}, the whole value the spreads have today.`, alt: 'A line of the gain or loss from holding instead of closing, against ACME at December expiration: flat at a large loss below $100, rising between $100 and $105, flat at a small gain above $105.', x: { min: 96, max: 110, fmt: 'strike', label: 'ACME price at December expiration' }, y: { fmt: 'usd0', zero: true, label: 'Holding minus closing now' }, series: [{ name: 'Hold five spreads instead of closing', tone: 'accent', points: gr(96, 110).map((x) => [x, holdVsClose(x)]) }], marks: [{ x: 106, label: 'ACME now $106' }], dots: [{ x: 108, y: holdVsClose(108), label: `Above $105: ${signedUsd(holdVsClose(108), 0)}`, tone: 'gain', below: true, anchor: 'middle' }, { x: 98, y: holdVsClose(98), label: `Below $100: ${signedUsd(holdVsClose(98), 0)}`, tone: 'loss', below: false, anchor: 'middle' }] }
+```
+
+```figure flow
+{ caption: `The third decision, at 3:30 p.m. on expiration day with ACME at ${usd(S3)}. Selling the five spreads now locks in ${signedUsd(lock3, 0)}. Holding into the close means your long 100 calls are exercised for certain; what you own on Monday then depends on whether the holders of the 105 calls exercise, which you cannot control.`, alt: `Flow: expiration day at 3:30 p.m. with ACME at ${usd(S3)}; you hold into the close and buy 500 shares at $100 on the long calls; then two branches: the short 105 calls are assigned and you are flat with ${signedUsd(full3, 0)}, or they are not and you own 500 ACME over the weekend.`, steps: [{ label: 'Dec 18, 3:30 p.m.', sub: `ACME ${usd(S3)}; selling now: ${signedUsd(lock3, 0)}`, tone: 'ink' }, { label: 'Hold into the close', sub: 'long 100 calls exercised: you buy 500 at $100', tone: 'warn' }], branches: [{ label: 'Short 105 calls assigned', sub: `shares go out at $105: flat, ${signedUsd(full3, 0)}`, tone: 'gain', edge: 'ACME stays above $105' }, { label: 'Not assigned', sub: `long 500 ACME (${usd(S3 * 500, 0)}) over the weekend; a $3 drop costs ${usd(3 * 500, 0)}`, tone: 'loss', edge: 'ACME slips after the close' }] }
 ```
 
 The builder holds the five spreads you chose; move the price to $106 and the days passed to 14 to see the value at the second decision.
