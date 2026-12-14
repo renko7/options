@@ -18,6 +18,7 @@ const putBE = payoff.breakevens(putLegs)[0];
 const shortCall = [{ kind: 'call', qty: -1, strike: 105, premium: callPrem }];
 const g = (a, b, st = 0.5) => Array.from({ length: Math.round((b - a) / st) + 1 }, (_, i) => a + i * st);
 const sharesLegs = [{ kind: 'stock', qty: 100, price: 100 }];
+const shortLegs = [{ kind: 'stock', qty: -100, price: 100 }];
 ```
 
 When you buy 100 shares of ACME at $100, you have committed $10,000 and you own the stock. Every dollar it moves is a dollar per share to you, in either direction, for as long as you hold it.
@@ -74,6 +75,10 @@ The ACME December 95 put is offered at {{ usd(putPrem) }}, or {{ usd(putPrem * 1
 
 
 A put pays when the stock falls. You can use one to profit from a decline, or, if you already own the shares, as insurance: whatever happens, you can sell at $95. Both uses get full Lessons in [Income and hedging strategies](#core-09).
+
+```figure line
+{ caption: `Orange is your profit or loss on one December 95 put at expiration; dashed black is 100 ACME shares sold short at $100 (borrowed and sold, to be bought back later). The put's line is flat at ${signedUsd(-putPrem * 100, 0)} from $95 up (the most it can lose), breaks even at ${usd(putBE)} and then gains like the short. Above ${usd(100 + putPrem)} the put loses less than the short, whose losses keep growing as ACME rises; below $95 the short stays ${usd(500 + putPrem * 100, 0)} ahead.`, alt: `Two profit-and-loss lines at expiration. The put is flat at a loss of ${usd(putPrem * 100)} from $95 up, and rises $100 per dollar as ACME falls below $95; 100 shares sold short at $100 are a straight line falling as ACME rises. They cross at ${usd(100 + putPrem)}.`, x: { min: 88, max: 105, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'One December 95 put', tone: 'put', points: g(88, 105).map((x) => [x, payoff.pnlAtExpiry(putLegs, x)]) }, { name: '100 shares sold short at $100', tone: 'ink', dash: true, points: g(88, 105).map((x) => [x, payoff.pnlAtExpiry(shortLegs, x)]) }], dots: [{ x: 99.5, y: -putPrem * 100, tone: 'put', label: `Put's worst case ${signedUsd(-putPrem * 100, 0)}`, below: true, anchor: 'end' }, { x: putBE, y: 0, tone: 'put', label: `Put break-even ${usd(putBE)}`, below: true, anchor: 'end' }, { x: 100 + putPrem, y: -putPrem * 100, tone: 'ink' }] }
+```
 
 ## Every option has two sides
 
