@@ -74,7 +74,7 @@ Think of it as owning ACME with a dead zone between $95 and $105. Outside the zo
 The danger is that "almost free" invites oversizing. One risk reversal carries the downside of 100 shares. Ten of them, entered for {{ usd(rrFill * 1000) }}, carry the downside of 1,000 shares, $95,000 of exposure below $95. The failure mode is the same as for any stock position, a sharp fall, but reached with far less cash up front.
 
 ```figure compare
-{ caption: `Ten risk reversals: ${usd(rrFill * 1000)} of cash up front, and an obligation to buy 1,000 shares at $95, ${usd(95000, 0)}, if ACME falls below the put strike.`, alt: 'Two bars on the same scale: a tiny bar for the debit paid and a very tall bar for the $95,000 of stock the short puts can force you to buy.', series: [{ name: 'Ten risk reversals', tone: 'put' }], groups: [{ label: 'Cash paid to enter', values: [rrFill * 1000] }, { label: 'Stock you must buy below $95', values: [95000] }], fmt: 'usd0' }
+{ caption: `Ten risk reversals: ${usd(rrFill * 1000)} of cash up front, and an obligation to buy 1,000 shares at $95, ${usd(95000, 0)}, if ACME falls below the put strike.`, alt: 'Two bars on the same scale: a tiny bar for the debit paid and a very tall bar for the $95,000 of stock the short puts can force you to buy.', series: [{ name: 'Ten risk reversals', tone: 'accent' }], groups: [{ label: 'Cash paid to enter', values: [rrFill * 1000] }, { label: 'Stock you must buy below $95', values: [95000] }], fmt: 'usd0' }
 ```
 
 
