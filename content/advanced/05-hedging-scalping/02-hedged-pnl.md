@@ -42,8 +42,9 @@ for (let i = 1; i <= steps; i++) {
 const vegaN = N * bs.greeks({ S: 100, K: 100, T, r: 0, q: 0, sigma: iv, type: 'call' }).annual.vega;
 const vegaEst = vegaN * (run.realizedVol - iv);
 // paths that all realize exactly 35%
+const steps2 = 960, h2 = T / steps2;
 const exactPath = (seed) => {
-  const p = sim.gbmPath({ S0: 100, sigma: rv, T, steps, seed });
+  const p = sim.gbmPath({ S0: 100, sigma: rv, T, steps: steps2, seed });
   const lr = statistics.logReturns(p);
   const k = rv / Math.sqrt(lr.reduce((a, x) => a + x * x, 0) / T);
   const out = [100];
@@ -59,11 +60,10 @@ const sorted = [...runs].sort((a, b) => a.pnl - b.pnl);
 const worst = sorted[0], best = sorted[sorted.length - 1], median = sorted[100];
 const pnls = runs.map((x) => x.pnl);
 const p05 = statistics.percentile(pnls, 0.05), p95 = statistics.percentile(pnls, 0.95);
-const dg = (p) => p.map((S, i) => [i / 4, i < steps ? N * bs.greeks({ S, K: 100, T: T - i * h, r: 0, q: 0, sigma: iv, type: 'call' }).gamma * S * S / 100 : 0]);
+const dg = (p) => p.map((S, i) => [i / 32, i < steps2 ? N * bs.greeks({ S, K: 100, T: T - i * h2, r: 0, q: 0, sigma: iv, type: 'call' }).gamma * S * S / 100 : 0]).filter((_, i) => i % 8 === 0);
 const dgBest = dg(best.p), dgWorst = dg(worst.p);
-const avgDg = (d) => d.slice(0, steps).reduce((a, x) => a + x[1], 0) / steps;
+const avgDg = (d) => d.slice(0, d.length - 1).reduce((a, x) => a + x[1], 0) / (d.length - 1);
 const m$ = (x) => usd(x).replace('$', '\\$');
-const nLoss = pnls.filter((x) => x < 0).length;
 const qW = 50000, qAns = qW * (0.0001 - 0.09 / 365);
 const idCheck = g0.gamma * 100 * 100 * iv * (30 / 365);
 const dist = (p) => Math.abs(p[p.length - 1] - 100);
@@ -184,23 +184,23 @@ The decomposition is worth keeping in view. The gamma gains come from the moves,
 The weight \(\tfrac12\Gamma_t S_t^2\) is not constant. Gamma is largest when the stock is near the strike and when expiration is near, and it shrinks as the stock wanders away. So the same realized variance pays a different amount depending on *when* and *where* it is delivered: a big move near the strike late in the option's life is worth far more than the same move far from the strike.
 
 :::example 200 months, all at exactly 35%
-Take 200 seeded paths and scale each one's daily returns so that every path realizes exactly 35% volatility over the month. Hedge the same 1,000 calls bought at {{ pct(iv, 0) }} on each. If only realized volatility mattered, every path would make the same amount. Instead:
+Take 200 seeded paths and scale each one's daily returns so that every path realizes exactly 35% volatility over the month. Hedge the same 1,000 calls bought at {{ pct(iv, 0) }} on each, 32 times a day so that the gaps between hedges add little noise. If only realized volatility mattered, every path would make the same amount. Instead:
 
-- the worst path makes {{ signedUsd(worst.pnl) }} and the best {{ signedUsd(best.pnl) }};
+- the worst path {{ worst.pnl < 0 ? `loses ${usd(-worst.pnl)}` : `makes ${signedUsd(worst.pnl)}` }} and the best makes {{ signedUsd(best.pnl) }};
 - the median is {{ signedUsd(median.pnl) }}, and 90% of paths fall between {{ signedUsd(p05) }} and {{ signedUsd(p95) }}.
 
-Every path delivered the same five-point edge over implied volatility, yet {{ int(nLoss) }} of them lost money and the best made {{ usd(best.pnl - median.pnl, 0) }} more than the median. The best path finished {{ usd(dist(best.p)) }} from the strike and kept an average dollar gamma of {{ usd(avgDg(dgBest), 0) }}; the worst finished {{ usd(dist(worst.p)) }} away, with an average dollar gamma of {{ usd(avgDg(dgWorst), 0) }}. Its moves happened where the options had little gamma left to earn from.
+Every path delivered the same five-point edge over implied volatility, yet the best made {{ usd(best.pnl - worst.pnl, 0) }} more than the worst. The best path finished {{ usd(dist(best.p)) }} from the strike and kept an average dollar gamma of {{ usd(avgDg(dgBest), 0) }}; the worst finished {{ usd(dist(worst.p)) }} away, with an average dollar gamma of {{ usd(avgDg(dgWorst), 0) }}. Its moves happened where the options had little gamma left to earn from.
 :::
 
 ```figure line
-{ caption: `Two of the 200 paths, both realizing exactly 35%. The best (P&L ${signedUsd(best.pnl, 0)}) stays near the $100 strike; the worst (${signedUsd(worst.pnl, 0)}) drifts away from it.`, alt: 'Two ACME price paths over 30 days: one oscillating around 100, the other trending away from 100.', x: { min: 0, max: 30, fmt: 'days', label: 'Days since purchase' }, y: { fmt: 'strike', label: 'ACME' }, series: [{ name: 'Best path', tone: 's3', points: best.p.map((S, i) => [i / 4, S]) }, { name: 'Worst path', tone: 's4', points: worst.p.map((S, i) => [i / 4, S]) }], marks: [] }
+{ caption: `Two of the 200 paths, both realizing exactly 35%. The best (P&L ${signedUsd(best.pnl, 0)}) spends the last two weeks near the $100 strike, where gamma is largest; the worst (${signedUsd(worst.pnl, 0)}) falls away from it in the first week.`, alt: 'Two ACME price paths over 30 days: one dipping and returning to about 100, the other falling to the low 80s and staying there.', x: { min: 0, max: 30, fmt: 'days', label: 'Days since purchase' }, y: { fmt: 'strike', label: 'ACME' }, series: [{ name: 'Best path', tone: 's3', points: best.p.map((S, i) => [i / 32, S]).filter((_, i) => i % 8 === 0) }, { name: 'Worst path', tone: 's4', points: worst.p.map((S, i) => [i / 32, S]).filter((_, i) => i % 8 === 0) }], marks: [] }
 ```
 
 ```figure line
-{ caption: `The weight each path's variance received: the position's dollar gamma, averaging ${usd(avgDg(dgBest), 0)} on the best path and ${usd(avgDg(dgWorst), 0)} on the worst. Same realized variance, very different weights.`, alt: 'Dollar gamma over 30 days for the two paths: high and rising toward expiration on the best path, falling toward zero on the worst.', x: { min: 0, max: 30, fmt: 'days', label: 'Days since purchase' }, y: { fmt: 'usd0', zero: true, label: 'Dollar gamma' }, series: [{ name: 'Best path', tone: 's3', points: dgBest.slice(0, steps) }, { name: 'Worst path', tone: 's4', points: dgWorst.slice(0, steps) }] }
+{ caption: `The weight each path's variance received: the position's dollar gamma, averaging ${usd(avgDg(dgBest), 0)} on the best path and ${usd(avgDg(dgWorst), 0)} on the worst. Same realized variance, very different weights.`, alt: 'Dollar gamma over 30 days for the two paths: high and rising toward expiration on the best path, falling toward zero on the worst.', x: { min: 0, max: 30, fmt: 'days', label: 'Days since purchase' }, y: { fmt: 'usd0', zero: true, label: 'Dollar gamma' }, series: [{ name: 'Best path', tone: 's3', points: dgBest.slice(0, -1) }, { name: 'Worst path', tone: 's4', points: dgWorst.slice(0, -1) }] }
 ```
 
-This is the central fact of option trading with a hedge: **a delta-hedged option is a bet on realized variance against implied variance, but a gamma-weighted one.** A trader who buys options because they expect realized volatility to beat implied can be right about volatility and still make less than expected, or lose, if the movement comes while the stock is far from the strike. The [Variance swaps and VIX](#advanced-07) Module shows a portfolio of options whose weight does not depend on where the stock is, which turns this path-dependent bet into a clean one on realized variance.
+This is the central fact of option trading with a hedge: **a delta-hedged option is a bet on realized variance against implied variance, but a gamma-weighted one.** A trader who buys options because they expect realized volatility to beat implied can be right about volatility and still make much less than expected (or, with the noise of less frequent hedging added, lose) if the movement comes while the stock is far from the strike. The [Variance swaps and VIX](#advanced-07) Module shows a portfolio of options whose weight does not depend on where the stock is, which turns this path-dependent bet into a clean one on realized variance.
 
 ```figure compare
 { caption: `P&L across the 200 equal-volatility paths: from ${signedUsd(worst.pnl, 0)} to ${signedUsd(best.pnl, 0)}, median ${signedUsd(median.pnl, 0)}. The constant-gamma shortcut predicts ${signedUsd(vegaN * (rv - iv), 0)} for all of them.`, alt: 'Bars for the worst, 5th percentile, median, 95th percentile and best path P&L, next to the single shortcut estimate.', series: [{ name: 'Hedged P&L', tone: 'accent' }], groups: [{ label: 'Worst', values: [worst.pnl] }, { label: '5th pct', values: [p05] }, { label: 'Median', values: [median.pnl] }, { label: '95th pct', values: [p95] }, { label: 'Best', values: [best.pnl] }, { label: 'Shortcut', values: [vegaN * (rv - iv)] }], axisFmt: 'usd0' }

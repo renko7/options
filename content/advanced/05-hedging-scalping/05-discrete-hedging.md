@@ -119,7 +119,7 @@ The important part is the \(\sqrt{N}\). Hedging error is noise from sampling the
 :::example 240 months at every frequency
 Run 1,000 ACME calls bought at 30% through 240 seeded paths that realize 30%, and hedge each path at every frequency from never (one hedge at the start) to 16 times a day. Vega is {{ usd(vegaN) }} per 1.00 of volatility, so the formula predicts a standard deviation of {{ usd(b, 0) }} divided by \(\sqrt{N}\).
 
-| Hedging | Rebalances \(N\) | Average P&L | Standard deviation | Formula \(\sqrt{\pi/4}\,\text{vega}\,\sigma/\sqrt N\) |
+| Hedging | Intervals \(N\) | Average P&L | Standard deviation | Formula \(\sqrt{\pi/4}\,\text{vega}\,\sigma/\sqrt N\) |
 |---|---|---|---|---|
 {{ show.map((n) => `| ${label[n]} | ${int(n)} | ${signedUsd(res[n].mean, 0)} | ${usd(res[n].sd, 0)} | ${usd(sdPi(n), 0)} |`).join('\n') }}
 
