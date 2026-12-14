@@ -16,6 +16,8 @@ const pp = row(95).put.ask;
 const putLegs = [{ kind: 'put', qty: 1, strike: 95, premium: pp }];
 const pbe = payoff.breakevens(putLegs)[0];
 const ps = payoff.summary(putLegs);
+const xsS = Array.from({ length: 81 }, (_, i) => 85 + i * 0.5);
+const spreadLegs = [{ kind: 'call', qty: 1, strike: 100, premium: row(100).call.ask }, { kind: 'call', qty: -1, strike: 110, premium: row(110).call.bid }];
 ```
 
 Every options position, however complicated, can be summed up in one picture: how much you make or lose for every possible price of the stock on expiration day. That picture is the [[payoff diagram]]. Professionals sketch one before almost every trade, because it answers the three questions that matter most: where do I start making money, what is the most I can make, and what is the most I can lose?
@@ -28,13 +30,28 @@ This Module is built around these diagrams. This Lesson shows how to read one an
 - The **vertical axis** is your [[profit and loss]] (P&L) on the whole position at that price, in dollars, after everything you paid or received to open it.
 - The **zero line** separates profit (above) from loss (below). Where the P&L line crosses zero is a [[break-even]] price.
 
+```figure payoff
+{ caption: `The three answers on one picture: the flat line is the most you can lose (${usd(prem * 100)}), the dot is the break-even (${usd(be)}), and the line still rising at the right edge means the gain has no cap.`, alt: `Payoff diagram of one long ACME December 105 call: flat at a loss of ${usd(prem * 100)} up to $105, then rising $100 per dollar, crossing zero at ${usd(be)}.`, legs: callLegs, range: [85, 125] }
+```
+
+
 Strictly, a *payoff* is what the position is worth at expiration, and P&L is payoff minus what it cost. Most traders, platforms and this Course draw P&L, because that is the number you care about, and still call the picture a payoff diagram.
 
 ## The simplest diagram: owning the stock
 
 If you buy 100 ACME shares at $100, your P&L at any price \(S\) is \((S - 100) \times 100\). That is a straight line through $100 with a slope of $100 per dollar: at $110 you make {{ usd(payoff.pnlAtExpiry(stockLegs, 110), 0) }}, at $90 you lose {{ usd(-payoff.pnlAtExpiry(stockLegs, 90), 0) }}. There is no kink and no cap in either direction (down to zero, where the loss is the full {{ usd(10000, 0) }}).
 
+```figure payoff
+{ caption: 'Owning 100 shares bought at $100 is a straight line: $100 gained or lost for every $1 ACME moves.', alt: 'Payoff diagram of 100 ACME shares bought at $100: a straight line crossing zero at $100.', legs: stockLegs, range: [80, 120], spot: false }
+```
+
+
 Options bend that line. An option's value at expiration is its intrinsic value, and intrinsic value is zero on one side of the strike and grows dollar for dollar on the other. So every option contributes a line with one kink, at its strike. That kink is the whole point.
+
+```figure line
+{ caption: 'A 105 call at expiration is worth nothing below $105 and $1 more for every $1 above it. Every option line has this one kink, at its strike.', alt: 'Line chart of a 105 call value at expiration: zero up to $105, then rising one for one.', x: { min: 85, max: 125, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', label: 'Call value per share', zero: true }, series: [{ name: '105 call value', tone: 'call', points: xsS.map((x) => [x, Math.max(x - 105, 0)]).concat([[125, 20]]) }], marks: [{ x: 105, label: 'Strike $105' }] }
+```
+
 
 ## Drawing a long call, step by step
 
@@ -56,6 +73,11 @@ You buy one December 105 call at the ask, {{ usd(prem) }}, paying {{ usd(prem * 
 **Step 5: read the extremes.** The worst case is the flat part, a loss of {{ usd(prem * 100) }}. The best case is unlimited, because the line keeps rising.
 :::
 
+```figure ladder
+{ caption: `The same call as zones on a price line: below the strike you lose all ${usd(prem * 100)}, between the strike and the break-even you lose part of it, above ${usd(be)} you profit.`, alt: `Price ladder for the December 105 call: full loss below $105, partial loss from $105 to ${usd(be)}, profit above.`, min: 95, max: 115, points: [{ x: 100, label: 'ACME today', tone: 'muted' }, { x: 105, label: 'Strike', tone: 'call' }, { x: be, label: 'Break-even', tone: 'ink' }], zones: [{ to: 105, label: 'Lose the premium', tone: 'loss' }, { from: 105, to: be, label: 'Lose part', tone: 'warn' }, { from: be, label: 'Profit', tone: 'gain' }] }
+```
+
+
 That is the "hockey stick" shape you will see constantly: flat, then a kink at the strike, then a straight slope.
 
 ## The rules that make any diagram easy
@@ -67,6 +89,11 @@ These hold for every position made of options and stock, at expiration:
 3. **Quantities scale everything.** Two contracts double every P&L number on the vertical axis but leave the break-even where it is.
 4. **The ends tell you the risk.** If the line still slopes upward on the far right, profit is unlimited; if it slopes downward there, loss is unlimited. On the far left the stock can only fall to zero, so losses there are always finite.
 
+```figure payoff
+{ caption: 'Rule 1 in action: long the December 100 call and short the 110 call. The line bends only at the two strikes, rises $100 per dollar between them, and is flat outside them.', alt: 'Payoff diagram of a 100/110 call spread: flat loss below $100, rising between $100 and $110, flat profit above $110.', legs: spreadLegs, range: [85, 125], marks: [{ x: 110, label: 'Strike $110' }] }
+```
+
+
 :::example Drawing a long put
 You buy one December 95 put at {{ usd(pp) }}, paying {{ usd(pp * 100) }}.
 
@@ -75,6 +102,11 @@ You buy one December 95 put at {{ usd(pp) }}, paying {{ usd(pp * 100) }}.
 - It crosses zero at \(95 - {{ num(pp) }} = {{ num(pbe) }}\): below **{{ usd(pbe) }}** you profit.
 - The best case is ACME at zero: {{ usd(ps.maxProfit) }}. The worst case is the flat part, {{ usd(-ps.maxLoss) }}.
 :::
+
+```figure ladder
+{ caption: `A put turns the zones around: the profit zone is below the break-even, ${usd(pbe)}.`, alt: `Price ladder for the December 95 put: profit below ${usd(pbe)}, partial loss up to $95, full loss above.`, min: 85, max: 105, points: [{ x: pbe, label: 'Break-even', tone: 'ink' }, { x: 95, label: 'Strike', tone: 'put' }, { x: 100, label: 'ACME today', tone: 'muted' }], zones: [{ to: pbe, label: 'Profit', tone: 'gain' }, { from: pbe, to: 95, label: 'Lose part', tone: 'warn' }, { from: 95, label: 'Lose the premium', tone: 'loss' }] }
+```
+
 
 ## Try it
 
@@ -87,7 +119,6 @@ The position builder below draws the December 105 call. The solid line is the P&
 :::warning A diagram is only as good as its premium
 The diagram depends on what you actually paid. If you buy at the ask instead of the mid, the whole line shifts down by the difference and the break-even moves away from you. Always draw with the price you will really get, and remember the diagram shows expiration only: before then the position is worth something different.
 :::
-
 :::key
 A payoff diagram plots your profit or loss at expiration against the stock price. Option P&L lines are straight except for a kink at each strike, so you can draw any position by computing P&L at the strikes and one point beyond them on each side. Read off the break-even where the line crosses zero, and the best and worst cases from the flat parts and the far ends.
 :::

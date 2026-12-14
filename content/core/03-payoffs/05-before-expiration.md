@@ -19,6 +19,7 @@ const tbl = [head, sep, body].join('\n');
 const p = row(95).put;
 const sp = [{ kind: 'put', qty: -1, strike: 95, premium: p.bid, dte: 30, iv: p.iv }];
 const spAt = (s, d) => payoff.pnlAt(sp, s, d, env);
+const g = (a, b, st = 0.5) => Array.from({ length: Math.round((b - a) / st) + 1 }, (_, i) => a + i * st);
 ```
 
 A payoff diagram shows what happens on expiration day. But you will close most positions before then, and on every day until expiration the market values your options at more than (or, for writers, differently from) their intrinsic value. The value before expiration is a smooth curve that sits on or above the hockey stick for a long option, and it sinks toward the hockey stick as time passes. Knowing roughly where that curve is tells you what you could close the position for today.
@@ -33,6 +34,11 @@ Before expiration, an option is worth its intrinsic value plus its extrinsic val
 
 As expiration approaches, extrinsic value drains away and the curve flattens onto the hockey stick. On expiration day they are the same line.
 
+```figure line
+{ caption: 'The December 100 call valued on four days with ACME and volatility unchanged. Each curve sits lower than the last, and on day 30 it is the hockey stick itself.', alt: 'Four P&L curves for the call at 0, 10, 20 and 30 days passed, sinking onto the expiration line.', x: { min: 85, max: 115, fmt: 'strike', label: 'ACME price' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Today', tone: 's4', points: g(85, 115).map((x) => [x, at(x, 0)]) }, { name: 'Day 10', tone: 's3', points: g(85, 115).map((x) => [x, at(x, 10)]) }, { name: 'Day 20', tone: 'call', points: g(85, 115).map((x) => [x, at(x, 20)]) }, { name: 'Day 30 (expiration)', tone: 'accent', points: g(85, 115).map((x) => [x, at(x, 30)]) }] }
+```
+
+
 :::example The December 100 call, day by day
 You buy one December 100 call at the ask, {{ usd(c.ask) }}. Here is your P&L if you closed the position at the option's fair value on different days and at different ACME prices, with implied volatility unchanged:
 
@@ -44,8 +50,18 @@ Read down the columns:
 - At $110 you are well in profit on every day, and less so as time passes ({{ signedUsd(at(110, 0), 0) }} if it happened today, {{ signedUsd(at(110, 30), 0) }} at expiration), because the extrinsic value on top of the $10 of intrinsic value shrinks.
 - At $95, today, the call is still worth a good deal and the loss is only {{ usd(-at(95, 0), 0) }}. Leave it there for the whole month and the loss is total.
 
+```figure compare
+{ caption: `With ACME parked at $100, the loss grows faster as expiration approaches: ${signedUsd(at(100, 10), 0)} after 10 days, ${signedUsd(at(100, 20), 0)} after 20, ${signedUsd(at(100, 30), 0)} at expiration.`, alt: 'Bar chart of the call P&L at ACME $100 after 0, 10, 20 and 30 days, each bar more negative.', series: [{ name: 'December 100 call at ACME $100', tone: 'call' }], groups: [0, 10, 20, 30].map((d) => ({ label: d ? `Day ${d}` : 'Today', values: [at(100, d)] })) }
+```
+
+
 Look at the first row, at $100. Even with nothing changed, the position shows {{ signedUsd(at(100, 0), 0) }} the moment you buy it. That is the difference between the {{ usd(c.ask) }} ask you paid and the option's fair value of {{ usd(c.theo) }}: half the bid-ask spread, from [Bid, ask, mid and last](#core-02-bid-ask-and-spread).
 :::
+
+```figure ladder
+{ caption: `You buy at the ask, ${usd(c.ask)}, but the option is worth about ${usd(c.theo)}: half the spread is lost the moment the trade fills.`, alt: 'Price ladder for the call quote: bid, fair value and ask, with the gap between fair value and ask shaded as an immediate loss.', min: c.bid - 0.1, max: c.ask + 0.1, fmt: 'usd', points: [{ x: c.bid, label: 'Bid', tone: 'muted' }, { x: c.theo, label: 'Fair value', tone: 'ink' }, { x: c.ask, label: 'You pay the ask', tone: 'call' }], zones: [{ from: c.theo, to: c.ask, label: 'Lost at entry', tone: 'loss' }] }
+```
+
 
 ## What moves the curve
 
@@ -55,6 +71,11 @@ Three things shift the curve, and each gets its own Module later:
 - **Time** lowers the curve toward the hockey stick, slowly at first and fastest in the last weeks. That rate is theta.
 - **Implied volatility** raises or lowers the whole curve at once. If the market starts pricing more movement, every option gets more extrinsic value. With ACME unchanged at $100 and implied volatility five points higher, your call would show {{ signedUsd(at(100, 0, { ivShift: 0.05 }), 0) }} today instead of {{ signedUsd(at(100, 0), 0) }}. [Implied volatility](#core-06) explains why this happens and why it can also go sharply the other way.
 
+```figure line
+{ caption: 'Implied volatility moves the whole curve at once. The dashed expiration line does not move; only the value before expiration does.', alt: 'Three P&L curves for the call today at implied volatility minus five, unchanged and plus five points, above a fixed expiration line.', x: { min: 85, max: 115, fmt: 'strike', label: 'ACME price' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Implied vol +5 points', tone: 'gain', points: g(85, 115).map((x) => [x, at(x, 0, { ivShift: 0.05 })]) }, { name: 'Unchanged', tone: 's4', points: g(85, 115).map((x) => [x, at(x, 0)]) }, { name: 'Implied vol −5 points', tone: 'loss', points: g(85, 115).map((x) => [x, at(x, 0, { ivShift: -0.05 })]) }, { name: 'At expiration', tone: 'accent', dash: true, points: g(85, 115).map((x) => [x, at(x, 30)]) }] }
+```
+
+
 For a long option, the curve before expiration always sits at or above the expiration line, because extrinsic value is never negative for the holder of an American option. For a short option it is the mirror image: the curve sits at or below the expiration line, and the writer's profit grows as time passes and the curve rises to meet the hockey stick.
 
 :::example The short December 95 put over time
@@ -62,6 +83,11 @@ You sell the December 95 put at {{ usd(p.bid) }}. If ACME stays at $100, your P&
 
 If ACME drops to $92 tomorrow, the put's P&L is {{ signedUsd(spAt(92, 1), 0) }}, much worse than the expiration diagram's {{ signedUsd(spAt(92, 30), 0) }} at the same price, because the put now has both intrinsic value and plenty of extrinsic value left. A writer feels a sharp move immediately, before time has had a chance to help.
 :::
+
+```figure line
+{ caption: `The short put tomorrow (dashed) sits below its expiration line: at $92 it shows ${signedUsd(spAt(92, 1), 0)} against ${signedUsd(spAt(92, 30), 0)} at expiration.`, alt: 'Two P&L curves for the short 95 put: tomorrow, below, and at expiration.', x: { min: 80, max: 110, fmt: 'strike', label: 'ACME price' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'At expiration', tone: 'accent', points: g(80, 110).map((x) => [x, spAt(x, 30)]) }, { name: 'Tomorrow', tone: 'loss', dash: true, points: g(80, 110).map((x) => [x, spAt(x, 1)]) }], marks: [{ x: 92, label: 'ACME drops to $92' }] }
+```
+
 
 :::warning Do not manage a position with the expiration diagram alone
 The expiration diagram tells you where you end up if you hold to the last day. It does not tell you what the position is worth now. A long option that looks "safe until the break-even" is losing value every day the stock does not move, and a short option that looks "fine until the strike" can show a large loss well before the strike is reached. Check the current value, not just the hockey stick.

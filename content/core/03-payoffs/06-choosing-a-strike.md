@@ -19,6 +19,7 @@ const tbl2 = ks.map((k) => `| ${k} | ` + outs.map((s) => pct(ret(k, s), 0)).join
 const pk = [90, 95, 100];
 const pLegs = (k) => [{ kind: 'put', qty: 1, strike: k, premium: row(k).put.ask }];
 const pret = (k, s) => payoff.pnlAtExpiry(pLegs(k), s) / (row(k).put.ask * 100);
+const g = (a, b, st = 0.5) => Array.from({ length: Math.round((b - a) / st) + 1 }, (_, i) => a + i * st);
 ```
 
 Once you know the direction and the expiration, the strike is the last and most consequential choice. The same view on ACME can be expressed with a call that costs ten dollars or one that costs twenty cents, and those two trades behave nothing alike. There is no best strike in general. There is only the strike that best fits how far you expect the stock to move, how soon, and how much you can afford to be wrong.
@@ -33,12 +34,22 @@ You expect ACME, now $100, to rise over the next month. Here are the December ca
 
 The "implied chance" column is the probability, implied by option prices, that ACME finishes above each break-even at expiration. It is not a forecast, but it is the market's consensus, and it is the right yardstick for comparing strikes.
 
+```figure ladder
+{ caption: `Each call's break-even on one price line, labelled by strike. The cheapest call, the 110, needs ACME above ${usd(be(110))}; the 90 call needs only ${usd(be(90))}.`, alt: 'Price ladder with ACME at $100 and the break-evens of the 90, 95, 100, 105 and 110 calls spread to the right.', min: 98, max: 112, points: [{ x: 100, label: 'ACME', tone: 'muted' }].concat(ks.map((k) => ({ x: be(k), label: `${k}:`, tone: "call" }))) }
+```
+
+
 The pattern is clear. Moving from in the money to out of the money:
 
 - **cost** falls steeply, from {{ usd(cost(90), 0) }} to {{ usd(cost(110), 0) }};
 - **break-even** rises, from {{ usd(be(90)) }} to {{ usd(be(110)) }};
 - **the chance of profit** falls, from about {{ pct(pAbove(be(90)), 0) }} to about {{ pct(pAbove(be(110)), 0) }};
 - **delta** falls: the in-the-money call moves almost like the stock, the out-of-the-money call barely moves until ACME gets close.
+
+```figure compare
+{ caption: 'The market-implied chance that each December call finishes above its break-even falls as the strike rises.', alt: 'Bar chart of the implied chance of profit for the 90 to 110 calls, falling from left to right.', fmt: 'pct', axisFmt: 'pct', series: [{ name: 'Implied chance above break-even', tone: 'call' }], groups: ks.map((k) => ({ label: `${k} call`, values: [pAbove(be(k))] })) }
+```
+
 
 ## Returns at expiration
 
@@ -57,6 +68,11 @@ The other side of the trade-off appears in the percentage returns. Each column i
 
 Out-of-the-money calls pay the most when they pay at all, and pay nothing in most outcomes. In-the-money calls pay something in many more outcomes but never spectacularly. Every strike is the right choice for some outcome and the wrong one for others.
 
+```figure line
+{ caption: 'Return on the premium at expiration for three strikes. The 110 call is the worst choice up to about $112 and by far the best on a big rally; the 90 call is the steadiest.', alt: 'Three return lines for the 90, 100 and 110 calls against ACME price at expiration, crossing each other.', x: { min: 90, max: 125, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'pct', label: 'Return on premium', zero: true }, series: [{ name: '90 call', tone: 'call', points: g(90, 125).map((x) => [x, ret(90, x)]) }, { name: '100 call', tone: 's3', points: g(90, 125).map((x) => [x, ret(100, x)]) }, { name: '110 call', tone: 's4', points: g(90, 125).map((x) => [x, ret(110, x)]) }] }
+```
+
+
 ## Choosing: start from the move you expect
 
 The practical method is to name the move you expect, then look across the strikes at that price.
@@ -65,6 +81,11 @@ The practical method is to name the move you expect, then look across the strike
 2. **Do not buy the strike at your target.** A call struck at your target is worth nothing if the target is hit exactly. The 110 call needs ACME *above* $110 by more than its premium. The best returns at a target come from strikes somewhat below it.
 3. **Check the miss.** Look at the column for a smaller move than you expect. If ACME gets only halfway, to $105, the 105 call loses its whole premium while the 95 call still makes {{ pct(ret(95, 105), 0) }}. How much do you want to be paid for being right versus protected for being partly right?
 4. **Check liquidity and size.** Cheap strikes have wider spreads in percentage terms. And because a cheap option makes it easy to buy many contracts, size by shares of exposure, not by dollars.
+
+```figure compare
+{ caption: 'Returns if you hit a $110 target, and if ACME gets only halfway, to $105. The 110 call loses everything at its own target; strikes below the target do best there and still pay at the halfway point.', alt: 'Grouped bars of returns for each call strike at ACME $105 and $110.', fmt: 'pct', axisFmt: 'pct', series: [{ name: 'ACME at $105 (halfway)', tone: 's3' }, { name: 'ACME at $110 (target)', tone: 'call' }], groups: ks.map((k) => ({ label: `${k} call`, values: [ret(k, 105), ret(k, 110)] })) }
+```
+
 
 :::practice How traders think about strikes
 Many traders choose by delta rather than by price. A call with a delta around 0.70 to 0.80 is a stock substitute: most of the move, much less capital, and a modest amount of time value at risk. A delta near 0.50 is a balanced directional bet. Deltas of 0.20 to 0.30 and below are bets on a large move, sized small because most of them expire worthless. [The Greeks in practice](#core-05) explains why delta works as a shorthand for all of this.
@@ -77,6 +98,11 @@ Puts mirror calls. For a bearish view, an in-the-money put (strike above the sto
 :::example Three December puts on a fall to $90
 If ACME falls to $90 by expiration: the 100 put, bought at {{ usd(row(100).put.ask) }}, returns {{ pct(pret(100, 90), 0) }}; the 95 put, at {{ usd(row(95).put.ask) }}, returns {{ pct(pret(95, 90), 0) }}; the 90 put, at {{ usd(row(90).put.ask) }}, **loses everything**, because $90 is exactly its strike. On a fall to $85, the 90 put returns {{ pct(pret(90, 85), 0) }} and the 100 put {{ pct(pret(100, 85), 0) }}.
 :::
+
+```figure compare
+{ caption: 'The put version of the same trade-off: on a fall to $90 the 90 put loses everything, while on a fall to $85 it returns the most.', alt: 'Grouped bars of returns for the 90, 95 and 100 puts at ACME $90 and $85.', fmt: 'pct', axisFmt: 'pct', series: [{ name: 'ACME falls to $90', tone: 's3' }, { name: 'ACME falls to $85', tone: 'put' }], groups: pk.map((k) => ({ label: `${k} put`, values: [pret(k, 90), pret(k, 85)] })) }
+```
+
 
 ## Try it
 

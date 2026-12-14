@@ -8,6 +8,7 @@ import { Marked } from 'marked';
 import katex from 'katex';
 import YAML from 'yaml';
 import * as lib from '../src/lib/index.js';
+import { renderFigure, FIGURE_KINDS } from './figures.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CONTENT = path.join(ROOT, 'content');
@@ -135,12 +136,19 @@ function compileLesson(file, id, glossary) {
     toolSrc.push({ name, cfg: cfg.trim() || '{}' });
     return `TOOLTOKEN${toolSrc.length - 1}X`;
   });
+  // 2b. figure blocks
+  const figSrc = [];
+  body = body.replace(/^```figure[ \t]+([\w-]+)[ \t]*\n([\s\S]*?)^```\s*$/gm, (_, kind, cfg) => {
+    if (!FIGURE_KINDS.includes(kind)) fail(where, `unknown figure kind "${kind}" (known: ${FIGURE_KINDS.join(', ')})`);
+    figSrc.push({ kind, cfg: cfg.trim() || '{}' });
+    return `FIGTOKEN${figSrc.length - 1}X`;
+  });
   // 3. evaluate {{ expr }} and tool configs in one scope with the calc code
   const exprs = [];
   body.replace(/\{\{([\s\S]+?)\}\}/g, (_, e) => { exprs.push(e.trim()); return ''; });
-  let values = [], toolConfigs = [];
+  let values = [], toolConfigs = [], figConfigs = [];
   try {
-    const fn = new Function(...LIB_NAMES, `"use strict";\n${calc.join('\n')}\nreturn {\n e: [${exprs.map((e) => `() => (${e})`).join(',\n')}],\n t: [${toolSrc.map((t) => `() => (${t.cfg})`).join(',\n')}] };`);
+    const fn = new Function(...LIB_NAMES, `"use strict";\n${calc.join('\n')}\nreturn {\n e: [${exprs.map((e) => `() => (${e})`).join(',\n')}],\n t: [${toolSrc.map((t) => `() => (${t.cfg})`).join(',\n')}],\n f: [${figSrc.map((t) => `() => (${t.cfg})`).join(',\n')}] };`);
     const out = fn(...LIB_VALUES);
     values = out.e.map((f, i) => {
       try {
@@ -149,6 +157,9 @@ function compileLesson(file, id, glossary) {
         if (v === undefined || v === null || (typeof v === 'number' && !Number.isFinite(v))) fail(where, `{{ ${exprs[i]} }} returned ${v}`);
         return String(v);
       } catch (e) { fail(where, `{{ ${exprs[i]} }} threw: ${e.message}`); return '??'; }
+    });
+    figConfigs = out.f.map((f, i) => {
+      try { return f(); } catch (e) { fail(where, `figure ${figSrc[i].kind} config threw: ${e.message}`); return null; }
     });
     toolConfigs = out.t.map((f, i) => {
       try { return JSON.parse(JSON.stringify(f())); } catch (e) { fail(where, `tool ${toolSrc[i].name} config threw: ${e.message}`); return {}; }
@@ -210,8 +221,17 @@ function compileLesson(file, id, glossary) {
   if (kind === 'lesson' && (quiz.length < 3 || quiz.length > 5)) fail(where, `a lesson needs 3–5 quiz questions (has ${quiz.length})`);
   if (kind === 'scenario' && scenarios.length === 0) fail(where, 'a scenario lesson needs a ```scenario block');
 
+  // A Figure right before a Tool usually repeats it.
+  for (const m of body.matchAll(/FIGTOKEN(\d+)X\s*TOOLTOKEN\d+X/g)) {
+    if (!figConfigs[+m[1]]?.withTool) fail(where, `figure ${figSrc[+m[1]].kind} sits directly before a Tool; remove it, or set withTool: true if it shows something the Tool cannot`);
+  }
   // 5. markdown
   let html = render(body);
+  html = html.replace(/(<p>)?FIGTOKEN(\d+)X(<\/p>)?/g, (_, a, i) => {
+    const f = figSrc[+i], cfg = figConfigs[+i];
+    if (!cfg) return '';
+    try { return renderFigure(f.kind, cfg, (c) => render(c, { inline: true })); } catch (e) { fail(where, `figure ${f.kind}: ${e.message}`); return ''; }
+  });
   html = html.replace(/(<p>)?TOOLTOKEN(\d+)X(<\/p>)?/g, (_, a, i) => {
     const t = toolSrc[+i];
     const cfg = JSON.stringify(toolConfigs[+i] || {}).replace(/&/g, '&amp;').replace(/'/g, '&#39;').replace(/</g, '&lt;');
@@ -221,11 +241,12 @@ function compileLesson(file, id, glossary) {
   html = html.replace(/<h2>(.*?)<\/h2>/g, (_, t) => `<h2 id="${id}--${slugify(t.replace(/<[^>]+>/g, ''))}">${t}</h2>`);
   if (/\{\{|\}\}|```/.test(html)) fail(where, 'leftover {{ }} or ``` in output');
 
+  const figures = figSrc.length;
   const words = body.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
   const links = [...html.matchAll(/href="#([a-z0-9-]+)"/g)].map((m) => m[1]).filter((h) => h !== 'glossary');
   return {
     id, kind, title: meta.title, summary: meta.summary,
-    minutes: Math.max(3, Math.round(words / 200 + quiz.length * 0.75 + toolSrc.length * 2)),
+    minutes: Math.max(3, Math.round(words / 200 + quiz.length * 0.75 + toolSrc.length * 2 + figures * 0.25)),
     html, quiz, scenarios, links, where,
     text: (meta.title + ' ' + body).replace(/<[^>]+>|[#*_`>|\\]/g, ' ').replace(/\s+/g, ' ').slice(0, 20000),
   };

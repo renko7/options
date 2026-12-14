@@ -428,3 +428,121 @@ table.chain { border-collapse: collapse; width: 100%; font-family: var(--font-mo
 .tools-page { max-width: 1040px; margin: 0 auto; }
 .tool-page { max-width: 1040px; margin: 0 auto; }
 .disclaimer { font-size: 12.5px; color: var(--muted); max-width: 80ch; }
+
+/* ---------- Figures (static, build-time SVG) ---------- */
+.fig { margin: 1.5em 0 1.8em; max-width: 720px !important; }
+.fig-scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 10px 6px; }
+.fig svg { display: block; width: 100%; min-width: 460px; height: auto; }
+.fig figcaption { font-family: var(--font-ui); font-size: 13.5px; line-height: 1.5; color: var(--ink-2); margin-top: 8px; max-width: 68ch; }
+.fig text { font-family: var(--font-ui); font-size: 12.5px; fill: var(--ink-2); }
+.fig .tk, .fig .al, .fig .dt { fill: var(--muted); font-size: 12px; }
+.fig .dt { font-family: var(--font-mono); font-size: 11px; }
+.fig .grid { stroke: var(--chart-grid); stroke-width: 1; }
+.fig .axis { stroke: var(--chart-axis); stroke-width: 1; }
+.fig .axis-strong { stroke: var(--line-strong); stroke-width: 2; }
+.fig .zero { stroke: var(--line-strong); stroke-width: 1.25; }
+.fig .ln { fill: none; stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; }
+.fig .dash { stroke-dasharray: 6 5; }
+.fig line.dash, .fig line[class^="st-"] { stroke-width: 2.25; }
+.fig .wash-gain { fill: var(--gain-wash); }
+.fig .wash-loss { fill: var(--loss-wash); }
+.fig .mark { stroke: var(--ink-2); stroke-width: 1; stroke-dasharray: 3 3; }
+.fig .ml, .fig .dl, .fig .pl, .fig .tl, .fig .vl, .fig .sl, .fig .el { fill: var(--ink); font-weight: 600; }
+.fig .dl, .fig .vl, .fig .tl { font-family: var(--font-mono); font-size: 12px; }
+.fig .lg, .fig .gl, .fig .bl { fill: var(--ink-2); }
+.fig .bl { font-weight: 600; fill: var(--ink); }
+.fig .dot { stroke: var(--surface); stroke-width: 2; }
+.fig .leader { stroke: var(--line-strong); stroke-width: 1; }
+.fig .span { fill: none; stroke: var(--ink-2); stroke-width: 1.25; }
+.fig .zl { font-size: 12px; font-weight: 600; }
+.fig .zone-neutral { fill: var(--surface-2); }
+.fig .zt-neutral { fill: var(--ink-2); }
+.fig .box { stroke-width: 1.5; fill: var(--bg); }
+.fig .bx { fill: var(--ink); font-weight: 650; font-size: 13px; }
+.fig .bs { fill: var(--ink-2); font-size: 11.5px; }
+.fig .arrow { stroke: var(--ink-2); stroke-width: 1.5; fill: none; }
+.fig .ahead { fill: var(--ink-2); }
+.fig .el { font-size: 11.5px; fill: var(--ink-2); font-weight: 500; }
+.fig .in { font-size: 12px; font-weight: 600; }
+.fig .st-call { stroke: var(--call); }
+.fig .fi-call { fill: var(--call); }
+.fig .tick-call { stroke: var(--call); stroke-width: 2.5; }
+.fig .pt-call { fill: var(--call); }
+.fig .zone-call { fill: color-mix(in srgb, var(--call) 18%, transparent); }
+.fig .zt-call { fill: var(--call); }
+.fig .box-call { stroke: var(--call); }
+.fig .in-call { fill: #ffffff; }
+.fig .st-put { stroke: var(--put); }
+.fig .fi-put { fill: var(--put); }
+.fig .tick-put { stroke: var(--put); stroke-width: 2.5; }
+.fig .pt-put { fill: var(--put); }
+.fig .zone-put { fill: color-mix(in srgb, var(--put) 18%, transparent); }
+.fig .zt-put { fill: var(--put); }
+.fig .box-put { stroke: var(--put); }
+.fig .in-put { fill: #ffffff; }
+.fig .st-accent { stroke: var(--accent); }
+.fig .fi-accent { fill: var(--accent); }
+.fig .tick-accent { stroke: var(--accent); stroke-width: 2.5; }
+.fig .pt-accent { fill: var(--accent); }
+.fig .zone-accent { fill: color-mix(in srgb, var(--accent) 18%, transparent); }
+.fig .zt-accent { fill: var(--accent); }
+.fig .box-accent { stroke: var(--accent); }
+.fig .in-accent { fill: var(--accent-ink); }
+.fig .st-gain { stroke: var(--gain); }
+.fig .fi-gain { fill: var(--gain); }
+.fig .tick-gain { stroke: var(--gain); stroke-width: 2.5; }
+.fig .pt-gain { fill: var(--gain); }
+.fig .zone-gain { fill: color-mix(in srgb, var(--gain) 18%, transparent); }
+.fig .zt-gain { fill: var(--gain); }
+.fig .box-gain { stroke: var(--gain); }
+.fig .in-gain { fill: #ffffff; }
+.fig .st-loss { stroke: var(--loss); }
+.fig .fi-loss { fill: var(--loss); }
+.fig .tick-loss { stroke: var(--loss); stroke-width: 2.5; }
+.fig .pt-loss { fill: var(--loss); }
+.fig .zone-loss { fill: color-mix(in srgb, var(--loss) 18%, transparent); }
+.fig .zt-loss { fill: var(--loss); }
+.fig .box-loss { stroke: var(--loss); }
+.fig .in-loss { fill: #ffffff; }
+.fig .st-ink { stroke: var(--ink); }
+.fig .fi-ink { fill: var(--ink); }
+.fig .tick-ink { stroke: var(--ink); stroke-width: 2.5; }
+.fig .pt-ink { fill: var(--ink); }
+.fig .zone-ink { fill: color-mix(in srgb, var(--ink) 18%, transparent); }
+.fig .zt-ink { fill: var(--ink); }
+.fig .box-ink { stroke: var(--ink); }
+.fig .in-ink { fill: var(--bg); }
+.fig .st-muted { stroke: var(--muted); }
+.fig .fi-muted { fill: var(--muted); }
+.fig .tick-muted { stroke: var(--muted); stroke-width: 2.5; }
+.fig .pt-muted { fill: var(--muted); }
+.fig .zone-muted { fill: color-mix(in srgb, var(--muted) 18%, transparent); }
+.fig .zt-muted { fill: var(--muted); }
+.fig .box-muted { stroke: var(--muted); }
+.fig .in-muted { fill: var(--bg); }
+.fig .st-s3 { stroke: var(--series-3); }
+.fig .fi-s3 { fill: var(--series-3); }
+.fig .tick-s3 { stroke: var(--series-3); stroke-width: 2.5; }
+.fig .pt-s3 { fill: var(--series-3); }
+.fig .zone-s3 { fill: color-mix(in srgb, var(--series-3) 18%, transparent); }
+.fig .zt-s3 { fill: var(--series-3); }
+.fig .box-s3 { stroke: var(--series-3); }
+.fig .in-s3 { fill: #ffffff; }
+.fig .st-s4 { stroke: var(--series-4); }
+.fig .fi-s4 { fill: var(--series-4); }
+.fig .tick-s4 { stroke: var(--series-4); stroke-width: 2.5; }
+.fig .pt-s4 { fill: var(--series-4); }
+.fig .zone-s4 { fill: color-mix(in srgb, var(--series-4) 18%, transparent); }
+.fig .zt-s4 { fill: var(--series-4); }
+.fig .box-s4 { stroke: var(--series-4); }
+.fig .in-s4 { fill: #ffffff; }
+.fig .st-warn { stroke: var(--warn); }
+.fig .fi-warn { fill: var(--warn); }
+.fig .tick-warn { stroke: var(--warn); stroke-width: 2.5; }
+.fig .pt-warn { fill: var(--warn); }
+.fig .zone-warn { fill: color-mix(in srgb, var(--warn) 18%, transparent); }
+.fig .zt-warn { fill: var(--warn); }
+.fig .box-warn { stroke: var(--warn); }
+.fig .in-warn { fill: #14191b; }
+.fig .pt-ink, .fig .pt-muted { fill: var(--ink); }
+.fig .box-ink { stroke: var(--line-strong); }

@@ -158,6 +158,29 @@ A ` ```tool <name> ` block holds a JavaScript object literal (evaluated with the
 | `vol-surface` | `underlying`, `view` (`'smile'`, `'term'`, `'svi'`) |
 | `varswap` | `dte`, `strikeStep`, `skew` |
 
+### Figures
+
+A Figure is a static diagram placed right after the paragraph whose idea it shows (see `Figure` in CONTEXT.md). Add one after each paragraph that explains a mechanism, a number or a comparison, typically 5 to 8 per Lesson; transitional paragraphs, lists that restate a table, and Quiz text get none. Every Figure must say something its paragraph cannot say as quickly in words. `content/core/03-payoffs` is the reference Module.
+
+A ` ```figure <kind> ` block holds a JavaScript object literal evaluated in the `calc` scope, like a Tool block. Every Figure needs:
+
+- `caption`: one or two sentences that state what the picture shows, with its key numbers (use a template literal: `` caption: `Below $80 the call stops losing ${usd(cost)}.` ``);
+- `alt`: a plain description for screen readers.
+
+The build refuses a Figure without either, and a Figure placed directly before a Tool (the Tool is already the picture) unless you set `withTool: true` because the Figure shows something the Tool cannot. Never type a computed number into a Figure; compute it in `calc`.
+
+| Kind | Use it for | Config |
+|---|---|---|
+| `payoff` | P&L of a position across prices | `legs` (as for the position builder), `range: [lo, hi]`, optional `today: true` or a number of days passed (adds the before-expiration curve), `spot` (or `false`), `marks: [{x, label}]`, `dots: [{x, y, label, tone}]`, `underlying` |
+| `line` | anything plotted against price, time or strike | `x: {min, max, fmt, label}`, `y: {fmt, label, zero}`, `series: [{name, tone, dash, points: [[x, y]…]}]` (up to 4), `marks`, `dots` |
+| `ladder` | where prices sit on one line (spot, strikes, break-evens) and the zones between them | `min`, `max`, `fmt`, `points: [{x, label, tone, hideValue}]`, `zones: [{from, to, label, tone}]` |
+| `stack` | a whole split into parts (intrinsic and extrinsic, cost components, probabilities) | `bars: [{label, parts: [{label, value, tone}], total}]`, `fmt` |
+| `timeline` | dates and events | `start`, `end` (ISO dates), `events: [{date, label, tone}]`, `spans: [{from, to, label}]` |
+| `flow` | a process or a chain of cause and effect | `steps: [{label, sub, tone}]`, `perRow`, `edges` (labels between steps) |
+| `compare` | a few alternatives side by side (signed values allowed) | `series: [{name, tone}]`, `groups: [{label, values: […]}]`, `fmt`, `axisFmt` |
+
+Formats (`fmt`, `axisFmt`, `x.fmt`, `y.fmt`): `usd`, `usd0`, `signed`, `strike`, `pct`, `pct1`, `num`, `num0`, `int`, `days`, `index`. Tones: `call` (always calls), `put` (always puts), `accent`, `gain`, `loss`, `ink`, `muted`, `s3`, `s4`, `warn`. Use `gain`/`loss` only for profit and loss, never as a series colour.
+
 ### Quiz
 
 At the end of every Lesson. 3–5 questions; 3–4 choices each; `answer` is the 0-based index of the right choice. Every explanation says why the right answer is right *and* why the tempting wrong answer is wrong. Prefer questions that make the Learner compute or decide, not recall a definition. Use `{{ }}` for numbers. **Always write text fields as YAML block scalars (`>-`)** so that `[[links]]`, colons and backslashes are safe.

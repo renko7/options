@@ -35,6 +35,10 @@ This Scenario follows one directional trade from the choice of strike to the fin
 { title: 'ACME December calls: compare strikes', legs: [{ kind: 'call', qty: 2, strike: 100, premium: ask(100), dte: 30, iv: row(100).call.iv }], range: [85, 125] }
 ```
 
+```figure timeline
+{ caption: `The trade's calendar: you buy today, the launch is on Dec 3, your second decision comes on ${longDate(expiryDate(20)).replace(', 2026', '')} with ten days left, ACME goes ex-dividend on ${longDate(ACME_EX_DIVIDEND).replace(', 2026', '')}, and the calls expire on ${longDate(expiryDate(30)).replace(', 2026', '')}.`, alt: 'Timeline from November 18 to December 18 with the launch, a decision day, the ex-dividend date and expiration marked.', start: TODAY, end: expiryDate(30), events: [{ date: TODAY, label: 'Buy the calls' }, { date: '2026-12-03', label: 'Product launch', tone: 's4' }, { date: expiryDate(20), label: 'Decision 2', tone: 'accent' }, { date: ACME_EX_DIVIDEND, label: 'Ex-dividend', tone: 'put' }, { date: expiryDate(30), label: 'Expiration', tone: 'call' }] }
+```
+
 ```scenario
 setup: >-
   It is {{ longDate(TODAY) }} and ACME is at $100. ACME holds a product launch on December 3, and you expect the stock to trade up to about $110 by the December expiration on {{ longDate(expiryDate(30)) }}. You want exposure to about 200 shares and are willing to lose the premium if you are wrong. The December calls are offered at: 95 strike {{ usd(ask(95)) }}, 100 strike {{ usd(ask(100)) }}, 105 strike {{ usd(ask(105)) }}, 110 strike {{ usd(ask(110)) }}.

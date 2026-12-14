@@ -15,6 +15,10 @@ const ps = payoff.summary(put);
 const short = [{ kind: 'stock', qty: -100, price: 100 }];
 const call3 = [{ kind: 'call', qty: 3, strike: 100, premium: cp }];
 const s3 = payoff.summary(call3);
+const T30 = 30 / 365;
+const pIn = (K) => bs.probITM({ S: 100, K, T: T30, r: RATE, q: ACME.q, sigma: row(100).call.iv, type: 'call' });
+const pWorthless = 1 - pIn(100), pProfit = pIn(cs.breakevens[0]), pPartial = 1 - pWorthless - pProfit;
+const grid = Array.from({ length: 81 }, (_, i) => 80 + i * 0.5);
 const tbl = [80, 90, 100, 110, 120].map((s) => `| $${s} | ${signedUsd(payoff.pnlAtExpiry(put, s))} | ${signedUsd(payoff.pnlAtExpiry(short, s), 0)} |`).join('\n');
 ```
 
@@ -34,11 +38,21 @@ ACME is at $100. You buy one December 100 call at the ask, {{ usd(cp) }}, for {{
 At $110 the call makes {{ signedUsd(payoff.pnlAtExpiry(call, 110)) }}; at $120, {{ signedUsd(payoff.pnlAtExpiry(call, 120)) }}.
 :::
 
+```figure payoff
+{ caption: `The long December 100 call: the loss is fixed at ${usd(cp * 100)} at or below $100, and the gain grows without limit above ${usd(cs.breakevens[0])}.`, alt: `Payoff of a long ACME December 100 call bought for ${usd(cp)}: flat loss below $100, rising above, break-even ${usd(cs.breakevens[0])}.`, legs: call, range: [85, 125] }
+```
+
+
 In general, for a call with strike \(K\) bought for premium \(c\) per share:
 
 \[ \text{break-even} = K + c \qquad \text{max loss} = 100c \qquad \text{max profit unlimited} \]
 
 Buying more contracts scales the dollars but not the break-even. Three of these calls cost {{ usd(cp * 300) }}, lose at most {{ usd(-s3.maxLoss) }}, and still break even at {{ usd(s3.breakevens[0]) }}.
+
+```figure line
+{ caption: `Three contracts make the line three times steeper and the loss three times deeper, but both lines cross zero at the same price, ${usd(cs.breakevens[0])}.`, alt: 'Two payoff lines, one call and three calls, crossing zero at the same break-even.', x: { min: 90, max: 115, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'One call', tone: 'accent', points: grid.filter((x) => x >= 90 && x <= 115).map((x) => [x, payoff.pnlAtExpiry(call, x)]) }, { name: 'Three calls', tone: 'call', dash: true, points: grid.filter((x) => x >= 90 && x <= 115).map((x) => [x, payoff.pnlAtExpiry(call3, x)]) }], dots: [{ x: cs.breakevens[0], y: 0, label: `Break-even ${usd(cs.breakevens[0])}`, below: true, anchor: 'start' }] }
+```
+
 
 The trade-off against owning the shares is the one from [Leverage versus owning the stock](#core-01-leverage): you risk {{ usd(cp * 100) }} instead of {{ usd(10000) }}, but ACME must clear {{ usd(cs.breakevens[0]) }} by {{ longDate(expiryDate(30)) }} rather than just finish above $100 at some point.
 
@@ -55,6 +69,11 @@ You buy one December 100 put at the ask, {{ usd(pp) }}, for {{ usd(pp * 100) }}.
 
 At $90 the put makes {{ signedUsd(payoff.pnlAtExpiry(put, 90)) }}; at $80, {{ signedUsd(payoff.pnlAtExpiry(put, 80)) }}.
 :::
+
+```figure payoff
+{ caption: `Drawn all the way down to zero, the put's profit has a ceiling: ${usd(ps.maxProfit)} if ACME is worthless. The loss is fixed at ${usd(pp * 100)}.`, alt: `Payoff of a long ACME December 100 put from a stock price of $0 to $120, peaking at ${usd(ps.maxProfit)} at zero.`, legs: put, range: [0, 120], dots: [{ x: 0.5, y: ps.maxProfit, label: `Max profit ${usd(ps.maxProfit, 0)}`, below: false, anchor: 'start' }] }
+```
+
 
 For a put with strike \(K\) bought for premium \(p\):
 
@@ -76,11 +95,21 @@ P&L at expiration of the December 100 put bought at {{ usd(pp) }}, and of 100 sh
 On a fall to $90 the short stock makes more, {{ usd(1000) }} against {{ usd(payoff.pnlAtExpiry(put, 90)) }}, because the put has to recover its premium first. On a rise the picture flips: at $120 the short loses {{ usd(2000) }} and keeps losing as ACME climbs, without limit, while the put never loses more than {{ usd(pp * 100) }}.
 :::
 
+```figure line
+{ caption: 'Short stock wins more on a fall; the put loses far less on a rise. Above $100 the short line keeps falling, the put line stops.', alt: 'Two P&L lines: short 100 shares falling without limit as ACME rises, long put flat at a small loss above $100.', x: { min: 80, max: 120, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Long 100 put', tone: 'put', points: grid.map((x) => [x, payoff.pnlAtExpiry(put, x)]) }, { name: 'Short 100 shares', tone: 'ink', dash: true, points: grid.map((x) => [x, payoff.pnlAtExpiry(short, x)]) }] }
+```
+
+
 The short seller also has to borrow the shares (paying a fee that can be high for hard-to-borrow stocks), pays the dividend to the lender, needs a margin account, and can be forced to buy back at a bad moment. The put holder has none of these problems. The price is the premium and the deadline.
 
 :::rule Short selling stock (as of 2026)
 Selling stock short requires a margin account. Under the SEC's Regulation SHO, your broker must have borrowed the shares, arranged to borrow them, or have reasonable grounds to believe they can be borrowed (the "locate") before it accepts a short sale. Separately, under the terms of the stock loan, the short seller owes the lender a payment equal to any dividend paid while the position is open. Buying a put involves none of this; an account approved for buying options is enough.
 :::
+
+```figure flow
+{ caption: 'What a short sale involves from start to finish. Buying a put replaces all of it with one trade and a premium.', alt: 'Flowchart: locate shares, borrow them, sell them, pay dividends and borrow fees while open, buy back and return the shares.', steps: [{ label: 'Broker locates shares', sub: 'Regulation SHO' }, { label: 'Borrow and sell 100 shares', sub: 'margin account' }, { label: 'While open', sub: 'pay dividends and borrow fees', tone: 'loss' }, { label: 'Buy back and return the shares', tone: 'accent' }], perRow: 4 }
+```
+
 
 ## The four basic numbers, compared
 
@@ -93,11 +122,21 @@ Selling stock short requires a margin account. Under the SEC's Regulation SHO, y
 | Max profit | unlimited | (strike − premium) × 100 |
 | December 100 example | {{ usd(cp * 100) }}, breaks even at {{ usd(cs.breakevens[0]) }} | {{ usd(pp * 100) }}, breaks even at {{ usd(ps.breakevens[0]) }} |
 
+```figure ladder
+{ caption: `Side by side, the two break-evens leave a band from ${usd(ps.breakevens[0])} to ${usd(cs.breakevens[0])} where both the call and the put lose money at expiration.`, alt: 'Price ladder: put profits below its break-even, call profits above its break-even, both lose in between.', min: 88, max: 112, points: [{ x: ps.breakevens[0], label: 'Put break-even', tone: 'put' }, { x: 100, label: 'Strike', tone: 'muted' }, { x: cs.breakevens[0], label: 'Call break-even', tone: 'call' }], zones: [{ to: ps.breakevens[0], label: 'Put profits', tone: 'gain' }, { from: ps.breakevens[0], to: cs.breakevens[0], label: 'Both lose', tone: 'loss' }, { from: cs.breakevens[0], label: 'Call profits', tone: 'gain' }] }
+```
+
+
 Both are limited-risk positions: the worst case is losing what you paid. Both need the stock to move, in the right direction, by more than the premium, before expiration. More often than not, they do not: an at-the-money option needs a move of several percent in a month just to break even.
 
 :::warning Limited risk is not low risk
 "You can only lose the premium" is true and often misleading. Losing 100% of the premium is a common outcome for long options, not a rare one. The limit protects you only if the premium is a small part of your account.
 :::
+
+```figure stack
+{ caption: `How the option market itself rates the December 100 call: about ${pct(pWorthless, 0)} odds it expires worthless, ${pct(pPartial, 0)} that it ends between the strike and the break-even, and ${pct(pProfit, 0)} that it ends in profit. These are market-implied (risk-neutral) odds, not a forecast.`, alt: 'Stacked bar of market-implied probabilities for the long call: worthless, partial loss, profit.', fmt: 'pct', bars: [{ label: 'December 100 call', total: '100%', parts: [{ label: 'Worthless', value: pWorthless, tone: 'loss' }, { label: 'Partial loss', value: pPartial, tone: 'warn' }, { label: 'Profit', value: pProfit, tone: 'gain' }] }] }
+```
+
 
 ## Try it
 
