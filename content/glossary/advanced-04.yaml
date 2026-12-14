@@ -1,0 +1,53 @@
+- term: Volatility surface
+  aka: [vol surface, implied volatility surface, IV surface]
+  def: >-
+    Implied volatility as a function of both strike and expiration for one underlying. Desks build it from out-of-the-money option mids, fit a smooth formula to each expiration, check it for arbitrage, and price and mark every option from it.
+  lesson: advanced-04-building-the-surface
+- term: Log-moneyness
+  aka: [forward log-moneyness]
+  def: >-
+    The natural log of a strike divided by its expiration's forward price, \(k = \ln(K/F)\). It is 0 at the forward, negative below it and positive above, and puts strikes from different expirations on a common scale.
+  lesson: advanced-04-building-the-surface
+- term: Total implied variance
+  aka: [total variance]
+  def: >-
+    Implied volatility squared times time to expiration, \(w = \sigma^2 T\): the variance of the log return to expiration that an option's price implies. Together with log-moneyness it is all a Black-Scholes price depends on in forward terms, and at a fixed log-moneyness it must not fall as expiration lengthens.
+  lesson: advanced-04-building-the-surface
+- term: Skew slope
+  aka: [smile slope, ATM skew]
+  def: >-
+    How fast implied volatility changes with strike near the money, quoted as the derivative \(\partial\sigma/\partial k\), as a fixed-moneyness spread such as 90% minus 110%, or as the 25-delta risk reversal. Measured per unit of log-moneyness it falls roughly like \(1/\sqrt{T}\) across expirations.
+  lesson: advanced-04-reading-the-surface
+- term: Butterfly arbitrage
+  aka: [strike arbitrage]
+  def: >-
+    An arbitrage that exists when call prices across strikes are not convex, so that some butterfly spread has a negative price; equivalently, the implied risk-neutral density is negative somewhere. Buying that butterfly pays a credit and can never lose.
+  lesson: advanced-04-no-arbitrage
+- term: Calendar arbitrage
+  def: >-
+    An arbitrage that exists when total implied variance at a fixed log-moneyness falls from one expiration to a later one. Selling the near option and buying a slightly larger amount of the far option at the forward-matched strike pays a credit and can never lose.
+  lesson: advanced-04-no-arbitrage
+- term: SVI
+  aka: [raw SVI, stochastic volatility inspired]
+  def: >-
+    A five-parameter formula for one expiration's total implied variance, \(w(k) = a + b[\rho(k - m) + \sqrt{(k - m)^2 + s^2}]\), with straight-line wings and a smooth, convex bottom. Widely used to fit, interpolate and extrapolate equity smiles, then checked for arbitrage.
+  lesson: advanced-04-svi
+- term: Smile dynamics
+  aka: [spot-vol dynamics]
+  def: >-
+    How a volatility smile moves when the underlying moves. The assumption chosen (sticky strike, sticky delta or local volatility) changes every option's delta, so it is built into every hedge.
+  lesson: advanced-04-smile-dynamics
+- term: Sticky strike
+  def: >-
+    The assumption that each strike keeps its implied volatility when the underlying moves, so the smile stays put and at-the-money volatility rises as the stock falls down a negative skew. It implies the plain Black-Scholes delta.
+  lesson: advanced-04-smile-dynamics
+- term: Sticky delta
+  aka: [sticky moneyness]
+  def: >-
+    The assumption that implied volatility belongs to moneyness (or delta) rather than to the strike, so the smile slides sideways with the underlying and at-the-money volatility does not change. With a negative skew it gives calls a higher delta than Black-Scholes.
+  lesson: advanced-04-smile-dynamics
+- term: Local volatility
+  aka: [local vol, Dupire local volatility]
+  def: >-
+    The volatility a model assigns to each stock price and time so that one diffusion reproduces every option price on the surface, given by Dupire's formula. It exists exactly when the surface is free of butterfly and calendar arbitrage, and it implies that at-the-money volatility moves about twice the skew slope when spot moves.
+  lesson: advanced-04-smile-dynamics

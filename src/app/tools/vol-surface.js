@@ -65,7 +65,8 @@ export function mount(el, cfg) {
     } else {
       const ks = Array.from({ length: 161 }, (_, i) => -0.8 + i * 0.01);
       const check = surface.sviDensityCheck(svi, ks);
-      const mkt = ks.map((k) => [k, smileIV(u, u.spot * Math.exp(k), svi.T)]);
+      const F = bs.forward({ S: u.spot, T: svi.T, r: RATE, q: u.q });
+      const mkt = ks.map((k) => [k, smileIV(u, F * Math.exp(k), svi.T)]);
       chart.update({
         x: { min: -0.8, max: 0.8, fmt: (v) => num(v, 1), label: 'Log-moneyness k = ln(K/F)' },
         y: { fmt: (v) => pct(v, 0), label: 'Implied volatility (30 days)' },

@@ -171,7 +171,8 @@ export function mount(el, cfg) {
     const net = payoff.netPremium(legs);
     st.net.set(net > 0 ? `${usd(net, 0)} debit` : net < 0 ? `${usd(-net, 0)} credit` : usd(0, 0));
     st.maxP.set(Number.isFinite(maxP) ? usd(maxP, 0) + extNote : 'unlimited', 'pos');
-    st.maxL.set(Number.isFinite(maxL) ? usd(maxL, 0) + extNote : 'unlimited', 'neg');
+    if (Number.isFinite(maxL) && maxL >= 0) { st.maxL.node.firstChild.textContent = 'Worst case'; st.maxL.set(signedUsd(maxL, 0) + extNote, 'pos'); }
+    else { st.maxL.node.firstChild.textContent = 'Max loss'; st.maxL.set(Number.isFinite(maxL) ? usd(maxL, 0) + extNote : 'unlimited', 'neg'); }
     st.be.set(bes.length ? bes.map((b) => fmtS(b)).join(' and ') : 'none');
     const pe = payoff.pnlAt(legs, what, md, env), pn = payoff.pnlAt(legs, what, daysPassed, env);
     st.pnlExp.set(signedUsd(pe, 0), signCls(pe));

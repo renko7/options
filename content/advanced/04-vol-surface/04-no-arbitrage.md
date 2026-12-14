@@ -80,7 +80,7 @@ So the portfolio's payoff is never negative, and neither is its price: \( C(K_2)
 { caption: `What a December 100/105 call spread can pay: between $0 and $5 a share. So it must cost between $0 and ${usd(5 * Math.exp(-r * T1), 3)}, five dollars discounted; at the mids it costs ${usd(m100 - m105, 3)}.`, alt: 'Payoff of a 100/105 call spread at expiration against ACME price: zero below 100, rising to 5 at 105 and flat after, with dashed horizontal lines at 0 and 5.', x: { min: 90, max: 115, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd', label: 'Payoff per share', min: -0.5, max: 6 }, series: [{ name: 'Call spread payoff', tone: 'call', points: [[90, 0], [100, 0], [105, 5], [115, 5]] }, { name: 'Upper bound, the width', tone: 'muted', dash: true, points: [[90, 5], [115, 5]] }], marks: [{ x: 100, label: 'Long 100' }, { x: 105, label: 'Short 105' }] }
 ```
 
-The same conditions hold for puts with the inequalities in the other direction for the first two (put prices *rise* with strike, by at most \( e^{-rT} \) per dollar) and the same convexity. ACME's options are American, and the bounds still hold for them in the form desks use: exercise rights only make each long leg worth more, and the trades below survive early assignment.
+The same conditions hold for puts with the inequalities in the other direction for the first two (put prices *rise* with strike, by at most \( e^{-rT} \) per dollar) and the same convexity. ACME's options are American. Desks apply these conditions to European-equivalent prices and volatilities, which is what the surface holds, and each trade below is checked against early assignment as part of the example.
 
 ## A quote that breaks convexity
 
