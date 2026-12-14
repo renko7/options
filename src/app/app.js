@@ -243,6 +243,10 @@ async function renderLesson(main, id, anchor) {
     h('h1', {}, L.title),
     h('p', { class: 'lede' }, L.summary),
     h('div', { class: 'meta-row' }, h('span', {}, `${L.minutes} min`), progress.isDone(id) ? h('span', {}, 'Completed') : null),
+    L.buildsOn?.length ? h('p', { class: 'builds-on' }, h('span', {}, 'Builds on '), ...L.buildsOn.flatMap((b, i) => {
+      const t = lessonIndex.get(b)?.lesson.title || findModule(b)?.title || b;
+      return [i ? ', ' : '', h('a', { href: `#${b}` }, t)];
+    })) : null,
     body);
 
   // tools

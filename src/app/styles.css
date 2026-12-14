@@ -546,3 +546,8 @@ table.chain { border-collapse: collapse; width: 100%; font-family: var(--font-mo
 .fig .in-warn { fill: #14191b; }
 .fig .pt-ink, .fig .pt-muted { fill: var(--ink); }
 .fig .box-ink { stroke: var(--line-strong); }
+.fig .rlab { font-family: var(--font-display); font-weight: 750; font-size: 14px; text-transform: uppercase; letter-spacing: .06em; }
+.fig .xarrow { stroke-width: 2; }
+.fig .xl { font-size: 12px; font-weight: 600; }
+.builds-on { font-size: 13.5px; color: var(--ink-2); margin: -16px 0 24px; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--surface); border-radius: 0 var(--radius) var(--radius) 0; }
+.builds-on span { font-weight: 650; color: var(--ink); }

@@ -6,7 +6,7 @@ import * as lib from '../src/lib/index.js';
 
 const { payoff, usd, num, pct, int, signedUsd } = lib;
 
-export const FIGURE_KINDS = ['payoff', 'ladder', 'stack', 'timeline', 'line', 'flow', 'compare'];
+export const FIGURE_KINDS = ['payoff', 'ladder', 'stack', 'timeline', 'line', 'flow', 'compare', 'exchange'];
 
 const W = 640;
 let uid = 0;
@@ -397,6 +397,58 @@ const KINDS = {
     if (c.xLabel) out += text(m.l + pw / 2, H - 6, c.xLabel, 'al', 'middle');
     return { body: out, height: H };
   },
+};
+
+// Exchange: two parties and what passes between them, stage by stage.
+// cfg: { left, right, rows: [{ label, tone, stages: [{ title, flows: [{ dir: 'right'|'left', label, kind: 'cash'|'shares'|'option'|'other' }] }] }] }
+KINDS.exchange = function exchange(c) {
+  const KIND_TONE = { cash: 'accent', shares: 's4', option: 'call', other: 'muted' };
+  const rowsCfg = c.rows;
+  const nStages = Math.max(...rowsCfg.map((r) => r.stages.length));
+  const labelW = rowsCfg.some((r) => r.label) ? 56 : 0;
+  const stageW = (W - labelW) / nStages;
+  const boxW = Math.min(76, stageW * 0.25), boxPad = 6;
+  const mk = `ex${++uid}`;
+  let out = '<defs>' + Object.values(KIND_TONE).map((t) => `<marker id="${mk}${t}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="fi-${t}"/></marker>`).join('') + '</defs>';
+  let y = 0;
+  const usedKinds = new Set();
+  rowsCfg.forEach((r, ri) => {
+    const nFlows = Math.max(...r.stages.map((st) => st.flows.length), 1);
+    const titleH = r.stages.some((st) => st.title) && (ri === 0 || c.repeatTitles) ? 22 : 4;
+    const flowH = 34;
+    const bodyH = Math.max(46, nFlows * flowH + 14);
+    const top = y + titleH;
+    if (r.label) out += text(4, top + bodyH / 2 + 5, r.label, `rlab pt-${tone(r.tone || 'ink')}`, 'start');
+    r.stages.forEach((st, si) => {
+      const x0 = labelW + si * stageW + 6, x1 = labelW + (si + 1) * stageW - 6;
+      if (st.title && titleH > 4) out += text((x0 + x1) / 2, y + 14, st.title, 'sl', 'middle');
+      const lx = x0, rx = x1 - boxW;
+      out += `<rect x="${r2(lx)}" y="${r2(top)}" width="${r2(boxW)}" height="${r2(bodyH)}" rx="6" class="box box-ink"/>`;
+      out += `<rect x="${r2(rx)}" y="${r2(top)}" width="${r2(boxW)}" height="${r2(bodyH)}" rx="6" class="box box-ink"/>`;
+      out += text(lx + boxW / 2, top + bodyH / 2 + 4, st.left || c.left, 'bx', 'middle');
+      out += text(rx + boxW / 2, top + bodyH / 2 + 4, st.right || c.right, 'bx', 'middle');
+      const fy0 = top + (bodyH - (st.flows.length - 1) * flowH) / 2 + 6;
+      st.flows.forEach((f, fi) => {
+        const t = KIND_TONE[f.kind] || 'muted';
+        usedKinds.add(f.kind || 'other');
+        const fy = fy0 + fi * flowH;
+        const a = lx + boxW + boxPad, b = rx - boxPad;
+        const [xa, xb] = f.dir === 'left' ? [b, a] : [a, b];
+        out += `<line x1="${r2(xa)}" x2="${r2(xb)}" y1="${r2(fy)}" y2="${r2(fy)}" class="xarrow st-${t}" marker-end="url(#${mk}${t})"/>`;
+        out += text((a + b) / 2, fy - 9, f.label, `xl pt-${t}`, 'middle');
+      });
+      if (!st.flows.length && st.note) out += text((lx + boxW + rx) / 2, top + bodyH / 2 + 4, st.note, 'el', 'middle');
+    });
+    for (let si = 1; si < r.stages.length; si++) {
+      const xd = labelW + si * stageW;
+      out += `<line x1="${r2(xd)}" x2="${r2(xd)}" y1="${r2(top - 4)}" y2="${r2(top + bodyH + 4)}" class="mark"/>`;
+    }
+    y = top + bodyH + 14;
+  });
+  const names = { cash: 'Cash', shares: 'Shares', option: 'The option', other: 'Other' };
+  const items = [...usedKinds].map((k) => ({ label: names[k] || k, tone: KIND_TONE[k] || 'muted' }));
+  if (items.length > 1) { out += legend(items, y + 10, labelW + 6); y += 24; }
+  return { body: out, height: y + 2 };
 };
 
 /** Render one Figure to HTML. Throws with a readable message on a bad config. */

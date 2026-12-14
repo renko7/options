@@ -43,3 +43,28 @@ export function price(o) {
   }
   return keepTree ? { price: v[0], tree, early, u, d, p, dt } : { price: v[0] };
 }
+
+/**
+ * Early-exercise boundary of an American option from the tree: for each time step, the stock price
+ * at which exercise begins (highest exercised node for puts, lowest for calls). Returns [{t, S}] where defined.
+ */
+export function exerciseBoundary(o) {
+  const res = price({ ...o, american: true, keepTree: true });
+  const { u, d, dt } = res;
+  const out = [];
+  res.early.forEach((flags, i) => {
+    if (!flags) return;
+    const nodes = flags.map((ex, j) => ({ ex, S: o.S * u ** j * d ** (i - j) })).filter((n) => n.ex);
+    if (!nodes.length) return;
+    out.push({ t: i * dt, S: o.type === 'put' ? Math.max(...nodes.map((n) => n.S)) : Math.min(...nodes.map((n) => n.S)) });
+  });
+  return out;
+}
+
+/** One-step replication: shares and bond that replicate an option paying Vu / Vd after a move to Su / Sd. */
+export function replicateOneStep({ S, Su, Sd, Vu, Vd, r = 0, dt = 1 }) {
+  const shares = (Vu - Vd) / (Su - Sd);
+  const bond = (Vu - shares * Su) * Math.exp(-r * dt);
+  const p = (S * Math.exp(r * dt) - Sd) / (Su - Sd);
+  return { shares, bond, value: shares * S + bond, riskNeutralUp: p };
+}

@@ -27,6 +27,10 @@ A [[put]] gives its owner the right to **sell** 100 shares of the underlying at 
 
 The owner is never obliged to use the right. If using it would lose money, they simply let the option expire. That one-sided choice is what you pay for, and it is why an option has value at all.
 
+```figure exchange
+{ caption: `Who gives what to whom, using the two options in this Lesson. Today the holder pays the writer the premium. If a call is exercised, the holder pays the strike ($105 × 100) and receives the shares; if a put is exercised, the shares and the cash ($95 × 100) travel the other way.`, alt: `Exchange diagram. Call: today the holder pays the writer ${usd(callPrem * 100)}; if exercised, the holder pays $10,500 and the writer delivers 100 ACME shares. Put: today the holder pays ${usd(putPrem * 100)}; if exercised, the holder delivers 100 shares and the writer pays $9,500.`, left: 'Holder', right: 'Writer', rows: [{ label: 'Call', tone: 'call', stages: [{ title: 'Today: buy the option', flows: [{ dir: 'right', label: `premium ${usd(callPrem * 100, 0)}`, kind: 'cash' }] }, { title: `If exercised, by ${longDate(exp).replace(', 2026', '')}`, flows: [{ dir: 'right', label: '$10,500 cash', kind: 'cash' }, { dir: 'left', label: '100 ACME shares', kind: 'shares' }] }] }, { label: 'Put', tone: 'put', stages: [{ title: 'Today', flows: [{ dir: 'right', label: `premium ${usd(putPrem * 100, 0)}`, kind: 'cash' }] }, { title: 'If exercised', flows: [{ dir: 'right', label: '100 ACME shares', kind: 'shares' }, { dir: 'left', label: '$9,500 cash', kind: 'cash' }] }] }] }
+```
+
 The price you pay for the option is the [[premium]]. Premiums are quoted per share, but one standard contract covers 100 shares (the [[contract multiplier]]), so a quoted premium of $2.00 costs $200 per contract.
 
 :::example A call on ACME

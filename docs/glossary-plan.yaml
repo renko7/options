@@ -14,3 +14,8 @@ core-11: [Straddle, Strangle, Iron condor, Iron butterfly, Butterfly spread, Cal
 core-12: [Position sizing, Rolling, Adjustment, Profit target, Stop-loss, Earnings announcement, Probability of profit, Risk of ruin, Trading plan]
 core-13: [Index option, SPX, SPY, XSP, AM settlement, PM settlement, Special opening quotation, 0DTE, Notional value, Index multiplier]
 core-14: [Section 1256 contract, 60/40 rule, Wash sale, Tax straddle, Constructive sale, Holding period, Mark-to-market, Qualified covered call, Capital gain, Form 6781]
+advanced-01: [Random variable, Expected value, Variance, Standard deviation, Normal distribution, Lognormal distribution, Log return, Rate of change, Integral, Brownian motion, Stochastic process, Geometric Brownian motion, Itô's lemma, Central limit theorem]
+advanced-02: [Replication, Self-financing portfolio, No-arbitrage pricing, Risk-neutral pricing, Risk-neutral probability, Binomial tree, Black-Scholes PDE, Early exercise boundary, Escrowed dividend model, Martingale]
+advanced-03: [Vanna, Volga, Charm, Speed, Color, Zomma, Veta, P&L attribution, Taylor expansion]
+advanced-04: [Volatility surface, Log-moneyness, Sticky strike, Sticky delta, SVI, Butterfly arbitrage, Calendar arbitrage, Skew slope, Smile dynamics, Local volatility, Total implied variance]
+advanced-05: [Delta hedging, Gamma scalping, Hedging error, Realized variance, Implied variance, Hedge frequency, Break-even move, Gamma rent]

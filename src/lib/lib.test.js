@@ -193,3 +193,62 @@ test('formatting', () => {
   assert.equal(fmt.signedUsd(12), '+$12.00');
   assert.equal(fmt.signed(-0.5234), '−0.52');
 });
+
+import * as stats from './stats.js';
+
+test('stats: variance, log returns, annualized vol', () => {
+  close(stats.variance([1, 2, 3, 4]), 1.6666666666666667, 1e-12);
+  close(stats.logReturns([100, 110])[0], Math.log(1.1), 1e-15);
+  const path = sim.gbmPath({ S0: 100, sigma: 0.25, T: 4, steps: 252 * 4, seed: 3 });
+  close(stats.annualizedVol(path), 0.25, 0.01);
+  close(stats.percentile([1, 2, 3, 4, 5], 0.5), 3, 1e-12);
+});
+
+test('lognormal density integrates to one and matches the GBM mean', () => {
+  const o = { S0: 100, mu: 0.05, sigma: 0.3, T: 1 };
+  let area = 0, m = 0;
+  for (let x = 0.05; x < 600; x += 0.05) { const f = stats.lognormalPdf(x, o); area += f * 0.05; m += x * f * 0.05; }
+  close(area, 1, 1e-4); close(m, 100 * Math.exp(0.05), 0.05);
+});
+
+test('Brownian motion has variance t', () => {
+  const ends = [];
+  for (let s = 1; s <= 2000; s++) ends.push(sim.brownianPath({ T: 2, steps: 20, seed: s }).at(-1).W);
+  close(stats.variance(ends), 2, 0.15);
+  close(stats.mean(ends), 0, 0.08);
+});
+
+test('moreGreeks agree with finite differences', () => {
+  const o = { S: 103, K: 100, T: 0.3, r: 0.04, q: 0.02, sigma: 0.27, type: 'call' };
+  const m = bs.moreGreeks(o);
+  const h = 1e-4;
+  close(m.zomma, (bs.greeks({ ...o, sigma: o.sigma + h }).gamma - bs.greeks({ ...o, sigma: o.sigma - h }).gamma) / (2 * h), 1e-5);
+  close(m.color, (bs.greeks({ ...o, T: o.T - 1 / 365 }).gamma - bs.greeks(o).gamma), 2e-5);
+});
+
+test('pnlExplain: small moves are explained, residual is small', () => {
+  const o = { S: 100, K: 100, T: 0.25, r: 0.04, q: 0, sigma: 0.3, type: 'call' };
+  const e = bs.pnlExplain(o, { dS: 2, dSigma: 0.01, days: 1 });
+  assert.ok(Math.abs(e.residual) < 0.02, `residual ${e.residual}`);
+  close(e.delta + e.gamma + e.vega + e.theta + e.vanna + e.volga, e.total, 1e-12);
+});
+
+test('American put has an exercise boundary below the strike that rises toward expiry', () => {
+  const b = binomial.exerciseBoundary({ S: 100, K: 100, T: 1, r: 0.08, sigma: 0.25, type: 'put', steps: 300 });
+  assert.ok(b.length > 50);
+  assert.ok(b.every((x) => x.S < 100 + 1e-9));
+  assert.ok(b.at(-1).S > b[0].S);
+});
+
+test('one-step replication prices with the risk-neutral probability', () => {
+  const r = binomial.replicateOneStep({ S: 100, Su: 110, Sd: 90, Vu: 10, Vd: 0, r: 0 });
+  close(r.shares, 0.5, 1e-12); close(r.value, 5, 1e-12); close(r.riskNeutralUp, 0.5, 1e-12);
+});
+
+test('SVI fit recovers a known slice', () => {
+  const p = { a: 0.01, b: 0.12, rho: -0.45, m: 0.03, s: 0.15 };
+  const T = 0.25;
+  const pts = Array.from({ length: 21 }, (_, i) => -0.5 + i * 0.05).map((k) => ({ k, vol: surface.sviVol(p, k, T) }));
+  const fit = surface.fitSVI(pts, T);
+  assert.ok(fit.rmse < 5e-4, `rmse ${fit.rmse}`);
+});

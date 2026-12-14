@@ -244,8 +244,10 @@ function compileLesson(file, id, glossary) {
   const figures = figSrc.length;
   const words = body.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
   const links = [...html.matchAll(/href="#([a-z0-9-]+)"/g)].map((m) => m[1]).filter((h) => h !== 'glossary');
+  const buildsOn = Array.isArray(meta.builds_on) ? meta.builds_on.map(String) : [];
+  if (id.startsWith('advanced-') && !buildsOn.length) fail(where, 'Advanced Lessons need builds_on: [lesson or module ids] in the front matter');
   return {
-    id, kind, title: meta.title, summary: meta.summary,
+    id, kind, title: meta.title, summary: meta.summary, buildsOn,
     minutes: Math.max(3, Math.round(words / 200 + quiz.length * 0.75 + toolSrc.length * 2 + figures * 0.25)),
     html, quiz, scenarios, links, where,
     text: (meta.title + ' ' + body).replace(/<[^>]+>|[#*_`>|\\]/g, ' ').replace(/\s+/g, ' ').slice(0, 20000),
@@ -289,13 +291,14 @@ function build() {
         lessonsOut.push(...compiled);
         fs.mkdirSync(path.join(DIST, 'content'), { recursive: true });
         fs.writeFileSync(path.join(DIST, 'content', `${mid}.json`), JSON.stringify({
-          id: mid, lessons: compiled.map(({ id, kind, title, summary, html, quiz, scenarios, minutes }) => ({ id, kind, title, summary, html, quiz, scenarios, minutes })),
+          id: mid, lessons: compiled.map(({ id, kind, title, summary, html, quiz, scenarios, minutes, buildsOn }) => ({ id, kind, title, summary, html, quiz, scenarios, minutes, buildsOn })),
         }));
       }
       t.modules.push(mod);
     }
     manifest.tracks.push(t);
   }
+  for (const L of lessonsOut) for (const b of L.buildsOn || []) if (!allIds.has(b)) fail(L.where, `builds_on: unknown lesson or module id ${b}`);
   for (const L of lessonsOut) for (const h of L.links) {
     if (!allIds.has(h) && !h.includes('--') && !['home', 'tools', 'glossary-page'].includes(h) && !h.startsWith('tool-')) fail(L.where, `link to unknown lesson #${h}`);
   }

@@ -101,3 +101,40 @@ export function probITM(o) {
 export function forward({ S, T, r = 0, q = 0 }) {
   return S * Math.exp((r - q) * T);
 }
+
+/**
+ * Third-order and cross Greeks not in greeks(): zomma (dGamma/dσ), color (dGamma/dt, per day),
+ * veta (dVega/dt, per day, vega per vol point), ultima (dVolga/dσ). Per share.
+ */
+export function moreGreeks(o) {
+  const g = greeks(o);
+  if (o.T === 0) return { zomma: 0, color: 0, veta: 0, ultima: 0 };
+  const zomma = g.gamma * (g.d1 * g.d2 - 1) / o.sigma;
+  const h = Math.min(1 / 365, o.T / 4);
+  const back = { ...o, T: o.T - h }, fwd = { ...o, T: o.T + h };
+  const color = -(greeks(fwd).gamma - greeks(back).gamma) / (2 * h) / 365;
+  const veta = -(greeks(fwd).vega - greeks(back).vega) / (2 * h) / 365;
+  const hs = 1e-4;
+  const ultima = (greeks({ ...o, sigma: o.sigma + hs }).volga - greeks({ ...o, sigma: o.sigma - hs }).volga) / (2 * hs);
+  return { zomma, color, veta, ultima };
+}
+
+/**
+ * Explain the change in an option's value over a move (dS in $, dSigma in vol decimals, days in calendar days)
+ * with a second-order Taylor expansion. Returns each term, their sum, the actual repriced change and the residual.
+ */
+export function pnlExplain(o, { dS = 0, dSigma = 0, days = 0 }) {
+  const g = greeks(o);
+  const after = { ...o, S: o.S + dS, sigma: o.sigma + dSigma, T: Math.max(o.T - days / 365, 0) };
+  const actual = (after.T > 0 ? price(after) : intrinsic(after)) - g.price;
+  const terms = {
+    delta: g.delta * dS,
+    gamma: 0.5 * g.gamma * dS * dS,
+    vega: g.annual.vega * dSigma,
+    theta: g.theta * days,
+    vanna: g.vanna * dS * dSigma,
+    volga: 0.5 * g.volga * dSigma * dSigma,
+  };
+  const total = Object.values(terms).reduce((a, b) => a + b, 0);
+  return { ...terms, total, actual, residual: actual - total };
+}
