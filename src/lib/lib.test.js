@@ -180,6 +180,22 @@ test('smile is anchored: 30-day ATM vol equals the documented vol', () => {
   assert.ok(smileIV(ACME, 100, 1) > smileIV(ACME, 100, 30 / 365));
 });
 
+test('smile has no butterfly or vertical arbitrage, even in short-dated wings', () => {
+  for (const u of [ACME, HBR]) {
+    for (const days of [1, 2, 3, 5, 7, 14, 30, 90, 365]) {
+      const T = days / 365;
+      const step = u.spot / 200;
+      const Ks = Array.from({ length: 241 }, (_, i) => u.spot * 0.4 + i * step);
+      const calls = Ks.map((K) => bs.price({ S: u.spot, K, T, r: RATE, q: u.q, sigma: smileIV(u, K, T), type: 'call' }));
+      for (let i = 1; i < Ks.length; i++) assert.ok(calls[i] <= calls[i - 1] + 1e-9, `${u.symbol} ${days}d call rises at ${Ks[i]}`);
+      for (let i = 1; i < Ks.length - 1; i++) {
+        const fly = calls[i - 1] - 2 * calls[i] + calls[i + 1];
+        assert.ok(fly >= -1e-7 * u.spot, `${u.symbol} ${days}d butterfly ${fly.toExponential(2)} at ${Ks[i].toFixed(1)}`);
+      }
+    }
+  }
+});
+
 test('OCC symbol', () => {
   assert.equal(occSymbol('ACME', '2026-12-18', 'call', 105), 'ACME  261218C00105000');
   assert.equal(occSymbol('HBR', '2027-01-15', 'put', 4987.5), 'HBR   270115P04987500');

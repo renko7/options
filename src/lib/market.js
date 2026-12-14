@@ -25,6 +25,9 @@ export const HBR = Object.freeze({
   settlement: 'cash',
 });
 
+/** Normalized log-moneyness beyond which the smile continues in a straight line. */
+export const WING = 1.5;
+
 /**
  * Implied volatility smile for a fictional underlying: a skewed parabola in log-moneyness,
  * flattening with time. Deterministic, so chains and examples never change.
@@ -35,7 +38,12 @@ export function smileIV(u, K, T) {
   const curve = u.symbol === 'HBR' ? 0.9 : 0.6;
   // gentle upward-sloping term structure, anchored so the 30-day ATM vol equals u.iv
   const term = 1 + (u.symbol === 'HBR' ? 0.06 : 0.04) * Math.log(Math.max(T, 1 / 365) / (30 / 365));
-  return Math.max(0.05, u.iv * term * (1 + skew * x + curve * x * x));
+  // Far wings (|x| beyond WING) continue along the tangent line instead of the parabola. Without
+  // this, very short expirations get vols that explode in the far wings and allow arbitrage.
+  const shape = (y) => 1 + skew * y + curve * y * y;
+  const xc = Math.max(-WING, Math.min(WING, x));
+  const f = shape(xc) + (skew + 2 * curve * xc) * (x - xc);
+  return Math.max(0.05, u.iv * term * f);
 }
 
 /** Deterministic pseudo-random in [0,1) from a string. */
