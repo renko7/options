@@ -146,7 +146,7 @@ export function hash01(str) {
 }
 
 /** The listed chain for this state: expirations within `horizon` days, strikes around spot. */
-export function chainAt(state, { horizon = 70, width = 6, step = 5 } = {}) {
+export function chainAt(state, { horizon = 100, width = 6, step = 5 } = {}) {
   const exps = expirationsBetween(state.date, addDays(state.date, horizon)).filter((e) => {
     const third = toDate(e).getUTCDate() >= 15 && toDate(e).getUTCDate() <= 21;
     return daysBetween(state.date, e) <= 21 || third; // weeklies for three weeks, then monthlies
@@ -279,7 +279,7 @@ export function comboQuote(state, legs) {
   let mid = 0, buyAt = 0, sellAt = 0;
   for (const l of legs) {
     const q = priceOf(state, l.ins);
-    const m = l.ins.type === 'stock' ? 0.01 : MULT;
+    const m = l.ins.type === 'stock' ? 1 : MULT;
     mid += l.qty * q.mid * m / MULT;
     buyAt += l.qty * (l.qty > 0 ? q.ask : q.bid) * m / MULT;
     sellAt += l.qty * (l.qty > 0 ? q.bid : q.ask) * m / MULT;
