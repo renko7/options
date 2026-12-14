@@ -1,0 +1,29 @@
+/* Trading Floor Drills (src/app/drills.js). Reuses .tool, .stats, .meter, .q-choice, .callout from styles.css. */
+.drills { max-width: 820px; }
+.drills .tool + .tool { margin-top: 14px; }
+.drill-stage { min-height: 260px; }
+.drill-bar { margin: 2px 0 12px; }
+.drill-bar > span { transition: width 0.1s linear; }
+.drill-stats { margin-bottom: 12px; }
+.drill-q { font-family: var(--font-body); font-size: var(--step-1, 1.1rem); line-height: 1.5; margin: 4px 0 12px; overflow-wrap: anywhere; }
+.drill-stage .legs-wrap { margin: 0 0 14px; }
+.drill-answer { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.drill-input {
+  height: 44px; width: 10em; max-width: 100%; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--radius);
+  background: var(--bg); color: var(--ink); font: 600 18px var(--font-mono); font-variant-numeric: tabular-nums;
+}
+.drill-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-wash); }
+.drill-input:disabled { opacity: 0.75; }
+.drill-unit { font-family: var(--font-mono); color: var(--muted); }
+.drill-fb { margin-top: 12px; }
+.drill-fb details { margin: 6px 0 10px; }
+.drill-slap { margin: 16px 0 0; max-width: none; }
+.drill-slap .callout-title { font-weight: 650; }
+.drill-working { font-family: var(--font-mono); font-size: 13px; line-height: 1.6; padding-left: 1.4em; margin: 4px 0 10px; overflow-wrap: anywhere; }
+.drill-working li { margin: 2px 0; }
+.drill-big { font-size: 64px; }
+.drill-table td { vertical-align: top; }
+@media (max-width: 520px) {
+  .drill-q { font-size: 1.02rem; }
+  .drill-big { font-size: 52px; }
+}
