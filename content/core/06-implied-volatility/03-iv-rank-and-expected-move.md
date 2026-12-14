@@ -42,7 +42,17 @@ Over the past 52 weeks ACME's 30-day implied volatility has ranged from a low of
 By this measure ACME's options are cheap: implied volatility sits in the bottom quarter of its range.
 :::
 
+```figure ladder
+{ caption: `ACME's year of implied volatility on one line: a low of ${pct(lo, 0)}, a spring high of ${pct(hi, 0)}, and today's ${pct(ivNow, 0)} only ${pct(rank, 0)} of the way up the range.`, alt: 'Ladder from the 52-week low to the 52-week high of ACME implied volatility, with today marked near the low end.', min: 0.20, max: 0.57, fmt: 'pct', points: [{ x: lo, label: '52-week low', tone: 'muted' }, { x: ivNow, label: 'Today', tone: 'ink' }, { x: hi, label: '52-week high', tone: 'muted' }], zones: [{ from: lo, to: ivNow, label: `IV rank ${pct(rank, 0)}`, tone: 'accent' }, { from: ivNow, to: hi, label: 'rest of the range', tone: 'neutral' }] }
+```
+
+
 The weakness is visible in the example. IV rank uses only two numbers from the whole year, and one of them came from a few unusual days. If the spring sell-off had never happened and the year's high had been {{ pct(hiNoSpike, 0) }}, the same {{ pct(ivNow, 0) }} would have an IV rank of {{ pct(rankNoSpike, 0) }}. One spike moved the measure by {{ num((rankNoSpike - rank) * 100, 0) }} points without anything changing today.
+
+```figure compare
+{ caption: `The same ${pct(ivNow, 0)} implied volatility, two IV ranks: ${pct(rank, 0)} with the few days of spring spike in the year, ${pct(rankNoSpike, 0)} without them.`, alt: 'Bar chart of ACME IV rank with and without the spring volatility spike, the second much higher.', fmt: 'pct', axisFmt: 'pct', series: [{ name: 'IV rank of 30% implied volatility', tone: 'accent' }], groups: [{ label: `Year high ${pct(hi, 0)} (with spike)`, values: [rank] }, { label: `Year high ${pct(hiNoSpike, 0)} (no spike)`, values: [rankNoSpike] }] }
+```
+
 
 ## IV percentile
 
@@ -53,6 +63,11 @@ Of the last {{ int(daysTotal) }} trading days, ACME's 30-day implied volatility 
 
 So the same {{ pct(ivNow, 0) }} has an IV rank of {{ pct(rank, 0) }} and an IV percentile of {{ pct(pctile, 0) }}. The percentile says implied volatility today is higher than on about two days in three over the past year, which is a fairer picture of a year that was mostly calm with one short spike.
 :::
+
+```figure stack
+{ caption: `IV percentile counts days: on ${int(daysBelow)} of the last ${int(daysTotal)} trading days ACME's implied volatility closed below today's ${pct(ivNow, 0)}, so the percentile is ${pct(pctile, 0)}, against an IV rank of ${pct(rank, 0)}.`, alt: 'Stacked bar of 252 trading days split into days below today and days at or above today.', fmt: 'num0', bars: [{ label: 'Last 252 trading days', total: `${int(daysTotal)} days`, parts: [{ label: 'Closed below 30%', value: daysBelow, tone: 's4' }, { label: 'At or above', value: daysTotal - daysBelow, tone: 'muted' }] }] }
+```
+
 
 Brokers use both terms, sometimes loosely, and occasionally swap them. Check the definition on your platform before acting on the number.
 
@@ -68,7 +83,17 @@ The second way to make implied volatility concrete is to turn it into dollars. O
 
 For ACME, 30 days out at {{ pct(ivNow, 0) }}: \(100 \times 0.30 \times \sqrt{30/365}\) = **{{ usd(sd30) }}**. The options market is pricing a December range of roughly {{ usd(100 - sd30) }} to {{ usd(100 + sd30) }}. In the model's risk-neutral world, the chance that ACME finishes inside that range is {{ pct(inside, 0) }}, about two in three, as you would expect for one standard deviation.
 
+```figure ladder
+{ caption: `The December range the market is pricing: ${usd(100 - sd30)} to ${usd(100 + sd30)}, one standard deviation either side of $100. The model gives about ${pct(inside, 0)} odds of finishing inside it.`, alt: 'Price ladder with ACME at $100 and the one standard deviation range either side shaded as the expected range.', min: 85, max: 115, fmt: 'usd', points: [{ x: 100 - sd30, label: '−1 SD', tone: 'put' }, { x: 100, label: 'ACME', tone: 'ink', hideValue: true }, { x: 100 + sd30, label: '+1 SD', tone: 'call' }], zones: [{ to: 100 - sd30, label: 'Below', tone: 'neutral' }, { from: 100 - sd30, to: 100 + sd30, label: `Inside: about ${pct(inside, 0)}`, tone: 'accent' }, { from: 100 + sd30, label: 'Above', tone: 'neutral' }] }
+```
+
+
 For a single day, use trading days: \(100 \times 0.30 / \sqrt{252}\) = {{ usd(sdDay) }}. For the weekly expiring November 27 (9 days, implied volatility {{ pct(iv9, 1) }}), the expected move is {{ usd(sd9) }}.
+
+```figure compare
+{ caption: `ACME's one-standard-deviation move over three horizons: ${usd(sdDay)} for a trading day, ${usd(sd9)} to the November 27 weekly, ${usd(sd30)} to the December expiration.`, alt: 'Bar chart of the expected move for one trading day, nine days and thirty days.', fmt: 'usd', axisFmt: 'usd0', series: [{ name: 'Expected move (1 SD)', tone: 's4' }], groups: [{ label: 'One trading day', values: [sdDay] }, { label: '9 days (Nov 27)', values: [sd9] }, { label: '30 days (Dec 18)', values: [sd30] }] }
+```
+
 
 ## The straddle shortcut
 
@@ -94,6 +119,11 @@ A buyer of the straddle breaks even at expiration if ACME finishes more than {{ 
 
 For the 9-day weekly, the straddle costs {{ usd(strad9) }} against a one-standard-deviation move of {{ usd(sd9) }}.
 :::
+
+```figure compare
+{ caption: `The straddle price against the one-standard-deviation move, for both expirations. December: ${usd(strad30)} against ${usd(sd30)}; the weekly: ${usd(strad9)} against ${usd(sd9)}. Each time the straddle is about 0.8 of the move.`, alt: 'Grouped bar chart of the at-the-money straddle price and the one standard deviation move for the December and the 9-day weekly expirations.', fmt: 'usd', axisFmt: 'usd0', series: [{ name: 'Straddle price (average move)', tone: 'accent' }, { name: 'One-SD move', tone: 's4' }], groups: [{ label: 'December (30 days)', values: [strad30, sd30] }, { label: 'Weekly (9 days)', values: [strad9, sd9] }] }
+```
+
 
 Platforms label different numbers "expected move": some show the straddle price, some a fixed fraction of it, some the \(S\sigma\sqrt{T}\) formula. They differ by about 25%, which matters when you compare a forecast against them. Know which one you are looking at.
 

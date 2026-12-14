@@ -21,6 +21,12 @@ const n = Math.floor(stockCost / cost);
 const bigLegs = [{ kind: 'call', qty: n, strike: 100, premium: prem }];
 const cashLeft = stockCost - cost;
 const delta = Number(row(100).call.delta.toFixed(2));
+const g = (a, b, st = 0.5) => Array.from({ length: Math.round((b - a) / st) + 1 }, (_, i) => a + i * st);
+const sRet = (x) => payoff.pnlAtExpiry(stockLegs, x) / stockCost;
+const cRet = (x) => payoff.pnlAtExpiry(callLegs, x) / cost;
+const oneCash = [{ kind: 'call', qty: 1, strike: 100, premium: prem }];
+const exDivDay = Math.round((Date.parse(ACME_EX_DIVIDEND) - Date.parse(TODAY)) / 864e5);
+const callFlat = (d) => (d >= 30 ? 0 : bs.price({ S: 100, K: 100, T: (30 - d) / 365, r: RATE, q: ACME.q, sigma: row(100).call.iv, type: 'call' })) * 100 - cost;
 ```
 
 Options are often sold to new traders as "leverage": control 100 shares for a fraction of the price. That is true, and it is also the most common way people lose money with them. This Lesson puts the two approaches side by side with real numbers so you can see exactly what you gain and what you give up.
@@ -33,6 +39,11 @@ You think ACME, now $100, will rise over the next month. You can buy the shares 
 - **One December 100 call**, offered at {{ usd(prem) }}, costs {{ usd(cost) }} and covers the same 100 shares.
 
 The call costs {{ pct(cost / stockCost) }} of the stock position. That ratio is the leverage: every dollar of call premium gives you the upside of about {{ num(stockCost / cost, 0) }} dollars of stock.
+
+```figure stack
+{ caption: `Exposure to the same 100 ACME shares, two prices. The shares tie up ${usd(stockCost, 0)}; the December 100 call costs ${usd(cost, 0)}, ${pct(cost / stockCost)} as much.`, alt: `Two bars to scale: 100 shares ${usd(stockCost, 0)}, one December 100 call ${usd(cost, 0)}.`, fmt: 'usd0', labelWidth: 170, bars: [{ label: '100 shares', parts: [{ value: stockCost, tone: 's4' }], total: '' }, { label: 'One December 100 call', parts: [{ value: cost, tone: 'call' }] }] }
+```
+
 
 :::example Outcomes at December expiration
 Here is the profit or loss of each position at expiration, in dollars and as a percentage of the money put in.
@@ -48,7 +59,17 @@ Read the three regions:
 - **Down.** At $90 the shares lose {{ usd(1000) }} and the call loses {{ usd(cost) }}. At $80 the shares lose {{ usd(2000) }}, while the call still loses only {{ usd(cost) }}. In dollars, the call's downside is capped. In percent, it is total.
 :::
 
+```figure line
+{ caption: `The table in percent. At $110 the call returns ${pct(cRet(110), 0)} against 10% for the shares. But anywhere at or below $100 the call has lost 100% of its cost, while the shares lose only as much as ACME falls: −10% at $90.`, alt: 'Return at expiration against ACME price from $80 to $120: the shares as a gentle straight line through zero at $100; the call flat at −100% up to $100 and then rising steeply.', x: { min: 80, max: 120, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'pct', label: 'Return on money put in', zero: true }, series: [{ name: '100 shares', tone: 'ink', dash: true, points: g(80, 120).map((x) => [x, sRet(x)]) }, { name: 'One December 100 call', tone: 'call', points: g(80, 120).map((x) => [x, cRet(x)]) }], dots: [{ x: 110, y: cRet(110), label: `Call ${pct(cRet(110), 0)}`, tone: 'call', anchor: 'end', below: false }, { x: 100, y: -1, label: 'Call −100%', tone: 'call', anchor: 'end', below: false }, { x: 90, y: sRet(90), label: 'Shares −10%', tone: 'ink', anchor: 'end', below: false }] }
+```
+
+
 The call breaks even at {{ usd(be) }}, the strike plus the premium. ACME has to rise {{ pct((be - 100) / 100) }} in a month just for you to get your money back. The shares break even at $100 and have no deadline.
+
+```figure ladder
+{ caption: `Between $100 and ${usd(be)} the shares are already in profit while the call is still losing. The call needs a ${pct((be - 100) / 100)} rise by ${longDate(expiryDate(30)).replace(', 2026', '')}.`, alt: `Price line from $95 to $110: the shares break even at $100, the call at ${usd(be)}, and the band between is where only the shares make money.`, min: 95, max: 110, points: [{ x: 100, label: 'Shares break even', tone: 'ink' }, { x: be, label: 'Call breaks even', tone: 'call' }], zones: [{ to: 100, label: 'Both lose', tone: 'loss' }, { from: 100, to: be, label: 'Shares gain, call loses', tone: 'neutral' }, { from: be, label: 'Both gain', tone: 'gain' }] }
+```
+
 
 ## Percent and dollars tell different stories
 
@@ -69,6 +90,11 @@ A trader who would have bought 100 shares decides instead to put the whole {{ us
 Compare a second trader who buys **one** call and leaves the other {{ usd(cashLeft) }} in cash. Their worst case is losing {{ usd(cost) }}, {{ pct(cost / stockCost) }} of the money. Above $100 their call gains dollar for dollar with the shares, so they give up only the {{ usd(cost) }} premium relative to the stockholder.
 :::
 
+```figure line
+{ caption: `Three ways to be bullish with ${usd(stockCost, 0)}. ${int(n)} calls lose ${usd(-payoff.pnlAtExpiry(bigLegs, 100), 0)} if ACME stays at $100 and still lose ${usd(-payoff.pnlAtExpiry(bigLegs, 103), 0)} at $103. One call plus cash can never lose more than ${usd(cost, 0)}.`, alt: `P&L at expiration from $85 to $115 for 100 shares, ${int(n)} December 100 calls, and one call with the rest in cash. The ${int(n)}-call line is far steeper in both directions.`, x: { min: 85, max: 115, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: '100 shares', tone: 'ink', dash: true, points: g(85, 115).map((x) => [x, payoff.pnlAtExpiry(stockLegs, x)]) }, { name: `${int(n)} calls`, tone: 'put', points: g(85, 115).map((x) => [x, payoff.pnlAtExpiry(bigLegs, x)]) }, { name: '1 call + cash', tone: 'call', points: g(85, 115).map((x) => [x, payoff.pnlAtExpiry(oneCash, x)]) }], dots: [{ x: 100, y: payoff.pnlAtExpiry(bigLegs, 100), label: `${int(n)} calls at $100: ${signedUsd(payoff.pnlAtExpiry(bigLegs, 100), 0)}`, tone: 'put', anchor: 'end', below: false }, { x: 110, y: payoff.pnlAtExpiry(bigLegs, 110), label: `At $110: ${signedUsd(payoff.pnlAtExpiry(bigLegs, 110), 0)}`, tone: 'put', anchor: 'end', below: false }] }
+```
+
+
 These are the same option. The difference is the size. Options do not have to increase your risk; they let you choose a risk profile. Buying the number of contracts that matches the shares you would otherwise have bought, and holding the rest in cash, usually *reduces* your worst case. Spending the same dollars on options multiplies your exposure many times over and makes a total loss of the stake a likely outcome.
 
 :::warning Count shares, not dollars
@@ -79,11 +105,26 @@ Before buying calls, ask how many shares' worth of exposure you want and buy tha
 
 The table above is at expiration. Before then, the call's price responds to the stock immediately, but by less than a dollar for each dollar the stock moves. The chain shows the December 100 call's [[delta]] as {{ num(delta) }}, meaning a $1 rise in ACME adds roughly {{ usd(delta) }} a share, {{ usd(delta * 100) }} per contract. On a {{ usd(prem) }} option that is a {{ pct(delta / prem) }} gain for a 1% move in the stock. The same $1 move is a 1% gain on the shares. [The Greeks in practice](#core-05) works through this properly; the point here is that the percentage swings in an option are many times those of the stock, in both directions, every day you hold it.
 
+```figure compare
+{ caption: `A $1 rise in ACME, right now. The shares gain 1%; the December 100 call gains about ${usd(delta)} a share on a ${usd(prem)} price, ${pct(delta / prem)}.`, alt: `Two bars: shares +1.0%, December 100 call +${pct(delta / prem)} for a $1 rise in ACME.`, fmt: 'pct1', axisFmt: 'pct', series: [{ name: 'Gain for a $1 rise in ACME', tone: 'call' }], groups: [{ label: '100 shares', values: [0.01] }, { label: 'One December 100 call', values: [delta / prem] }] }
+```
+
+
 Leverage also works against you through time. The shares cost nothing to hold (and pay you ACME's dividend). The call loses extrinsic value every day, as the previous Lesson showed. A stockholder can wait a year for a thesis to work. An option holder is paying for each day of waiting.
+
+```figure line
+{ caption: `If ACME simply stays at $100, the shareholder is even and collects the $50 dividend on ${longDate(ACME_EX_DIVIDEND).replace(', 2026', '')}. The call holder bleeds: ${signedUsd(callFlat(20), 0)} after 20 days and the whole ${usd(cost, 0)} by expiration.`, alt: 'P&L over the 30 days to expiration with ACME unchanged at $100: the shares flat at zero, stepping up $50 at the ex-dividend date; the call sliding down to a loss of its full premium.', x: { min: 0, max: 30, fmt: 'num0', label: 'Days held, ACME unchanged at $100' }, y: { fmt: 'usd0', zero: true, min: -500 }, series: [{ name: '100 shares', tone: 'ink', dash: true, points: g(0, 30).map((d) => [d, d >= exDivDay ? 50 : 0]) }, { name: 'One December 100 call', tone: 'call', points: g(0, 30, 0.25).map((d) => [d, callFlat(d)]) }], dots: [{ x: 20, y: callFlat(20), label: `Day 20: ${signedUsd(callFlat(20), 0)}`, tone: 'call', anchor: 'end', below: true }, { x: 30, y: -cost, label: `Expiration: ${signedUsd(-cost, 0)}`, tone: 'call', anchor: 'end', below: true }] }
+```
+
 
 :::rule Paying for options (as of 2026)
 Under the Federal Reserve's Regulation T and FINRA's margin rule, options that expire in nine months or less must be paid for in full; they have no loan value in a margin account. Listed options with more than nine months to run can be bought partly on margin, with an initial requirement of 75% of their cost, so at most a quarter can be borrowed. Brokers may set stricter requirements of their own, and the loan value disappears once nine months remain. Being approved to buy options at all requires options approval from your broker, covered in [Accounts and orders](#core-08).
 :::
+
+```figure stack
+{ caption: 'What you must pay in cash for a long option. With nine months or less to run, all of it; with more than nine months, at least 75%, so at most a quarter can be borrowed.', alt: 'Two bars: an option with nine months or less to expiration, 100% paid in cash; an option with more than nine months, 75% cash and up to 25% borrowed.', fmt: 'pct', labelWidth: 180, bars: [{ label: '9 months or less', parts: [{ label: 'Cash', value: 1, tone: 'accent' }], total: '' }, { label: 'More than 9 months', parts: [{ label: 'Cash', value: 0.75, tone: 'accent' }, { label: 'Loan', value: 0.25, tone: 'muted' }], total: '' }] }
+```
+
 
 Use the builder below to compare. It starts with one December 100 call. Add a stock leg of 100 shares bought at $100 (or swap the call out for it) and compare the two lines: the stock is a straight diagonal through $100; the call is flat below $100, at a loss equal to its premium, and climbs parallel to the stock above it.
 

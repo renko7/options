@@ -24,9 +24,19 @@ const callNow = bs.price({ S: 107, K: 110, T: 6 / 365, r: RATE, q: ACME.q, sigma
 const g2 = payoff.positionGreeks([C], 107, 24, env);
 const callsClose = payoff.pnlAt([C], 107, 24, env);
 const at112 = payoff.pnlAtExpiry([C], 112), at115 = payoff.pnlAtExpiry([C], 115), below = payoff.pnlAtExpiry([C], 107);
+const stBe = payoff.breakevens(st);
 ```
 
 This Scenario Exercise follows a short-premium trade from a quiet start through a sell-off and a rebound. At each step, the position Greeks tell you what the trade has become.
+
+```figure payoff
+{ caption: `The position you start with: 5 short December 95/110 strangles for a ${usd(credit)} credit. At expiration it keeps the whole credit anywhere between $95 and $110, breaks even at ${usd(stBe[0])} and ${usd(stBe[1])}, and loses without limit on the upside and heavily on the downside beyond them.`, alt: 'P&L chart of a short strangle at expiration: a flat profit plateau between $95 and $110, falling steeply below the put break-even and above the call break-even, with a dashed curve for today.', legs: st, range: [80, 125], today: true, todayLabel: 'At entry', breakevens: false, dots: [{ x: stBe[0], y: 0, label: `Break-even ${usd(stBe[0])}`, anchor: 'end', below: false }, { x: stBe[1], y: 0, label: `Break-even ${usd(stBe[1])}`, anchor: 'start', below: false }], marks: [{ x: 95, label: 'Put 95' }, { x: 110, label: 'Call 110' }] }
+```
+
+```figure timeline
+{ caption: 'The trade\'s calendar: you sell the strangles today, face the sell-off ten days later, the rebound with six days to go, and expiration on December 18.', alt: 'Timeline from November 18 to December 18 with the entry, the sell-off decision, the rebound decision and expiration marked.', start: TODAY, end: expiryDate(30), events: [{ date: TODAY, label: 'Sell strangles' }, { date: expiryDate(10), label: 'Sell-off: decision 1', tone: 'put' }, { date: expiryDate(24), label: 'Rebound: decision 2', tone: 'call' }, { date: expiryDate(30), label: 'Expiration', tone: 'accent' }] }
+```
+
 
 ```scenario
 setup: >-

@@ -22,9 +22,15 @@ const ex = chain(ACME, { dte: 16, spot: 104 }).rows.find((r) => r.strike === 105
 const exitPx = Number((Math.ceil(ex.mid * 100) / 100 - 0.01).toFixed(2));
 const lastPx = Number((ex.ask + 0.35).toFixed(2));
 const pnl = (px) => (px - fill) * 100 * n;
+const md = (iso) => longDate(iso).replace(/, \d{4}$/, '');
+const legs = [{ kind: 'call', qty: n, strike: 105, premium: fill, dte: 30, iv: c105.iv }];
 ```
 
 You know how to read every column of the chain. This Scenario puts it to work on one trade, from choosing the contract to closing it.
+
+```figure timeline
+{ caption: `Your view runs two to three weeks from today. The weekly expires on ${md(expiryDate(9))}, inside that window; the December and January monthlies, on ${md(expiryDate(30))} and ${md(expiryDate(58))}, outlast it.`, alt: 'Timeline from November 18 to January 15 with a bracket over the next three weeks for your view, and the November 27, December 18 and January 15 expirations marked.', start: TODAY, end: expiryDate(58), spans: [{ from: TODAY, to: expiryDate(21), label: 'Your view: 2–3 weeks' }], events: [{ date: expiryDate(30), label: 'December expires', tone: 'accent' }, { date: TODAY, label: 'Today', tone: 'muted' }, { date: expiryDate(58), label: 'January expires', tone: 'accent' }, { date: expiryDate(9), label: 'Weekly expires', tone: 'warn' }] }
+```
 
 ```scenario
 setup: >-
@@ -114,4 +120,8 @@ steps:
           A market order names no price. In this quiet market it would probably fill at the bid, {{ usd(ex.bid) }}, for a profit of {{ signedUsd(pnl(ex.bid)) }}, already {{ usd(pnl(exitPx) - pnl(ex.bid)) }} less than a fill near the mid; if the quote moves or thins before the order arrives, it fills lower still. Even when you need out fast, a limit order to sell at the bid (or a tick through it) gets out just as fast without handing the market an unknown price.
 wrap: >-
   Reading a chain is about turning a view into a specific contract and a fair price. Choose an expiration that fits your timetable, a strike near the money, and a contract with a tight spread and real open interest. Then trade only with limit orders: start near the mid, step in small increments, re-anchor when the stock moves, and treat the last price as history. The spread you save on the way in and on the way out is real money on every trade you make.
+```
+
+```figure payoff
+{ caption: `The five December 105 calls bought at ${usd(fill)}. With ACME at $104 and 16 days left, selling near the mid at ${usd(exitPx)} makes ${signedUsd(pnl(exitPx), 0)}, close to the value the dashed curve gives. Dumping them at the ${usd(ex.bid)} bid would make ${usd(pnl(exitPx) - pnl(ex.bid), 0)} less.`, alt: `Payoff of five long December 105 calls at expiration and with 16 days left, with the two exits at ACME $104 marked.`, legs, range: [98, 110], today: 14, todayLabel: '16 days left', breakevens: false, dots: [{ x: 104, y: pnl(exitPx), label: `Sold at ${usd(exitPx)}: ${signedUsd(pnl(exitPx), 0)}`, tone: 'gain', below: false, anchor: 'end' }] }
 ```

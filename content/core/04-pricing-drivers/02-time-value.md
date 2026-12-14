@@ -17,6 +17,13 @@ const wk121 = px(100, 121) - px(100, 114);
 const otm9 = px(105, 9), otm2 = px(105, 2);
 const dec = Number(px(100, 30).toFixed(2)), decAfter = Number(px(100, 9).toFixed(2));
 const mar = Number(px(100, 121).toFixed(2)), marAfter = Number(px(100, 100).toFixed(2));
+const kGrid = Array.from({ length: 81 }, (_, i) => 80 + i * 0.5);
+const tvAt = (K) => px(K, 30) - bs.intrinsic({ S: 100, K, type: 'call' });
+const dGrid = Array.from({ length: 199 }, (_, i) => 1 + i * 2).concat([394]);
+const decayDays = Array.from({ length: 61 }, (_, i) => 30 - i * 0.5).filter((d) => d > 0).concat([0]);
+const v105 = (d) => (d > 0 ? px(105, d) : 0);
+const v100 = (d) => (d > 0 ? px(100, d) : 0);
+const held = Array.from({ length: 22 }, (_, i) => i);
 ```
 
 An option's price has two parts. One part you could collect right now by exercising. The other part is the market's price for whatever might still happen before expiration. The second part shrinks every day, and it shrinks faster the closer you get to the end. Every option buyer is fighting that shrinkage and every option seller is collecting it, so you need a feel for its shape.
@@ -35,7 +42,17 @@ With ACME at $100 and 30 days to go:
 | 100 strike | {{ usd(c100) }} | $0.00 | {{ usd(c100) }} |
 | 110 strike | {{ usd(c110) }} | $0.00 | {{ usd(c110) }} |
 
+```figure stack
+{ caption: `The three December calls split into their two parts. The 90 call is mostly intrinsic value, with only ${usd(tv90)} of time value; the 100 call is all time value, ${usd(c100)}; the 110 call is all time value too, but only ${usd(c110)}.`, alt: 'Stacked bars for the December 90, 100 and 110 calls, each split into intrinsic value and time value.', fmt: 'usd', bars: [{ label: 'December 90 call', parts: [{ label: 'Intrinsic', value: 10, tone: 'call' }, { label: 'Time', value: tv90, tone: 's4' }] }, { label: 'December 100 call', parts: [{ label: 'Intrinsic', value: 0, tone: 'call' }, { label: 'Time', value: c100, tone: 's4' }] }, { label: 'December 110 call', parts: [{ label: 'Intrinsic', value: 0, tone: 'call' }, { label: 'Time', value: c110, tone: 's4' }] }] }
+```
+
+
 Time value is largest [[at the money]]. That is where the outcome is most uncertain: the option could end anywhere from worthless to well in the money. A deep [[in the money]] call already behaves almost like the stock, so there is little left to pay for beyond its intrinsic value. A far [[out of the money]] call probably expires worthless, so the market pays little for it. At expiration time value is zero for every option.
+
+```figure line
+{ caption: `Time value across strikes for 30-day ACME calls: a hump that peaks at the money, ${usd(c100)} at the 100 strike, and falls to ${usd(tv90)} at 90 and ${usd(c110)} at 110.`, alt: 'Line chart of the time value of 30-day ACME calls against strike, peaking at the 100 strike and falling away on both sides.', x: { min: 80, max: 120, fmt: 'strike', label: 'Strike (ACME at $100)' }, y: { fmt: 'usd', label: 'Time value per share', zero: true }, series: [{ name: 'Time value', tone: 's4', points: kGrid.map((k) => [k, tvAt(k)]) }], dots: [{ x: 90, y: tv90, label: `90: ${usd(tv90)}`, anchor: 'end' }, { x: 100, y: c100, label: `100: ${usd(c100)}`, below: false }, { x: 110, y: c110, label: `110: ${usd(c110)}`, anchor: 'start' }] }
+```
+
 
 ## Time value grows with the square root of time
 
@@ -53,6 +70,11 @@ Here is the ACME 100 call, with ACME at $100, at each listed expiration. To isol
 
 Two things stand out. First, price is far from proportional to time. The 121-day option has about four times as long to run as the 30-day option, and it costs about twice as much: {{ usd(atm[121]) }} against {{ usd(atm[30]) }}. Second, the shortcut in the third column, \(0.4 \times S \times \sigma \times \sqrt{T}\) with \(T\) in years, lands close to the true price for an at-the-money option at every date. It is worth memorizing; at-the-money calls and puts are both close to it.
 
+```figure line
+{ caption: `The at-the-money 100 call against days to expiration, with the shortcut dashed on top. Four times the days, from 30 to 121, only doubles the price: ${usd(atm[30])} to ${usd(atm[121])}.`, alt: 'Line chart of the at-the-money call price against days to expiration, a curve that rises steeply at first and then flattens, with the 0.4 S sigma root T shortcut almost on top of it.', x: { min: 0, max: 400, fmt: 'days', label: 'Days to expiration' }, y: { fmt: 'usd0', label: '100 call price', zero: true }, series: [{ name: 'Black-Scholes price', tone: 'call', points: [[0, 0]].concat(dGrid.map((d) => [d, px(100, d)])) }, { name: '0.4 × S × σ × √T', tone: 'ink', dash: true, points: [[0, 0]].concat(dGrid.map((d) => [d, rule(d)])) }], dots: [{ x: 30, y: atm[30], label: `30 days: ${usd(atm[30])}`, anchor: 'start', below: true }, { x: 121, y: atm[121], label: `121 days: ${usd(atm[121])}`, anchor: 'start', below: true }] }
+```
+
+
 :::derivation Why the square root of time
 Suppose each day's change in the stock is independent of every other day's, and each has the same spread, measured by its variance \(v\) (the square of its standard deviation \(s\)).
 
@@ -69,6 +91,11 @@ So the typical size of the move over \(n\) days grows with \(\sqrt{n}\), not wit
 
 The last column of the table says the same thing as a cost. If you buy time by the day, long-dated options are cheap and short-dated ones are expensive.
 
+```figure compare
+{ caption: `Price per day of life for the at-the-money call: ${usd(perDay(394), 3)} a day on the LEAPS, ${usd(perDay(30), 3)} on the December, ${usd(perDay(2), 3)} on the 2-day option.`, alt: 'Bar chart of the at-the-money call price divided by days to expiration, for each listed expiration, rising sharply for the shortest ones.', fmt: 'usd', axisFmt: 'usd', series: [{ name: 'Price per day of life', tone: 'call' }], groups: [394, 212, 121, 58, 30, 9, 2].map((d) => ({ label: `${d} d`, values: [perDay(d)] })) }
+```
+
+
 ## Time decay speeds up near expiration
 
 The loss of time value as days pass, with nothing else changing, is called [[time decay]]. Because value grows with \(\sqrt{T}\), it must also fall away along a \(\sqrt{T}\) curve, which is steepest near zero. With ACME unchanged at $100, one week costs the 100 call:
@@ -79,7 +106,17 @@ The loss of time value as days pass, with nothing else changing, is called [[tim
 
 The same seven days cost about {{ num(Number(wk9.toFixed(2)) / Number(wk121.toFixed(2)), 1) }} times as much in the last week as they do four months out.
 
+```figure compare
+{ caption: `One week of decay on the 100 call with ACME unchanged: ${usd(wk121)} four months out, ${usd(wk30)} a month out, ${usd(wk9)} in the last week.`, alt: 'Bar chart of the value lost by the at-the-money call over one week at three points in its life, the last week the largest.', fmt: 'usd', axisFmt: 'usd', series: [{ name: 'Value lost in one week', tone: 'loss' }], groups: [{ label: '121 → 114 days', values: [-wk121] }, { label: '30 → 23 days', values: [-wk30] }, { label: '9 → 2 days', values: [-wk9] }] }
+```
+
+
 For out-of-the-money options the end is even more abrupt. The December 105 call is $5 out of the money. With 9 days left it is worth {{ usd(otm9) }}; with 2 days left, if ACME has not moved, it is worth {{ usd(otm2) }}. It lost almost all of its value in one week, because there is too little time left for a $5 move to be likely.
+
+```figure line
+{ caption: `The December 100 and 105 calls over their last 30 days with ACME stuck at $100. The 105 call goes from ${usd(otm9)} with 9 days left to ${usd(otm2)} with 2 days left.`, alt: 'Two curves of call value against days left, the 100 call falling steeply at the end and the 105 call collapsing to nearly zero in the final week.', x: { min: 30, max: 0, fmt: 'days', label: 'Days to expiration' }, y: { fmt: 'usd', label: 'Value per share', zero: true }, series: [{ name: '100 call (at the money)', tone: 'call', points: decayDays.map((d) => [d, v100(d)]) }, { name: '105 call ($5 out of the money)', tone: 's3', points: decayDays.map((d) => [d, v105(d)]) }], marks: [{ x: 9, label: `9 days: ${usd(otm9)}` }, { x: 2, label: `2 days: ${usd(otm2)}` }], dots: [{ x: 9, y: otm9, tone: 's3' }, { x: 2, y: otm2, tone: 's3' }] }
+```
+
 
 :::example Holding a view for three weeks
 You expect ACME to rally over the next three weeks and compare two at-the-money calls:
@@ -94,6 +131,11 @@ Both are valued at 30% volatility so that only time differs. Suppose you are wro
 
 The March call cost more up front, but three weeks of waiting cost it far less, in dollars and as a share of the premium. The December call is the cheaper ticket and the faster-melting one. Neither is "better": the December call gains more for each dollar paid if the rally comes quickly, and the March call gives the idea time to work.
 :::
+
+```figure line
+{ caption: `Three weeks of waiting with ACME stuck at $100, per contract. The December call falls from ${usd(dec * 100)} to ${usd(decAfter * 100)}, losing ${pct((dec - decAfter) / dec, 0)}; the March call falls from ${usd(mar * 100)} to ${usd(marAfter * 100)}, losing ${pct((mar - marAfter) / mar, 0)}.`, alt: 'Two lines of contract value over 21 days: the March call starting higher and slipping slightly, the December call starting lower and falling faster.', x: { min: 0, max: 21, fmt: 'num0', label: 'Days since purchase' }, y: { fmt: 'usd0', label: 'Value per contract', zero: true }, series: [{ name: 'March 100 call', tone: 's4', points: held.map((d) => [d, px(100, 121 - d) * 100]) }, { name: 'December 100 call', tone: 'call', points: held.map((d) => [d, px(100, 30 - d) * 100]) }], dots: [{ x: 21, y: marAfter * 100, label: `${usd(marAfter * 100, 0)}`, anchor: 'end', below: true }, { x: 21, y: decAfter * 100, label: `${usd(decAfter * 100, 0)}`, anchor: 'end', below: false }] }
+```
+
 
 :::warning Cheap options are expensive per day
 Short-dated, out-of-the-money options cost little per contract, which makes them tempting. Per day of protection or opportunity they are the most expensive options on the board, and their time value can vanish in a few sessions without the stock doing anything. If the move you expect needs time, buy the time.

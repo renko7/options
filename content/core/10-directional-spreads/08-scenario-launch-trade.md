@@ -36,6 +36,15 @@ const short3 = Math.ceil((v(105) + 0.02) * 20) / 20;
 
 This exercise puts the Module's spreads to work on one trade, from choosing the structure to expiration day.
 
+```figure timeline
+{ caption: `The trade's calendar: you decide today, the product launches on December 1, and the December options expire 30 days from now, on ${longDate(expiryDate(30))}, about two and a half weeks after the catalyst.`, alt: 'Timeline from November 18 to December 18, 2026: today, the product launch on December 1, and December expiration on December 18.', start: TODAY, end: expiryDate(30), events: [{ date: TODAY, label: 'Today: ACME $100', tone: 'ink' }, { date: '2026-12-01', label: 'Product launch', tone: 'warn' }, { date: expiryDate(30), label: 'December expiration', tone: 'accent' }], spans: [{ from: '2026-12-01', to: expiryDate(30), label: 'After the catalyst' }] }
+```
+
+```figure ladder
+{ caption: 'The view in prices: ACME at $100 today, a target band of $105 to $108 by mid-December, and no expectation of anything far beyond it. A good structure pays most in the band and does not need the rest.', alt: 'Price ladder from $90 to $120: ACME at $100 and a shaded target band from $105 to $108.', min: 90, max: 120, points: [{ x: 100, label: 'ACME today', tone: 'ink' }], zones: [{ from: 105, to: 108, label: 'Target $105–$108', tone: 'gain' }, { from: 108, label: 'Not expected', tone: 'neutral' }] }
+```
+
+
 ```scenario
 setup: >-
   It is Wednesday, November 18; ACME is at $100. ACME launches a new product on December 1, and you expect the stock to rise to about $105–$108 by mid-December. You do not expect it to double. You are willing to lose at most $1,000 on the idea, and you do not have approval for naked options.

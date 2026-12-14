@@ -45,6 +45,11 @@ You want to buy the ACME December 100 call ({{ usd(c100.bid) }} by {{ usd(c100.a
 Enter one order: buy 1 December 100/105 call spread, limit {{ usd(limit) }} debit. If it does not fill, raise it in small steps toward the natural price. Complex orders often fill between the mid and the natural, because market makers can hedge the combined position more cheaply than the legs alone.
 :::
 
+```figure ladder
+{ caption: `The December 100/105 call spread as one order: mid ${usd(midDebit, 3)}, your limit ${usd(limit)}, natural ${usd(natural)}. Complex orders often fill in the zone between the mid and the natural.`, alt: 'A price line for the call spread debit with the mid, the limit and the natural price marked, and the zone between mid and natural shaded.', min: midDebit - 0.15, max: natural + 0.1, fmt: 'usd', points: [{ x: midDebit, label: `Mid ${usd(midDebit, 3)}`, tone: 'accent', hideValue: true }, { x: limit, label: 'Your limit', tone: 'call' }, { x: natural, label: 'Natural', tone: 'loss' }], zones: [{ from: midDebit, to: natural, label: 'Fills often land here', tone: 'accent' }] }
+```
+
+
 Exchanges run separate books and auctions for complex orders, so your spread order can trade against another spread order or against the individual legs' quotes. Brokers display a net bid and ask for the spread; use it the same way as a single option's quote.
 
 ## Legging and legging risk
@@ -57,6 +62,11 @@ You buy the December 100 call at {{ usd(c100.ask) }}, planning to sell the 105 c
 Selling it there completes the spread at a net debit of {{ usd(c100.ask) }} − {{ usd(c105at99.bid) }} = **{{ usd(legged) }}**, against the {{ usd(limit) }} you could have entered as one order: {{ usd(legCost) }} worse per spread. If ACME had risen instead, legging would have helped. That is the point: legging turns a spread trade into a short-term bet on direction, made with the wrong tool.
 :::
 
+```figure stack
+{ caption: `One complex order at ${usd(limit)} against legging in when ACME slips to $99: the same spread costs ${usd(legged)}, ${usd(legCost, 0)} more per spread.`, alt: 'Two horizontal bars of net debit per spread: the single order at the limit, and the legged trade, which adds an extra cost.', fmt: 'usd0', labelWidth: 150, bars: [{ label: 'One order', parts: [{ label: 'Net debit', value: limit * 100, tone: 'call' }] }, { label: 'Legged, ACME to $99', parts: [{ label: 'Net debit', value: limit * 100, tone: 'call' }, { label: 'Legging cost', value: legCost, tone: 'loss' }], total: usd(legged * 100, 0) }] }
+```
+
+
 Legging is sometimes necessary: a broker that does not support a particular combination, or closing one leg of a spread that has become nearly worthless (buying back a short option at $0.05 to remove its risk, while keeping the long). When you leg, do the risk-reducing leg first: buy back the short before selling the long, never the other way round, so that at no moment do you hold an unprotected short option.
 
 ## Fills, price improvement and slippage
@@ -65,6 +75,11 @@ A [[fill]] is an execution: the price and quantity you actually got. Judge every
 
 - **[[Slippage]]** is the difference between your fill and the mid (for a buy, fill minus mid; for a sell, mid minus fill). Paying the ask on the December 100 call is {{ usd(c100.ask - c100.mid) }} of slippage per share, {{ usd((c100.ask - c100.mid) * 100) }} per contract.
 - **Price improvement** is a fill better than the quoted bid or ask. Many retail option orders are routed to market makers or to exchange auctions that can fill inside the quote, in penny increments. If you buy the December 105 call at {{ usd(piFill) }} with the quote at {{ usd(c105.bid) }} by {{ usd(c105.ask) }}, you received {{ usd(improve) }} of price improvement, but still paid {{ usd(piSlip, 3) }} above the {{ usd(c105.mid, 3) }} mid.
+
+```figure ladder
+{ caption: `Buying the December 105 call at ${usd(piFill)}: ${usd(improve)} better than the ${usd(c105.ask)} ask (price improvement), but ${usd(piSlip, 3)} above the ${usd(c105.mid, 3)} mid (slippage). The broker reports the first; your cost is the second.`, alt: 'A price line across the December 105 call quote with bid, mid, fill and ask marked; the gap from fill to ask is shaded as price improvement and the gap from mid to fill as slippage.', min: c105.bid - 0.03, max: c105.ask + 0.03, fmt: 'usd', points: [{ x: c105.bid, label: 'Bid', tone: 'muted' }, { x: c105.mid, label: `Mid ${usd(c105.mid, 3)}`, tone: 'accent', hideValue: true }, { x: piFill, label: 'Fill', tone: 'call' }, { x: c105.ask, label: 'Ask', tone: 'muted' }], zones: [{ from: c105.mid, to: piFill, label: 'Slippage', tone: 'loss' }, { from: piFill, to: c105.ask, label: 'Improvement', tone: 'gain' }] }
+```
+
 
 Brokers advertise price improvement. Slippage against the mid is the more honest measure: it tells you what you paid to trade. Keep a record of both for your own trades; it is the only way to know whether your order handling is good.
 
@@ -95,7 +110,17 @@ That is {{ pct(allIn / premium) }} of the {{ usd(premium) }} position. With a de
 If both orders fill at the mid, the total falls to {{ usd(midRT) }}. The spread, not the commission, is the cost that matters, and order handling is the only way to cut it.
 :::
 
+```figure stack
+{ caption: `The round trip on ${int(n)} December 100 calls: ${usd(allIn, 0)} with market orders, of which ${usd(spreadRT, 0)} is the bid-ask spread; filled at the mid, only the ${usd(midRT, 0)} of commissions and fees remains.`, alt: 'Two horizontal bars of round-trip cost: market orders, dominated by the bid-ask spread with small commissions and fees, and mid fills, with commissions and fees only.', fmt: 'usd0', labelWidth: 130, bars: [{ label: 'Market orders', parts: [{ label: 'Bid-ask spread', value: spreadRT, tone: 'loss' }, { label: 'Commissions', value: commRT, tone: 'warn' }, { label: 'Fees', value: feeRT, tone: 'muted' }] }, { label: 'Fills at the mid', parts: [{ label: 'Commissions', value: commRT, tone: 'warn' }, { label: 'Fees', value: feeRT, tone: 'muted' }] }] }
+```
+
+
 A spread doubles the legs, so it doubles commissions and crosses two bid-ask spreads each way. An iron condor has four legs, so a round trip is eight option executions. This is why multi-leg strategies on illiquid options can cost more to trade than they can reasonably earn, and why traders prefer to let spreads expire worthless, when that is safe, rather than pay to close them.
+
+```figure compare
+{ caption: 'Option executions in one round trip: 2 for a single option, 4 for a vertical spread, 8 for an iron condor. Each one pays a commission and crosses a bid-ask spread.', alt: 'Bars of executions per round trip: two, four and eight.', fmt: 'int', axisFmt: 'int', series: [{ name: 'Executions per round trip', tone: 's4' }], groups: [{ label: 'Single option', values: [2] }, { label: 'Vertical spread', values: [4] }, { label: 'Iron condor', values: [8] }] }
+```
+
 
 The chain below highlights the two legs of the December 100/105 call spread. Read the bid and ask of each and work out the natural and mid prices yourself.
 

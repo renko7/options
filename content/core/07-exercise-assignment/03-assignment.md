@@ -35,6 +35,11 @@ const extr80 = extrAfter(80, 37);
 const extr90 = extrAfter(90, 37);
 const assignCost = (D - extr85) * 100;
 const spreads = 20;
+// Figures
+const g = (a, b, st = 0.5) => Array.from({ length: Math.round((b - a) / st) + 1 }, (_, i) => a + i * st);
+const shortCall = [{ kind: 'call', qty: -1, strike: 105, premium: c105bid }];
+const shortStock = [{ kind: 'stock', qty: -100, price: 105 }];
+const maintAt = (S) => Math.max(0.30 * S * 100, 5 * 100);
 ```
 
 [[Assignment]] is the other side of exercise. If you have written an option, you can be told, without warning and without any say, that a holder has exercised and you must deliver. This Lesson covers how the writer gets picked, what lands in your account, and the one situation where early assignment is not a surprise at all.
@@ -42,6 +47,11 @@ const spreads = 20;
 ## How the OCC and your broker pick who is assigned
 
 When a holder exercises, the [[Options Clearing Corporation]] does not trace the trade back to the original seller; there is no such link once trades clear. Instead it assigns the exercise at random among all clearing firms with a short position in that series. Each clearing firm then allocates its assignments among its own customers who are short that series.
+
+```figure flow
+{ caption: 'Nobody traces an exercise back to the original seller. The OCC picks at random among clearing firms short the series, and each firm hands its notices to its own short customers by a method it has disclosed.', alt: 'Flowchart: a holder exercises; the OCC assigns at random among clearing firms short the series; the chosen firm allocates to a short customer, first-in-first-out or at random; that customer is assigned on some or all of the contracts.', steps: [{ label: 'A holder exercises', sub: 'any account, any firm' }, { label: 'OCC', sub: 'random among firms short the series', tone: 'accent' }, { label: 'Your clearing firm', sub: 'FIFO or random, as disclosed' }, { label: 'You are assigned', sub: 'on some or all contracts', tone: 'put' }], edges: ['notice', 'assigns', 'allocates'] }
+```
+
 
 :::rule Allocation of assignments (as of 2026)
 - The OCC assigns exercise notices to clearing members' accounts on a random basis.
@@ -61,6 +71,11 @@ On an equity option, assignment turns your short option into a stock trade at th
 
 If you wrote a [[covered call]], the shares you own are delivered and the position simply closes: your stock is [[called away|call away]] at the strike. If you wrote a naked call, there are no shares to deliver, so the sale creates a short stock position.
 
+```figure exchange
+{ caption: 'What assignment makes you do, per contract. Short the December 105 call: you deliver 100 shares and receive $10,500. Short the December 95 put: you pay $9,500 and receive 100 shares. Without shares to start with, you end up short or long 100 shares.', alt: 'Exchange diagram with two rows. Short call assigned: you deliver 100 ACME shares to the holder and receive $10,500; afterwards you are short 100 shares. Short put assigned: you pay $9,500 and receive 100 shares; afterwards you own 100 shares.', left: 'You', right: 'Holder', rows: [{ label: 'Call', tone: 'call', stages: [{ title: 'Assigned', flows: [{ dir: 'right', label: '100 ACME shares', kind: 'shares' }, { dir: 'left', label: '$10,500 cash', kind: 'cash' }] }, { title: 'If you held no shares', flows: [], note: 'short 100 shares' }] }, { label: 'Put', tone: 'put', stages: [{ flows: [{ dir: 'right', label: '$9,500 cash', kind: 'cash' }, { dir: 'left', label: '100 ACME shares', kind: 'shares' }] }, { flows: [], note: 'long 100 shares' }] }] }
+```
+
+
 :::example A naked call assigned early
 You sold one ACME December 105 call at {{ usd(c105bid) }}, collecting {{ usd(c105bid * 100) }}. ACME rallies to $112 and you are assigned overnight.
 
@@ -71,10 +86,20 @@ You sold one ACME December 105 call at {{ usd(c105bid) }}, collecting {{ usd(c10
 The assignment did not hurt your profit and loss: you lost the call's intrinsic value, exactly as you would have at expiration, and the holder who exercised gave up whatever extrinsic value the call had left. What changed is the *form* of the risk: a short call has a fixed expiration; short stock stays open until you buy it back.
 :::
 
+```figure line
+{ caption: `Above $105 the assigned position (short shares at $105 plus the ${usd(c105bid * 100, 0)} premium) loses exactly what the short call would have; at $112 both are down ${usd(callNet, 0)}. Below $105 the short call stops at its premium, while the short shares keep gaining and keep their risk open.`, alt: 'Two P&L lines against ACME price: the short December 105 call and short stock sold at $105 plus the premium. They coincide above $105; below it the call is flat and the short stock keeps rising.', x: { min: 90, max: 120, fmt: 'strike', label: 'ACME price' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Short 105 call at expiration', tone: 'call', points: g(90, 120).map((x) => [x, payoff.pnlAtExpiry(shortCall, x)]) }, { name: 'Assigned: short shares + premium', tone: 'ink', dash: true, points: g(90, 120).map((x) => [x, payoff.pnlAtExpiry(shortStock, x) + c105bid * 100]) }], dots: [{ x: 112, y: -callNet, label: `ACME $112: ${signedUsd(-callNet, 0)}`, tone: 'loss', anchor: 'end', below: true }] }
+```
+
+
 :::rule Margin on short stock (as of 2026)
 - Under Regulation T, a short sale in a margin account needs initial margin of 150% of the sale's value: the proceeds stay in the account and you add 50% of the sale value in equity. This applies to a short position created by assignment as well.
 - Under FINRA Rule 4210, the maintenance minimum on short stock priced at $5 or more is the greater of 30% of its current market value or $5 a share. Brokers may require more.
 :::
+
+```figure line
+{ caption: `The FINRA maintenance minimum on 100 short ACME shares is 30% of their value, so it climbs with the price: ${usd(maintAt(105), 0)} at $105, ${usd(shortMaint, 0)} at $112, ${usd(maintAt(130), 0)} at $130.`, alt: 'A straight line rising with ACME price: the maintenance requirement on 100 short shares, with the $112 level marked.', x: { min: 100, max: 140, fmt: 'strike', label: 'ACME price' }, y: { fmt: 'usd0', label: 'Maintenance on 100 short shares', min: 0 }, series: [{ name: 'Maintenance requirement', tone: 'warn', points: g(100, 140, 1).map((x) => [x, maintAt(x)]) }], dots: [{ x: 105, y: maintAt(105), label: `$105: ${usd(maintAt(105), 0)}`, tone: 'warn', anchor: 'start', below: true }, { x: 112, y: shortMaint, label: `$112: ${usd(shortMaint, 0)}`, tone: 'warn', anchor: 'start', below: true }, { x: 130, y: maintAt(130), label: `$130: ${usd(maintAt(130), 0)}`, tone: 'warn', anchor: 'end', below: false }] }
+```
+
 
 :::example A short put assigned, and the cash it needs
 You have $4,000 of equity in a [[margin account]] and sell one ACME December 95 put at {{ usd(p95bid) }}. The margin requirement for the naked put is {{ usd(putReq0) }}, which fits (the formula is in [Accounts and orders](#core-08)).
@@ -87,6 +112,11 @@ At expiration ACME closes at $88 and you are assigned: you buy 100 shares at $95
 Your account was sized for a {{ usd(putReq0) }} option requirement and now holds an {{ usd(88 * 100) }} stock position. Reg T expects half of a new stock purchase to be paid for with your own money: half of the {{ usd(9500) }} you just paid, or {{ usd(halfStock) }}, more than your equity. Expect a margin call: deposit cash or sell shares, usually within a few days. The exact amount and deadline depend on your broker.
 :::
 
+```figure compare
+{ caption: `Assignment changes the account's arithmetic. Before, ${usd(startEq, 0)} of equity covered a ${usd(putReq0, 0)} put requirement; after buying 100 shares at $95 with ACME at $88, equity is ${usd(eqAfter, 0)} against the ${usd(halfStock, 0)} Reg T expects for the purchase.`, alt: 'Grouped bars before and after assignment: equity and requirement. Before, equity exceeds the requirement; after, the requirement exceeds equity.', fmt: 'usd0', series: [{ name: 'Your equity', tone: 'accent' }, { name: 'Requirement', tone: 'warn' }], groups: [{ label: 'Before: short the put', values: [startEq, putReq0] }, { label: 'After: assigned at $95, ACME $88', values: [eqAfter, halfStock] }] }
+```
+
+
 :::warning Assignment can arrive at the worst moment
 Assignment happens overnight and you learn about it the next morning. A short call assigned on a day the stock gapped up leaves you short shares at the open of the next day; a short put assigned after a bad close leaves you long shares into whatever happens next. Size short option positions so that the stock position you could be handed fits your account.
 :::
@@ -96,6 +126,11 @@ Assignment happens overnight and you learn about it the next morning. A short ca
 If you hold a spread, only the short leg can be assigned. Your long leg is still there and still protects you: the spread's maximum loss at expiration has not changed, apart from any dividend or borrow fee you owe while you are short stock (see dividend risk below). What changes is the cash and margin: for a night you hold stock plus an option instead of two options, and your broker margins it that way.
 
 The usual fixes are to buy (or sell) the shares in the market to flatten the stock, keeping the long option for its remaining value, or to exercise the long option to deliver against the assignment. Compare the long option's extrinsic value with the cost of the stock trade: exercising throws away extrinsic value; buying shares costs a bid-ask spread.
+
+```figure flow
+{ caption: 'When the short leg of a spread is assigned, the long leg is still there. You hold stock plus an option overnight and choose how to flatten the stock in the morning: pay a bid-ask spread on the shares, or give up the long option\'s extrinsic value by exercising it.', alt: 'Flowchart: the short leg is assigned; overnight you hold stock plus the long option; the next morning you either trade the shares in the market, keeping the long option, or exercise the long option to deliver.', steps: [{ label: 'Short leg assigned', sub: 'overnight' }, { label: 'Stock + long option', sub: 'margined that way for a night' }, { label: 'Flatten the stock', sub: 'trade the shares (bid-ask cost) or exercise the long (loses extrinsic)', tone: 'accent' }], edges: ['next morning', 'choose'], perRow: 3 }
+```
+
 
 ## Dividend risk
 
@@ -108,6 +143,15 @@ If you are assigned, you are short 100 shares when ACME opens ex-dividend, and y
 
 Now multiply it. A trader short {{ int(spreads) }} of these calls, as the short legs of spreads against long December 100 calls, should expect to be short {{ int(spreads * 100) }} shares at tomorrow's open and to owe {{ usd(D * 100 * spreads) }} in dividends, ending about {{ usd(assignCost * spreads) }} worse off than if the calls had stayed open. And the long 100 calls do not help: they are at the money, with no intrinsic value to capture, so nobody would exercise them for a dividend.
 :::
+
+```figure timeline
+{ caption: `The writer's view of dividend risk: short the in-the-money December 85 call at the close on ${decDay}, you can wake up on ${exDate} short 100 shares as ACME opens ex-dividend, owing the ${usd(D * 100, 0)} dividend.`, alt: 'Timeline of two days: at the close on the day before the ex-date holders exercise the December 85 call; the next morning you are short 100 shares and owe the dividend.', start: expiryDate(20), end: expiryDate(22), events: [{ date: expiryDate(21), label: 'Close: holders exercise', tone: 'call' }, { date: ACME_EX_DIVIDEND, label: `Open: short 100 shares, owe ${usd(D * 100, 0)}`, tone: 'loss' }], spans: [{ from: expiryDate(21), to: ACME_EX_DIVIDEND, label: 'Assigned overnight' }] }
+```
+
+```figure compare
+{ caption: `For ${int(spreads)} short December 85 calls: ${usd(D * 100 * spreads, 0)} of dividends owed, less the ${usd(extr85 * 100 * spreads, 0)} of extrinsic value the calls would have kept, leaves you about ${usd(assignCost * spreads, 0)} worse off.`, alt: 'Three bars for twenty short calls: the dividend owed, the extrinsic value the calls would have kept, and the net cost of being assigned.', fmt: 'usd0', series: [{ name: `${int(spreads)} short December 85 calls`, tone: 'call' }], groups: [{ label: 'Dividend owed', values: [-D * 100 * spreads] }, { label: 'Extrinsic you would have kept', values: [extr85 * 100 * spreads] }, { label: 'Net cost of assignment', values: [-assignCost * spreads] }] }
+```
+
 
 The defence is simple and must happen before the close on the day before the ex-date:
 

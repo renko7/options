@@ -22,6 +22,13 @@ const ccs = payoff.summary(cc95);
 const ccg = payoff.positionGreeks(cc95, 100, 0, env);
 const p90 = row(90).put;
 const p100 = row(100).put;
+const gr = (a, b, st = 0.5) => Array.from({ length: Math.round((b - a) / st) + 1 }, (_, i) => a + i * st);
+const legLine = (legs, a, b) => gr(a, b).map((x) => [x, payoff.pnlAtExpiry(legs, x)]);
+const c105 = row(105).call, c110 = row(110).call;
+const ivShifted = { ...env, ivShift: 0.05 };
+const at92d10 = payoff.pnlAt(csp, 92, 10, env);
+const at92d10v = payoff.pnlAt(csp, 92, 10, ivShifted);
+const at92exp = payoff.pnlAtExpiry(csp, 92);
 ```
 
 Suppose you would happily buy ACME, but at $95, not at today's $100. You could leave a limit order to buy at $95 and wait. Or you could sell someone the right to sell you ACME at $95, and get paid for waiting. That second choice is a [[cash-secured put]].
@@ -29,6 +36,11 @@ Suppose you would happily buy ACME, but at $95, not at today's $100. You could l
 ## The position
 
 You sell to open one put and keep enough cash in the account to buy the shares if you are assigned: the strike times 100. Because the cash is there, the worst case is that you buy 100 shares at the strike, which you said you were willing to do. That worst case is still large (ACME going to zero costs the strike less the premium), so a cash-secured put counts as [[undefined risk]], like any short option no long option protects; the difference from a naked put is that the cash set aside funds the worst case in full. A put sold without that cash behind it is a naked put, which needs a [[margin account]] and can force you to borrow.
+
+```figure exchange
+{ caption: `Who owes what. Today the put buyer pays you ${usd(prem * 100)}. If ACME finishes below $95, the buyer sells you 100 shares and you pay ${usd(cash)} from the cash you set aside.`, alt: `Exchange between you, the put seller, and the put buyer. Today: the buyer pays you ${usd(prem * 100)}. If assigned: the buyer delivers 100 ACME shares and you pay ${usd(cash)}.`, left: 'You', right: 'Put buyer', rows: [{ stages: [{ title: 'Today: sell the 95 put', flows: [{ dir: 'left', label: `premium ${usd(prem * 100, 0)}`, kind: 'cash' }] }, { title: 'If ACME < $95 at expiry', flows: [{ dir: 'left', label: '100 ACME shares', kind: 'shares' }, { dir: 'right', label: `${usd(cash, 0)} cash`, kind: 'cash' }] }] }] }
+```
+
 
 :::example Selling the December 95 put
 ACME is at $100. The December 95 put, expiring {{ longDate(exp) }}, is bid at {{ usd(prem) }}. You sell one and receive {{ usd(prem * 100) }}, and you set aside {{ usd(cash) }} of cash.
@@ -42,7 +54,17 @@ At expiration:
 Meanwhile the {{ usd(cash) }} need not sit idle. At the Course's 4% rate, it would earn about {{ usd(interest) }} over the 30 days in a money-market fund or Treasury bills, if your broker lets you hold the collateral there.
 :::
 
+```figure payoff
+{ caption: `The short December 95 put at expiration. At or above $95 you keep ${usd(prem * 100)}; below $95 you lose $100 for every $1, breaking even at ${usd(eff)}. At $80 the loss is ${usd(-payoff.pnlAtExpiry(csp, 80))}.`, alt: `P&L of a short December 95 put at expiration: flat at a gain of ${usd(prem * 100)} above $95, falling to the left, crossing zero at ${usd(eff)}.`, legs: csp, range: [75, 110], dots: [{ x: 106, y: prem * 100, label: `Keep ${signedUsd(prem * 100, 0)}`, tone: 'gain', below: true, anchor: 'start' }, { x: 80, y: payoff.pnlAtExpiry(csp, 80), label: `ACME $80: ${signedUsd(payoff.pnlAtExpiry(csp, 80), 0)}`, tone: 'loss', below: true, anchor: 'start' }] }
+```
+
+
 The effective purchase price is the headline number for this strategy. It answers the question "if this goes wrong, what did I pay for the stock?" If {{ usd(eff) }} is a price at which you would be glad to own ACME, the trade is consistent with your view. If you would not want ACME at {{ usd(eff) }} when it is falling hard, you should not sell the put.
+
+```figure ladder
+{ caption: `If assigned you pay $95 a share, but ${usd(prem)} of that came to you up front, so your effective purchase price is ${usd(eff)}, ${usd(100 - eff)} below today's price.`, alt: `Price ladder: effective purchase price ${usd(eff)}, the 95 strike, and ACME at $100, with the premium cushion shaded between the effective price and the strike.`, min: 90, max: 102, fmt: 'usd', points: [{ x: eff, label: 'Effective price', tone: 'accent' }, { x: 95, label: 'Strike', tone: 'put' }, { x: 100, label: 'ACME today', tone: 'ink' }], zones: [{ from: eff, to: 95, label: `Premium ${usd(prem)}`, tone: 'gain' }, { from: 95, to: 100, label: 'Not assigned above $95', tone: 'neutral' }] }
+```
+
 
 ## Compared with a limit order
 
@@ -53,6 +75,11 @@ A good-til-canceled limit order to buy at $95 and a short 95 put both say "I wil
 - If ACME gaps from $100 to $80 overnight, a limit buy at $95 fills at about $80, because a limit order fills at your price *or better*. The put seller must still pay $95.
 
 So the put pays you for accepting a worse outcome in a crash and giving up the rally after a brief dip. That trade-off is the premium.
+
+```figure compare
+{ caption: `The three paths, measured with ACME ending where the path ends. After a dip to $94 and a rally to $110 the limit order makes ${usd(1500)} and the put only ${usd(prem * 100)}; after a drift to $96 only the put earns; after a gap to $80 the limit order buys at $80 and the put shows ${signedUsd(payoff.pnlAtExpiry(csp, 80))}.`, alt: 'Grouped bars for a limit buy at $95 and a short 95 put on three paths: dip then rally, drift to $96, and a gap to $80.', series: [{ name: 'Limit buy at $95', tone: 's4' }, { name: 'Short 95 put', tone: 'put' }], groups: [{ label: 'Dip to $94, end $110', values: [1500, prem * 100] }, { label: 'Drift to $96', values: [0, prem * 100] }, { label: 'Gap to $80', values: [0, payoff.pnlAtExpiry(csp, 80)] }], fmt: 'signed' }
+```
+
 
 ## The same risk as a covered call
 
@@ -74,6 +101,11 @@ Instead of selling the 95 put, buy 100 ACME at $100 and sell the December 95 cal
 Within a few dollars, they are the same trade.
 :::
 
+```figure line
+{ caption: `The cash-secured 95 put and the 95 covered call at expiration: two lines almost on top of each other, with break-evens of ${usd(s.breakevens[0])} and ${usd(ccs.breakevens[0])} and the same flat top above $95.`, alt: 'Two nearly identical P&L lines, the short 95 put and the 95 covered call: rising until $95 and flat above.', x: { min: 75, max: 110, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Cash-secured 95 put', tone: 'put', points: legLine(csp, 75, 110) }, { name: 'Covered call on the 95 strike', tone: 'accent', dash: true, points: legLine(cc95, 75, 110) }], marks: [{ x: 95, label: 'Strike $95' }] }
+```
+
+
 Choose between them on practical grounds. The put is one order and one commission instead of two legs, and you end up owning stock only if it falls. The covered call keeps you a shareholder (you receive dividends and can vote), and it is the natural choice when you already own the shares. Neither is safer than the other.
 
 ## Choosing the strike
@@ -88,9 +120,19 @@ The same delta logic as for covered calls applies, mirrored:
 
 A higher strike pays more and is more likely to be assigned; the at-the-money put is close to a coin flip. A lower strike buys you a lower entry price at the cost of far less income. Notice that the out-of-the-money puts are priced at higher [[implied volatility]] than the calls the same distance away (the [[volatility skew]] from [Implied volatility](#core-06)). Put sellers are paid a little extra for taking crash risk, and crashes are when they pay it back.
 
+```figure compare
+{ caption: `The skew in the December chain: the 95 put trades at ${pct(p95.iv, 1)} implied volatility against ${pct(c105.iv, 1)} for the 105 call, and the 90 put at ${pct(p90.iv, 1)} against ${pct(c110.iv, 1)} for the 110 call.`, alt: 'Grouped bars of implied volatility: out-of-the-money puts are higher than calls the same distance from $100.', series: [{ name: 'Put below $100', tone: 'put' }, { name: 'Call above $100', tone: 'call' }], groups: [{ label: '$5 away (95 put, 105 call)', values: [p95.iv, c105.iv] }, { label: '$10 away (90 put, 110 call)', values: [p90.iv, c110.iv] }], fmt: 'pct1', axisFmt: 'pct' }
+```
+
+
 ## Before expiration and early assignment
 
 Like any short option, the short put gains from time passing (theta {{ signedUsd(g.theta) }} a day today) and loses if implied volatility rises (vega {{ signedUsd(g.vega) }} per point). A sharp fall hurts twice: the put moves into the money and its implied volatility usually jumps. Even with no change in implied volatility, ten days in with ACME at $92 the position shows {{ usd(payoff.pnlAt(csp, 92, 10, env)) }}; at the same price at expiration, {{ usd(payoff.pnlAtExpiry(csp, 92)) }}.
+
+```figure line
+{ caption: `Ten days in with ACME at $92 the put shows ${signedUsd(at92d10)}; if implied volatility has also risen 5 points, ${signedUsd(at92d10v)}. At expiration at the same price it would be ${signedUsd(at92exp)}.`, alt: 'Three P&L curves for the short 95 put: at expiration, ten days in, and ten days in with implied volatility 5 points higher, which sits lowest; ACME $92 is marked on each.', x: { min: 85, max: 105, fmt: 'strike', label: 'ACME price' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'At expiration', tone: 'accent', points: legLine(csp, 85, 105) }, { name: 'Day 10', tone: 's4', dash: true, points: gr(85, 105).map((x) => [x, payoff.pnlAt(csp, x, 10, env)]) }, { name: 'Day 10, IV +5 points', tone: 'put', dash: true, points: gr(85, 105).map((x) => [x, payoff.pnlAt(csp, x, 10, ivShifted)]) }], dots: [{ x: 92, y: at92exp, label: `Expiry ${signedUsd(at92exp, 0)}`, tone: 'accent', below: false, anchor: 'end' }, { x: 92, y: at92d10v, label: `Day 10, IV +5: ${signedUsd(at92d10v, 0)}`, tone: 'put', below: true, anchor: 'start' }] }
+```
+
 
 A put that is deep in the money with little time value left can be exercised early, because its holder would rather have the strike price in cash, earning interest, now. If that happens you simply own the shares a little sooner at the same effective price. Dividends work the other way for puts: a put holder has no reason to exercise just before an ex-dividend date.
 

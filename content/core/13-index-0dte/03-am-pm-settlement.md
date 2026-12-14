@@ -40,6 +40,11 @@ All SPXW series (SPX weekly, daily and end-of-month options) and all XSP options
 
 AM settlement is a historical convention that remains because large institutions value a settlement price that is set by opening auctions across hundreds of stocks, rather than by the closing minutes of one trading day, and because futures and other products settle the same way. For the individual trader it has one large consequence: between Thursday's close and Friday's opening prices, the option cannot be traded, but its value can change completely.
 
+```figure ladder
+{ caption: 'Expiration week for a monthly, in hours from Thursday\'s open. AM-settled options stop at Thursday\'s 4:00 p.m. close and settle on Friday\'s opening prints, 17½ hours later; PM-settled options trade until Friday\'s 4:00 p.m. close and settle on it.', alt: 'A time line from Thursday morning to Friday afternoon: both kinds trade Thursday; overnight the AM-settled options are frozen until the Friday open sets their settlement; only PM-settled options trade Friday, settling at the close.', min: 0, max: 36, fmt: 'num', points: [{ x: 6.5, label: 'Thu close: AM last trade', hideValue: true, tone: 'warn' }, { x: 24, label: 'Fri open: AM settles', hideValue: true, tone: 'loss' }, { x: 30.5, label: 'Fri close: PM settles', hideValue: true, tone: 'accent' }], zones: [{ from: 0, to: 6.5, label: 'Both trade', tone: 'neutral' }, { from: 6.5, to: 24, label: 'AM-settled: frozen, value can change', tone: 'warn' }, { from: 24, to: 30.5, label: 'PM only', tone: 'accent' }] }
+```
+
+
 ## The gap risk
 
 :::example A put spread on the AM-settled monthly
@@ -57,6 +62,15 @@ By the afternoon the market has recovered, and HBR closes Friday at 4,960. A PM-
 
 Same strikes, same date: a {{ usd(pmPnl - amPnl) }} difference per spread, decided only by which prices went into the settlement value. Ten spreads would have lost {{ usd(-amPnl * n) }}.
 :::
+
+```figure line
+{ caption: 'The same two days through the spread\'s strikes. HBR closes Thursday at 5,000, the overnight shock sets the AM settlement at 4,910 below both strikes, and the market recovers to 4,960 by Friday\'s close, above the short 4,950 strike.', alt: 'HBR level against hours from Thursday open: flat at 5,000 through Thursday close, a gap down to 4,910 at Friday open, recovery to 4,960 at Friday close, with the 4,950 and 4,925 strikes drawn as dashed lines.', x: { min: 0, max: 31, fmt: 'num0', label: 'Hours from Thursday 9:30 a.m.' }, y: { fmt: 'index', label: 'HBR' , min: 4880, max: 5020 }, series: [{ name: 'HBR level', tone: 'ink', points: [[0, 5000], [6.5, 5000], [23.9, 5000], [24, soq], [30.5, pmClose]] }, { name: 'Short 4,950 put', tone: 'put', dash: true, points: [[0, 4950], [31, 4950]] }, { name: 'Long 4,925 put', tone: 's3', dash: true, points: [[0, 4925], [31, 4925]] }], marks: [{ x: 6.5, label: 'Thu close' }, { x: 24, label: 'Fri open' }, { x: 30.5, label: 'Fri close' }], dots: [{ x: 24, y: soq, label: 'AM: 4,910', tone: 'loss', below: true, anchor: 'end' }, { x: 30.5, y: pmClose, label: 'PM: 4,960', tone: 'gain', below: false, anchor: 'end' }] }
+```
+
+```figure compare
+{ caption: `Same strikes, same expiration date, settled on different numbers: ${signedUsd(amPnl, 0)} per spread on the AM settlement, ${signedUsd(pmPnl, 0)} on the PM settlement, a ${usd(pmPnl - amPnl, 0)} difference.`, alt: 'Two bars per spread: a loss at the AM settlement value and a gain equal to the credit at the PM settlement value.', series: [{ name: 'Short 4,950/4,925 put spread', tone: 'put' }], groups: [{ label: 'AM-settled (4,910)', values: [amPnl] }, { label: 'PM-settled (4,960)', values: [pmPnl] }] }
+```
+
 
 There was nothing you could do on Friday morning. The options stopped trading Thursday; their fate was set by opening prints you did not control. That is the core rule of AM-settled options: **once you hold one past its last trading day, you are holding an overnight gap bet with no exit.**
 

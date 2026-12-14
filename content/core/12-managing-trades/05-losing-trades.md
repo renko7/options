@@ -45,6 +45,10 @@ const condor = [
 const putOnly = condor.slice(0, 2);
 const sc = payoff.summary(condor);
 const sp = payoff.summary(putOnly);
+// figures
+const noIv3 = bs.price({ S: 96, K: 90, T: 55 / 365, r: RATE, q: ACME.q, sigma: p90.iv, type: 'put' });
+const origMax = (5 - credit) * 100 * n;
+const xs = Array.from({ length: 61 }, (_, i) => 82 + i * 0.5);
 const condorTool = [
   { kind: 'put', qty: -n, strike: 95, dte: 28, iv: row(dec, 95).put.iv },
   { kind: 'put', qty: n, strike: 90, dte: 28, iv: row(dec, 90).put.iv },
@@ -77,6 +81,11 @@ The stop fires and fills at the ask: you buy back at {{ usd(fill) }}, a loss of 
 A week later ACME is back at $99 and volatility has settled. Had you held, the put would be worth about {{ usd(theo10) }}, a small gain of {{ usd(heldPnl) }} on the position instead of a {{ usd(stopLoss) }} loss. The thesis (ACME stays above $90) was never in danger.
 :::
 
+```figure stack
+{ caption: `Where the ${usd(fill)} buy-back price came from: the ${usd(prem)} premium, ${usd(noIv3 - prem)} from ACME's $4 drop, ${usd(theo3 - noIv3)} from the volatility jump and ${usd(fill - theo3)} from the widened market. Held a week, the put was worth ${usd(theo10)}.`, alt: 'Stacked bar splitting the stop’s fill price into the original premium, the effect of the stock move, the volatility jump and the wide market, above a short bar for the put’s value a week later.', labelWidth: 120, bars: [{ label: 'Stop fill', parts: [{ label: 'Premium', value: prem, tone: 'muted' }, { label: 'Stock', value: noIv3 - prem, tone: 'put' }, { label: 'Vol jump', value: theo3 - noIv3, tone: 'warn' }, { label: 'Wide market', value: fill - theo3, tone: 'loss' }], total: usd(fill) }, { label: 'Held a week', parts: [{ label: 'Put value', value: theo10, tone: 'accent' }], total: usd(theo10) }] }
+```
+
+
 Three things went wrong, and they are the three general reasons option-price stops misfire.
 
 - **Volatility, not direction, moved the price.** A [[vega]] shock can double a short option's price with the underlying barely moving. A stop on the option price treats a volatility spike as a broken thesis.
@@ -93,6 +102,11 @@ None of this means ignoring losses. It means measuring them with the right ruler
 
 [[Rolling]] means closing a position and opening a similar one, usually later in time, sometimes at different strikes, in one order. Brokers quote the roll as a single net price, and that is the source of a dangerous illusion: if the net is a credit, the roll feels like being paid to fix the trade.
 
+```figure exchange
+{ caption: `One roll ticket, two trades, using the example below: you pay ${usd(closeCost)} to buy back the January spreads, which realizes the loss, and collect ${usd(mar9590)} for a new March position. The ${usd(net1)} net credit is only the difference.`, alt: 'Exchange diagram: first you pay cash and receive the January spreads back, then you hand over new March spreads and receive cash.', left: 'You', right: 'Market', rows: [{ stages: [{ title: 'Close: January 95/90', flows: [{ dir: 'right', label: `Pay ${usd(closeCost)}`, kind: 'cash' }, { dir: 'left', label: 'January spreads', kind: 'option' }] }, { title: 'Open: March 95/90', flows: [{ dir: 'right', label: 'Sell March spreads', kind: 'option' }, { dir: 'left', label: `Get ${usd(mar9590)}`, kind: 'cash' }] }] }] }
+```
+
+
 :::example Rolling the ACME put spread
 Thirty days into the plan's trade, ACME closes at ${{ num(S1, 0) }}. The {{ int(n) }} January 95/90 put spreads, sold for {{ usd(credit) }}, now cost about {{ usd(closeCost) }} to buy back, with 28 days left. The plan's invalidation (a close below $95) has fired.
 
@@ -108,7 +122,17 @@ Now read either roll as the two trades it is.
 The "credit roll" into the March 95/90 is a new bullish bet that ACME, now at ${{ num(S1, 0) }}, will be above $95 in March. Its max loss of {{ usd(newMaxLoss1) }} comes on top of the {{ usd(realized) }} already realized, so the combined result can still be a loss of {{ usd(realized + newMaxLoss1) }}, close to the original {{ usd((5 - credit) * 100 * n) }} maximum, only three months later. If your thesis was that $95 would hold, and it just failed, that is the trade you would be least likely to open from scratch.
 :::
 
+```figure stack
+{ caption: `The credit roll's worst case: the ${usd(realized)} already realized plus the March spreads' ${usd(newMaxLoss1)} max loss, ${usd(realized + newMaxLoss1)} in all, against ${usd(origMax)} for the original plan.`, alt: 'Two bars: the original plan’s maximum loss, and the roll’s realized loss plus the new maximum loss, of similar total length.', labelWidth: 140, bars: [{ label: 'Original plan', parts: [{ label: 'Max loss', value: origMax, tone: 'loss' }], total: usd(origMax) }, { label: 'After the roll', parts: [{ label: 'Realized', value: realized, tone: 'loss' }, { label: 'New max loss', value: newMaxLoss1, tone: 'warn' }], total: usd(realized + newMaxLoss1) }] }
+```
+
+
 The test for any roll is the same as for any new position: **would you open the new leg as a fresh trade today, at this price, with this size?** If yes, the roll is just an efficient way to close one trade and open another. If you would not, the roll is a way of avoiding the word "loss", and it usually makes the eventual loss bigger.
+
+```figure flow
+{ caption: 'The fresh-trade test applies to every choice: describe the position you would hold after the roll or adjustment, then ask whether you would open it today at this price and size. If not, close.', alt: 'Flowchart: a losing position; describe the position after the action; would you open it fresh today; if yes, roll or adjust; if no, close.', steps: [{ label: 'Losing position' }, { label: 'Describe the position after the action', sub: 'strikes, expiry, max loss' }, { label: 'Open it fresh today?', sub: 'at this price and size', tone: 'accent' }, { label: 'No: close', sub: 'yes: roll or adjust', tone: 'warn' }], perRow: 4 }
+```
+
 
 Rolling has legitimate uses. A [[covered call]] writer whose stock has rallied to the strike may want to keep the shares and sell a later call; a put seller who still believes the thesis may want more time. Both are rolls a trader would make fresh. What separates them from repair attempts is that the thesis is intact.
 
@@ -126,6 +150,11 @@ An adjustment adds or removes legs instead of closing. With ACME at ${{ num(S1, 
 | Lower break-even at expiration | {{ usd(sp.breakevens[0]) }} | {{ usd(sc.breakevens[0]) }} |
 | Upper break-even | none | {{ usd(sc.breakevens[1]) }} |
 | Max loss (two of each) | {{ usd(-sp.maxLoss) }} | {{ usd(-sc.maxLoss) }} |
+
+```figure line
+{ caption: `At expiration, the call spreads lower the downside break-even from ${usd(sp.breakevens[0])} to ${usd(sc.breakevens[0])} but add a second losing side above ${usd(sc.breakevens[1])}. The position now wins only in a range.`, alt: 'Two expiration payoff lines: the put spreads alone, losing below the break-even and flat above; the iron condor, a plateau between two break-evens that falls on both sides.', x: { min: 82, max: 112, fmt: 'strike', label: 'ACME price at January expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Put spreads only', tone: 'put', dash: true, points: xs.map((x) => [x, payoff.pnlAtExpiry(putOnly, x)]) }, { name: 'Iron condor', tone: 'accent', points: xs.map((x) => [x, payoff.pnlAtExpiry(condor, x)]) }], marks: [{ x: S1, label: `ACME $${num(S1, 0)}` }], dots: [{ x: sc.breakevens[0], y: 0, label: usd(sc.breakevens[0]), tone: 'ink', below: false, anchor: 'end' }, { x: sc.breakevens[1], y: 0, label: usd(sc.breakevens[1]), tone: 'ink', below: true, anchor: 'end' }] }
+```
+
 
 The extra credit lowers the break-even and even reduces the max loss, because only one side can lose at expiration. It looks like pure improvement. But the position is no longer the trade you planned. The original thesis was "ACME holds above $95"; the adjusted position now loses if ACME rallies above {{ usd(sc.breakevens[1]) }} as well, and it wins only if ACME ends in a narrow range. That is a different view, adopted because the first one failed.
 

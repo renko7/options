@@ -27,6 +27,14 @@ const euro = bs.price({ S: 100, K: 130, T: 394 / 365, r: RATE, q: ACME.q, sigma:
 const iv95 = smileIV(ACME, 95, T);
 const amer95 = binomial.price({ S: 100, K: 95, T, r: RATE, q: ACME.q, sigma: iv95, type: 'put', american: true, steps: 500 }).price;
 const euro95 = bs.price({ S: 100, K: 95, T, r: RATE, q: ACME.q, sigma: iv95, type: 'put' });
+const zGrid = Array.from({ length: 121 }, (_, i) => -3 + i * 0.05);
+const mRN = (RATE - ACME.q - sig * sig / 2) * T, vRN = sig * sig * T;
+const rnPdf = (s) => Math.exp(-((Math.log(s / 100) - mRN) ** 2) / (2 * vRN)) / (s * Math.sqrt(2 * Math.PI * vRN));
+const sG = Array.from({ length: 121 }, (_, i) => 80 + i * 0.4);
+const cAt = (s) => bs.price({ ...o, S: s, type: 'call' });
+const dG = Array.from({ length: 80 }, (_, i) => 3 + i * 5).filter((d) => d <= 394).concat([394]);
+const dAt = (d) => bs.greeks({ ...o, T: d / 365, type: 'call' }).delta;
+const pAt = (d) => bs.probITM({ ...o, T: d / 365, type: 'call' });
 ```
 
 In 1973 Fischer Black and Myron Scholes, with a key extension by Robert Merton, published a formula that turns the six inputs into a price. The [[Black-Scholes model]] is the reason a modern options chain can show thousands of consistent quotes, and it is the language every options desk speaks, even though every trader on that desk knows its assumptions are wrong. This Lesson states the formula, computes one price with it by hand, explains what its pieces mean, and lists where it breaks. The Derivation needs calculus, so it is in the [Advanced Track](#advanced-02); here you use it.
@@ -47,6 +55,11 @@ The inputs are the six you already know: \(S\) the stock price, \(K\) the strike
 
 - \(\ln\) is the natural logarithm. \(\ln(S/K)\) measures how far the stock is from the strike in percentage terms: zero at the money, positive when \(S > K\).
 - \(N(x)\) is the standard normal cumulative distribution: the probability that a bell-curve random number with mean 0 and standard deviation 1 comes out below \(x\). \(N(0) = 0.5\), \(N\) of a large positive number is close to 1, and \(N(-x) = 1 - N(x)\). Any spreadsheet computes it (NORM.S.DIST(x, TRUE) in Excel or Google Sheets).
+
+```figure line
+{ caption: `The function \\(N(x)\\): an S-curve from 0 to 1, exactly 0.5 at zero. For the December 105 call in the Worked Example below, \\(d_1\\) = ${num(g.d1, 2)} and \\(d_2\\) = ${num(g.d2, 2)} land on the lower part of the curve, at ${num(Nd1, 2)} and ${num(Nd2, 2)}.`, alt: 'S-shaped curve of the standard normal cumulative distribution from minus 3 to 3, with two dots marking d1 and d2 for the December 105 call.', x: { min: -3, max: 3, fmt: 'num', label: 'x' }, y: { fmt: 'num', label: 'N(x)', min: 0, max: 1 }, series: [{ name: 'N(x)', tone: 'accent', points: zGrid.map((z) => [z, normal.cdf(z)]) }], dots: [{ x: g.d1, y: Nd1, label: `d1: N = ${num(Nd1, 2)}`, anchor: 'end', below: false }, { x: g.d2, y: Nd2, label: `d2: N = ${num(Nd2, 2)}`, anchor: 'start', below: true }] }
+```
+
 
 The \(d_1\) and \(d_2\) look intimidating but measure one thing: how many standard deviations the strike is from where the stock is expected to be, adjusted slightly for the shape of the distribution.
 
@@ -77,21 +90,46 @@ ACME is at $100. The December 105 call has 30 days to run (\(T = 30/365\)), and 
 That matches the chain's theoretical value for the call, {{ usd(row.call.theo) }}, which sits between its bid of {{ usd(row.call.bid) }} and ask of {{ usd(row.call.ask) }}. The same inputs give the December 105 put at {{ usd(put) }}, and you can check that the two satisfy [put-call parity](#core-04-put-call-parity).
 :::
 
+```figure compare
+{ caption: `The call is a stock term minus a strike term: ${usd(sTerm)} of stock, less ${usd(kTerm)} of probable strike payment, leaves ${usd(sTerm - kTerm)}.`, alt: 'Bar chart: the stock term as a positive bar, the strike term as a negative bar, and the call price as their small difference.', fmt: 'usd', axisFmt: 'usd0', series: [{ name: 'December 105 call, per share', tone: 'call' }], groups: [{ label: 'Stock term', values: [sTerm] }, { label: 'Strike term', values: [-kTerm] }, { label: 'Call price', values: [sTerm - kTerm] }] }
+```
+
+
 ## What N(d1) and N(d2) mean
 
 The formula reads like a sentence: *the call is worth some shares of stock, minus some borrowed cash.*
 
 **\(N(d_2)\) is a probability.** In the model, it is the probability that the call finishes in the money, \(S_T > K\). The second term, \(K\,e^{-rT}N(d_2)\), is the strike you will have to pay at expiration, times the probability you will pay it, discounted to today. For the 105 call that probability is {{ pct(Nd2, 1) }}. For a put, the probability of finishing in the money is \(N(-d_2)\).
 
+```figure line
+{ caption: `The model's spread of ACME prices on December 18, at ${pct(sig, 1)} volatility and growing at the risk-free rate. The share of outcomes to the right of the $105 strike is \\(N(d_2)\\) = ${pct(Nd2, 1)}.`, alt: 'Bell-shaped curve of possible ACME prices at the December expiration with the $105 strike marked; the area to its right is the probability of finishing in the money.', x: { min: 80, max: 128, fmt: 'strike', label: 'ACME price on Dec 18' }, y: { fmt: 'pct', label: 'Chance per $1 band', min: 0 }, series: [{ name: 'Risk-neutral distribution', tone: 's4', points: sG.map((s) => [s, rnPdf(s)]) }], marks: [{ x: 100, label: 'ACME today' }, { x: 105, label: `Strike 105: ${pct(Nd2, 1)} finish above` }] }
+```
+
+
 **\(e^{-qT}N(d_1)\) is a hedge ratio.** It is the number of shares that move like one call for small changes in the stock price: the option's [[delta]]. For the 105 call it is {{ num(g.delta, 3) }}, so one contract moves like about {{ int(g.delta * 100) }} shares. The first term, \(S\,e^{-qT}N(d_1)\), is the value of that many shares. Delta gets a full Lesson in [The Greeks in practice](#core-05).
 
+```figure line
+{ caption: `Delta is the slope of the call's value. At $100 the December 105 call's curve has slope ${num(g.delta, 3)}: a $1 move in ACME moves the call about ${usd(g.delta)}, like ${int(g.delta * 100)} shares per contract.`, alt: 'Curve of the December 105 call value against ACME price with a dashed tangent line at $100 whose slope is the delta.', x: { min: 85, max: 115, fmt: 'strike', label: 'ACME price today' }, y: { fmt: 'usd0', label: 'Call value per share', zero: true }, series: [{ name: 'December 105 call', tone: 'call', points: sG.filter((s) => s >= 85 && s <= 115).map((s) => [s, cAt(s)]) }, { name: `Tangent, slope ${num(g.delta, 2)}`, tone: 'ink', dash: true, points: [[93, g.price - 7 * g.delta], [107, g.price + 7 * g.delta]] }], dots: [{ x: 100, y: g.price, label: `${usd(g.price)} at $100`, anchor: 'end', below: false }] }
+```
+
+
 So \(N(d_1)\) and \(N(d_2)\) are not the same thing, and the gap between them, \(\sigma\sqrt{T}\), grows with volatility and time. For a call, delta is usually a little above the model's probability of finishing in the money. Traders often use delta as a quick probability estimate; it is a rough one, and roughest for long-dated, high-volatility options.
+
+```figure line
+{ caption: `Delta and the risk-neutral chance of finishing in the money for an ACME 105 call, by time to expiration. At 30 days they are ${num(g.delta, 2)} and ${pct(Nd2, 0)}; at 394 days ${num(dAt(394), 2)} and ${pct(pAt(394), 0)}. The gap widens with time.`, alt: 'Two rising curves against days to expiration: delta above the probability of finishing in the money, with the gap growing for longer expirations.', x: { min: 0, max: 400, fmt: 'days', label: 'Days to expiration' }, y: { fmt: 'pct', label: 'Delta / probability', min: 0 }, series: [{ name: 'Delta', tone: 'call', points: dG.map((d) => [d, dAt(d)]) }, { name: 'Chance of finishing in the money', tone: 's4', dash: true, points: dG.map((d) => [d, pAt(d)]) }], marks: [{ x: 30, label: '30 days' }] }
+```
+
 
 ## Risk-neutral probability and real-world probability
 
 Look closely at \(d_2\) and you will see the stock's expected return is missing. The formula grows the stock at the risk-free rate, \(r\), not at whatever return investors expect. This is not a forecast that ACME will earn 4%. It is a consequence of how the formula is derived: an option's payoff can be copied by trading the stock and cash, and the cost of that copy does not depend on how fast the stock is expected to grow. Probabilities computed in this artificial world are called **risk-neutral**.
 
 The real-world probability uses the stock's actual expected return, which nobody knows. If you believed ACME would return 10% a year:
+
+```figure compare
+{ caption: `Chance of finishing in the money, risk-neutral against a 10% real-world return. A month out the two barely differ, ${pct(pRN, 1)} against ${pct(pRW, 1)}; a year out the gap is large, ${pct(lRN, 1)} against ${pct(lRW, 1)}.`, alt: 'Grouped bar chart of risk-neutral and real-world probabilities of finishing in the money for a 30-day 105 call and a 394-day 120 call.', fmt: 'pct1', axisFmt: 'pct', series: [{ name: 'Risk-neutral (4%)', tone: 's4' }, { name: 'Real-world (10%)', tone: 'call' }], groups: [{ label: 'December 105 call', values: [pRN, pRW] }, { label: '394-day 120 call', values: [lRN, lRW] }] }
+```
+
 
 | | Risk-neutral (grows at 4%) | Real-world (grows at 10%) |
 |---|---|---|

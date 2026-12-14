@@ -32,9 +32,21 @@ const closeLoss = (Number(icLater.toFixed(2)) - credit) * 100;
 const lowPnl = (credit - 25) * 100;
 const recPnl = (credit - 0) * 100;
 const gam = bs.greeks({ S: S1, K: 4975, T: T1, r: RATE, q: HBR.q, sigma: iv(4975, T1), type: 'put' }).gamma;
+// Figures
+const icLegs = [
+  { kind: 'put', qty: 1, strike: 4950, premium: p4950.p, dte: 1, iv: iv(4950, T1) },
+  { kind: 'put', qty: -1, strike: 4975, premium: p4975.p, dte: 1, iv: iv(4975, T1) },
+  { kind: 'call', qty: -1, strike: 5025, premium: c5025.p, dte: 1, iv: iv(5025, T1) },
+  { kind: 'call', qty: 1, strike: 5050, premium: c5050.p, dte: 1, iv: iv(5050, T1) },
+];
 ```
 
 This Scenario Exercise is one trading day with HBR same-day options. You trade a $250,000 account, and your written plan caps the loss on any one day at 1%, {{ usd(budget, 0) }}. You trade only PM-settled, cash-settled HBR options.
+
+```figure ladder
+{ caption: 'The trading day in hours, Eastern Time: decide and enter after the 9:30 a.m. open, a decision point at 1:30 p.m., and PM cash settlement on the 4:00 p.m. closing value. Nothing carries over to tomorrow.', alt: 'A time line from 9 a.m. to 5 p.m. with the open, the 1:30 p.m. decision and the 4:00 p.m. close marked, and the session shaded.', min: 9, max: 17, fmt: 'num', points: [{ x: 9.5, label: '9:30 open', hideValue: true, tone: 'accent' }, { x: 13.5, label: '1:30 p.m. decision', hideValue: true, tone: 'warn' }, { x: 16, label: '4:00 close: settles', hideValue: true, tone: 'call' }], zones: [{ from: 9.5, to: 16, label: 'Same-day options trade', tone: 'accent' }] }
+```
+
 
 ```scenario
 setup: >-
@@ -96,4 +108,8 @@ steps:
           Adding risk to a losing same-day position near the short strike, with gamma at its highest, is the classic 0DTE mistake. The two condors together could lose about {{ usd(maxLoss * 2) }}, almost twice your daily cap, if HBR keeps falling. More credit does not reduce the risk; it doubles it.
 wrap: >-
   Every decision today came back to maximum loss. The condor was chosen and sized because its worst case was known and fitted the day's budget; the complex order at the mid protected the small same-day credit from bid-ask costs; and the exit rule existed because same-day gamma turns a small move into a large change in the position within minutes. Cash settlement at the close, European style and PM settlement removed every assignment and overnight question, which is why so much 0DTE trading uses index options. What they cannot remove is the arithmetic of a strategy that wins small most days and loses many times as much on a few.
+```
+
+```figure payoff
+{ caption: `The iron condor at ${num(credit)} points: the dashed line is its value at 1:30 p.m. with 2.5 hours left, the solid line at the close. Closing at 4,970 then costs ${usd(closeLoss, 0)}; settling below 4,950 loses ${usd(-lowPnl, 0)}; a rebound between the short strikes keeps ${usd(recPnl, 0)}.`, alt: 'Expiration and 1:30 p.m. P&L of the HBR 4,950/4,975/5,025/5,050 iron condor, with the close-now outcome at 4,970, the maximum loss below 4,950 and the full credit between the short strikes marked.', underlying: 'HBR', legs: icLegs, range: [4910, 5090], today: 1 - 2.5 / 24, todayLabel: '1:30 p.m., 2.5 hours left', expiryLabel: 'At the 4:00 p.m. close', marks: [{ x: S1, label: `1:30 p.m.: ${int(S1)}` }], spot: false, breakevens: false, dots: [{ x: S1, y: -closeLoss, label: `Close now: ${signedUsd(-closeLoss, 0)}`, tone: 'loss', anchor: 'start', below: true }, { x: 4930, y: lowPnl, label: `Below 4,950: ${signedUsd(lowPnl, 0)}`, tone: 'loss', anchor: 'start', below: false }, { x: 5000, y: recPnl, label: `Rebound: ${signedUsd(recPnl, 0)}`, tone: 'gain', anchor: 'middle', below: false }] }
 ```

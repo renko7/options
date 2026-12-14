@@ -16,6 +16,8 @@ const callOI = sum('call', 'oi'), putOI = sum('put', 'oi');
 const callVol = sum('call', 'volume'), putVol = sum('put', 'volume');
 const atmOI = (dte) => chain(ACME, { dte }).rows.find((r) => r.strike === 100).call.oi;
 const c130 = row(130).call;
+const ks = q.rows.map((r) => r.strike);
+const md = (iso) => longDate(iso).replace(/, \d{4}$/, '');
 ```
 
 Two columns on every chain look alike and are constantly confused: volume and open interest. Volume measures today's trading. Open interest measures how many contracts exist. Together they tell you how actively a contract is traded and how many people are already in it, which is most of what you need to know about its liquidity.
@@ -30,6 +32,11 @@ Two columns on every chain look alike and are constantly confused: volume and op
 
 Open interest is not updated during the day. The OCC calculates it overnight from the day's opening and closing trades, and the chain shows the figure as of the previous close until the next morning.
 
+```figure flow
+{ caption: 'The two columns run on different clocks. Volume counts up live during the session and resets each morning; open interest changes only once a day, after the OCC tallies the opening and closing trades overnight.', alt: 'Flowchart: during the day, trades add to volume; at the close, the day ends; overnight, the OCC counts opens and closes; next morning, the chain shows the new open interest and volume restarts at zero.', steps: [{ label: 'During the day', sub: 'each trade adds to volume' }, { label: 'Overnight', sub: 'OCC nets opens against closes', tone: 'accent' }, { label: 'Next morning', sub: 'new open interest; volume back to 0' }], perRow: 3 }
+```
+
+
 ## How a trade changes open interest
 
 Whether open interest changes depends on whether each side of a trade is **opening** or **closing** a position. Volume goes up by the trade size in every case.
@@ -43,6 +50,11 @@ Whether open interest changes depends on whether each side of a trade is **openi
 
 Opening trades on both sides create contracts; closing trades on both sides destroy them; anything mixed just transfers an existing contract from one trader to another.
 
+```figure compare
+{ caption: 'A 10-contract trade, four ways. Volume rises by 10 every time; open interest rises by 10 only when both sides open, falls by 10 only when both close, and stays put otherwise.', alt: 'Paired bars for four buyer/seller combinations: volume +10 in each; open interest +10, 0, 0 and −10.', fmt: 'num0', axisFmt: 'num0', series: [{ name: 'Change in volume', tone: 'muted' }, { name: 'Change in open interest', tone: 'accent' }], groups: [{ label: 'Open / open', values: [10, 10] }, { label: 'Open / close', values: [10, 0] }, { label: 'Close / open', values: [10, 0] }, { label: 'Close / close', values: [10, -10] }], xLabel: 'Buyer / seller' }
+```
+
+
 :::example A day in the December 105 call
 At the start of the day the ACME December 105 call shows open interest of {{ int(c105.oi) }}. During the day {{ int(vol) }} contracts trade, in three groups:
 
@@ -55,17 +67,37 @@ Volume for the day is {{ int(A) }} + {{ int(B) }} + {{ int(C) }} = **{{ int(vol)
 Nobody can see these three groups from the outside. All the chain shows is today's volume and, tomorrow, the new open interest.
 :::
 
+```figure stack
+{ caption: `How the day moves open interest. The ${int(C)} contracts closed on both sides drop out, the ${int(A)} opened on both sides are added, and the ${int(B)} that merely changed hands stay inside the existing count: ${int(c105.oi)} becomes ${int(oiEnd)}.`, alt: `Two stacked bars. This morning: ${int(c105.oi - C)} contracts that stay open plus ${int(C)} closed today. Tomorrow: the same ${int(c105.oi - C)} plus ${int(A)} opened today.`, fmt: 'int', labelWidth: 140, bars: [{ label: 'OI this morning', parts: [{ label: 'Stay open', value: c105.oi - C, tone: 'accent' }, { label: 'Closed today', value: C, tone: 'muted' }] }, { label: 'OI tomorrow', parts: [{ label: 'Stay open', value: c105.oi - C, tone: 'accent' }, { label: 'Opened today', value: A, tone: 's4' }] }] }
+```
+
+
 At expiration, every contract in the series is closed out one way or another: expired, exercised or assigned. Open interest in that series then drops to zero.
 
 ## What they tell you
 
 **Liquidity.** High open interest means many traders hold the contract, so there will be buyers and sellers when you want to close. High volume means it is trading today. On the December ACME chain the at-the-money 100 call has open interest of {{ int(row(100).call.oi) }}; the 130 call has {{ int(c130.oi) }}. Open interest piles up near the money, at round-number strikes and in the standard monthly expirations, and that is where spreads are tightest.
 
+```figure line
+{ caption: `December open interest by strike. It towers at the at-the-money 100 strike (${int(row(100).call.oi)} calls) and thins to ${int(c130.oi)} at 130.`, alt: 'Line chart of December call and put open interest against strike from $70 to $130, both peaking sharply at $100.', x: { min: 70, max: 130, fmt: 'strike', label: 'Strike (ACME at $100)' }, y: { fmt: 'int', label: 'Open interest (contracts)', zero: true }, series: [{ name: 'Calls', tone: 'call', points: ks.map((k) => [k, row(k).call.oi]) }, { name: 'Puts', tone: 'put', dash: true, points: ks.map((k) => [k, row(k).put.oi]) }], dots: [{ x: 100, y: row(100).call.oi, label: `100 call ${int(row(100).call.oi)}`, tone: 'call', below: false, anchor: 'start' }, { x: 130, y: c130.oi, label: `130 call ${int(c130.oi)}`, tone: 'call', below: false, anchor: 'end' }] }
+```
+
+
 Compare the 100 call's open interest across expirations: {{ int(atmOI(9)) }} for 9 days, {{ int(atmOI(30)) }} for the December monthly, {{ int(atmOI(394)) }} for the December 2027 LEAPS. Traders concentrate in particular expirations, not evenly across all of them.
+
+```figure compare
+{ caption: `Open interest in the 100 call for each expiration. The December and January monthlies hold the most (${int(atmOI(30))} and ${int(atmOI(58))}); the 9-day weekly has ${int(atmOI(9))} and the LEAPS ${int(atmOI(394))}.`, alt: 'Bar chart of the 100 call open interest for each of the seven ACME expirations.', fmt: 'int', axisFmt: 'int', series: [{ name: '100 call open interest', tone: 'accent' }], groups: EXPIRATIONS.map((e) => ({ label: e.dte > 365 ? 'LEAPS' : md(e.date), values: [atmOI(e.dte)] })), xLabel: 'Expiration' }
+```
+
 
 **Fresh activity.** When today's volume is large relative to open interest, something new is happening in that contract. Some traders watch for it as "unusual options activity".
 
 **Positioning, loosely.** Across the December expiration, calls have total open interest of {{ int(callOI) }} and puts {{ int(putOI) }}, a put-to-call ratio of {{ num(putOI / callOI) }}. Ratios like this are quoted as sentiment gauges, but they are crude: many puts are bought as insurance by people who own the stock and are not bearish at all.
+
+```figure compare
+{ caption: `December calls against puts. Open interest is ${int(callOI)} calls to ${int(putOI)} puts, a put-to-call ratio of ${num(putOI / callOI)}; today's volume is ${int(callVol)} calls to ${int(putVol)} puts.`, alt: 'Paired bars for December calls and puts: total open interest and total volume today.', fmt: 'int', axisFmt: 'int', series: [{ name: 'Calls', tone: 'call' }, { name: 'Puts', tone: 'put' }], groups: [{ label: 'Open interest', values: [callOI, putOI] }, { label: 'Volume today', values: [callVol, putVol] }] }
+```
+
 
 :::warning Do not read direction into volume
 Volume does not tell you whether the buyer or the seller started the trade, whether it opened or closed a position, or whether it was one leg of a larger spread or hedged with stock. A big print in a call can be a bullish buyer, a covered-call writer, or a fund closing a position it opened months ago. Treat "unusual activity" as a reason to look, never as a signal to copy.

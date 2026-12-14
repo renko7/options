@@ -33,6 +33,10 @@ const sig95 = smileIV(ACME, 95, 20 / 365);
 const p95later = Number(bs.price({ S: 90, K: 95, T: 20 / 365, r: RATE, q: ACME.q, sigma: sig95, type: 'put' }).toFixed(2));
 const nLater = naked(p95later, 90, 95, 'put');
 const loss = (p95later - p95bid) * 100;
+// Figures
+const bsP95 = (S) => bs.price({ S, K: 95, T: 30 / 365, r: RATE, q: ACME.q, sigma: smileIV(ACME, 95, 30 / 365), type: 'put' });
+const p95At = (S) => bsP95(S) - bsP95(100) + p95bid; // anchored to the bid at $100
+const sGrid = Array.from({ length: 41 }, (_, i) => 75 + i);
 ```
 
 Every option position in a margin account carries a margin requirement: the amount of equity the broker must see in the account to let you hold it. The requirement depends on the strategy, which is why this system is called *strategy-based* margin. The formulas are set by Regulation T and by FINRA and exchange rules; brokers may demand more but not less. This Lesson walks through each strategy with ACME numbers.
@@ -52,6 +56,11 @@ Buying the ACME December 100 call at {{ usd(c100ask) }} costs {{ usd(c100ask * 1
 
 Long-dated options are the exception. The December 2027 100 call, a [[LEAPS]] with more than nine months to run, costs {{ usd(leaps * 100) }} at {{ usd(leaps) }}. In a margin account you may pay 75%, {{ usd(leaps * 100 * 0.75) }}, and borrow the rest. Once it has nine months or less left, it has no margin value and must be fully paid.
 
+```figure stack
+{ caption: `The December 100 call must be paid in full, ${usd(c100ask * 100, 0)}. The December 2027 LEAPS can be bought with 75% down: ${usd(leaps * 75, 0)} of your money and ${usd(leaps * 25, 0)} borrowed.`, alt: 'Two horizontal bars: the December call paid fully in cash, and the LEAPS call split into 75% paid and 25% borrowed.', fmt: 'usd0', labelWidth: 170, bars: [{ label: 'December 100 call', parts: [{ label: 'You pay', value: c100ask * 100, tone: 'call' }] }, { label: 'Dec 2027 LEAPS 100 call', parts: [{ label: 'You pay 75%', value: leaps * 75, tone: 'call' }, { label: 'Borrowed', value: leaps * 25, tone: 'muted' }] }] }
+```
+
+
 ## Naked puts and calls
 
 A naked short option has open-ended risk, so the formula charges a slice of the underlying's value, reduced when the option is out of the money.
@@ -67,6 +76,11 @@ ACME is at $100. You sell one December 95 put at {{ usd(p95bid) }}. The put is $
 The requirement is the larger: **{{ usd(nPut.req) }}**. The {{ usd(p95bid * 100) }} premium you received sits in the account and counts toward it, so new equity tied up is {{ usd(nPut.req - p95bid * 100) }}.
 :::
 
+```figure stack
+{ caption: `The two formulas for the naked December 95 put, per contract. Standard: the ${usd(p95bid * 100, 0)} put value plus 20% of the stock less the $5 out-of-the-money amount, ${usd(nPut.std, 0)}. Minimum: the put value plus 10% of the strike, ${usd(nPut.min, 0)}. The larger one applies.`, alt: 'Two horizontal bars. Standard: put value plus 20 percent of the stock less the out-of-the-money amount. Minimum: put value plus 10 percent of the strike, shorter.', fmt: 'usd0', labelWidth: 120, bars: [{ label: 'Standard', parts: [{ label: 'Put value', value: p95bid * 100, tone: 'put' }, { label: '20% of stock − OTM', value: nPut.std - p95bid * 100, tone: 'warn' }] }, { label: 'Minimum', parts: [{ label: 'Put value', value: p95bid * 100, tone: 'put' }, { label: '10% of strike', value: nPut.min - p95bid * 100, tone: 's3' }] }] }
+```
+
+
 :::example Naked ACME December 105 call
 You sell one December 105 call at {{ usd(c105bid) }}, $5 out of the money.
 
@@ -77,6 +91,11 @@ Requirement: **{{ usd(nCall.req) }}**. For calls the minimum uses 10% of the sto
 :::
 
 The minimum matters for far out-of-the-money options. The December 80 put is bid at {{ usd(p80bid) }} and is $20 out of the money, so the standard formula gives only {{ usd(nFar.std) }}. The minimum, 100 × ({{ usd(p80bid) }} + $8.00) = {{ usd(nFar.req) }}, applies instead. A put worth a few dollars a contract still ties up hundreds in margin, which is one reason selling very cheap options is less attractive than it looks.
+
+```figure compare
+{ caption: `Standard formula against the minimum for three naked options. Near the money the standard formula is larger (${usd(nPut.req, 0)} for the 95 put, ${usd(nCall.req, 0)} for the 105 call); for the far December 80 put it drops to ${usd(nFar.std, 0)} and the ${usd(nFar.req, 0)} minimum takes over.`, alt: 'Grouped bars of standard and minimum requirements for the December 95 put, the 105 call and the 80 put; the minimum is the larger only for the 80 put.', fmt: 'usd0', series: [{ name: 'Standard formula', tone: 'warn' }, { name: 'Minimum', tone: 's3' }], groups: [{ label: '95 put ($5 OTM)', values: [nPut.std, nPut.min] }, { label: '105 call ($5 OTM)', values: [nCall.std, nCall.min] }, { label: '80 put ($20 OTM)', values: [nFar.std, nFar.min] }] }
+```
+
 
 ## The requirement moves every day
 
@@ -91,9 +110,19 @@ Twenty days later ACME is at $90 and your December 95 put is worth about {{ usd(
 The loss reduces your equity at the same time as the requirement rises. An account that started with little more than the original {{ usd(nPut.req) }} now gets a margin call (covered in [the next Lesson](#core-08-buying-power-day-trading)).
 :::
 
+```figure compare
+{ caption: `When ACME falls from $100 to $90 the naked put's requirement rises from ${usd(nPut.req, 0)} to ${usd(nLater.req, 0)} while the position loses ${usd(loss, 0)}: the account needs more equity just as its equity shrinks.`, alt: 'Grouped bars at ACME $100 and $90: the requirement grows and a loss appears at $90.', fmt: 'usd0', series: [{ name: 'Requirement', tone: 'warn' }, { name: 'Loss on the put', tone: 'loss' }], groups: [{ label: 'ACME $100, when sold', values: [nPut.req, 0] }, { label: 'ACME $90, later', values: [nLater.req, loss] }] }
+```
+
+
 ## Covered calls
 
 If you own 100 ACME shares and sell the December 105 call against them, the call has no requirement: the shares fully cover it. You only margin the stock. Buying the shares on margin needs 50% down under Reg T, {{ usd(ccStock) }}, and the {{ usd(c105bid * 100) }} call premium can be applied, so you put up {{ usd(ccCash) }}. For margin purposes the shares are valued at no more than the call's strike, since you have agreed to sell them there. In a cash account you pay for the shares in full.
+
+```figure stack
+{ caption: `Buying 100 ACME shares on margin and selling the December 105 call: the broker lends ${usd(ccStock, 0)}, the ${usd(c105bid * 100, 0)} premium is applied, and you put up ${usd(ccCash, 0)}. The short call itself adds nothing.`, alt: 'One horizontal bar for $10,000 of ACME shares split into the margin loan, the call premium and your own cash.', fmt: 'usd0', labelWidth: 150, bars: [{ label: '100 ACME at $100', parts: [{ label: 'Margin loan', value: ccStock, tone: 'muted' }, { label: 'Call premium', value: c105bid * 100, tone: 'call' }, { label: 'Your cash', value: ccCash, tone: 'accent' }] }] }
+```
+
 
 ## Spreads: the requirement is the width
 
@@ -108,6 +137,11 @@ Sell the December 95 put at {{ usd(p95bid) }} and buy the December 90 put at {{ 
 
 Unlike the naked put, this requirement does not grow if ACME falls to $90 or $50. It is one of the main practical reasons traders use spreads.
 :::
+
+```figure line
+{ caption: `As ACME falls, the naked December 95 put's requirement keeps climbing (${usd(naked(p95At(85), 85, 95, 'put').req, 0)} at $85), while the 95/90 put spread's stays at ${usd(spreadReq, 0)}, its width, whatever the stock does.`, alt: 'Requirement against ACME price: the naked put line rises steadily as the price falls; the credit spread is a flat line at $500.', x: { min: 75, max: 115, fmt: 'strike', label: 'ACME price (30 days to expiration)' }, y: { fmt: 'usd0', label: 'Requirement', min: 0 }, series: [{ name: 'Naked December 95 put', tone: 'put', points: sGrid.map((x) => [x, naked(p95At(x), x, 95, 'put').req]) }, { name: '95/90 put credit spread', tone: 's3', points: sGrid.map((x) => [x, spreadReq]) }], dots: [{ x: 85, y: naked(p95At(85), 85, 95, 'put').req, label: `$85: ${usd(naked(p95At(85), 85, 95, 'put').req, 0)}`, tone: 'put', anchor: 'start', below: false }] }
+```
+
 
 A debit spread, such as buying the December 100 call and selling the December 105 call, is simply paid for in full: the net debit is the most you can lose, and there is nothing more to margin.
 

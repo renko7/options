@@ -36,6 +36,11 @@ You have a {{ usd(account, 0) }} account and a written rule: no single trade may
 { title: 'ACME January 95/90 bull put spreads', legs, range: [82, 112] }
 ```
 
+```figure timeline
+{ caption: `The trade's calendar: you sell the spreads today, face a sell-off on day 9, check in on day 30 (${longDate(expiryDate(30)).replace(', 2026', '')}), and must be out before the ${longDate('2027-01-12').replace(', 2027', '')} earnings report, three days before the spreads expire.`, alt: 'Timeline from November 18, 2026 to January 15, 2027 with the entry, a sell-off on day 9, a check on day 30, the earnings report and January expiration.', start: TODAY, end: expiryDate(58), events: [{ date: TODAY, label: 'Sell the spreads', tone: 'accent' }, { date: expiryDate(9), label: 'Day 9: sell-off', tone: 'put' }, { date: expiryDate(30), label: 'Day 30: check-in', tone: 'call' }, { date: '2027-01-12', label: 'Earnings: be out', tone: 'warn' }, { date: expiryDate(58), label: 'Expiration', tone: 'muted' }] }
+```
+
+
 ```scenario
 setup: >-
   Your plan: thesis "ACME holds above $95 through mid-January". Exits: take profit at half the max profit; close if ACME *closes* below $95; close before the January 12 earnings report in any case. Each spread has a max loss of {{ usd(maxLoss1) }} and a max profit of {{ usd(credit * 100) }}.
@@ -112,3 +117,8 @@ steps:
 wrap: >-
   Every decision here was made by the plan, not in the moment: size from the max loss, exit on the thesis rather than on option-price noise, take the profit at the target, and keep the position away from an earnings gap it was not designed for. The trade made money, but the reason to follow the plan is the hundreds of trades after this one: across many trades, sizing and exits decide the outcome far more than any single entry.
 ```
+
+```figure compare
+{ caption: `The ${int(n)} spreads at each moment of the Scenario: ${signedUsd(s2, 0)} in the day-9 scare, ${signedUsd(s3, 0)} at the day-30 target, and about ${signedUsd(gap, 0)} if held through earnings into a gap to $85.`, alt: 'Three bars of the position’s P&L: a small loss on day 9, a profit on day 30, and a large loss after an earnings gap.', fmt: 'signed', series: [{ name: `${int(n)} spreads`, tone: 'accent' }], groups: [{ label: 'Day 9: $96.50, vol up', values: [s2] }, { label: 'Day 30: $103', values: [s3] }, { label: 'Held into a gap to $85', values: [gap] }] }
+```
+

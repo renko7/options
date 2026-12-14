@@ -42,6 +42,10 @@ const bc = [
   { kind: 'call', qty: 1, strike: 100, premium: fillD(c100.mid - c105.mid) + c105.mid },
   { kind: 'call', qty: -1, strike: 105, premium: c105.mid },
 ];
+const gr = (a, b, st = 0.5) => Array.from({ length: Math.round((b - a) / st) + 1 }, (_, i) => a + i * st);
+const legLine = (legs, a, b) => gr(a, b).map((x) => [x, payoff.pnlAtExpiry(legs, x)]);
+const nakedC = [{ kind: 'call', qty: -1, strike: 105, premium: c105.mid }];
+const r10at105 = payoff.pnlAt(ratio, 105, 10, env);
 ```
 
 Every spread so far has had one long option for each short one. A [[ratio spread]] sells more options than it buys; a [[backspread]] buys more than it sells. Changing the ratio changes the character of the trade completely: one extra short option leaves a tail of unlimited or very large risk, and one extra long option turns a directional bet into a bet on a large move.
@@ -58,17 +62,37 @@ At expiration on {{ longDate(exp) }}:
 - **Above $105**: you are long one call and short two, so you are net short one call. Every dollar above $105 costs $100. The upper break-even is {{ usd(rs.breakevens[1]) }}. At $115 you lose {{ usd(-payoff.pnlAtExpiry(ratio, 115)) }}; at $130, {{ usd(-payoff.pnlAtExpiry(ratio, 130)) }}. The loss has no limit.
 :::
 
+```figure line
+{ caption: `The 1×2 is a bull call spread (dashed blue) plus one naked 105 call (dashed orange). Their sum peaks at ${usd(rs.maxProfit)} at $105, above the plain spread's ${usd(payoff.pnlAtExpiry(bc, 105))}, crosses zero again at ${usd(rs.breakevens[1])}, and loses ${usd(-payoff.pnlAtExpiry(ratio, 130))} at $130.`, alt: 'Three lines: a 100/105 bull call spread, a naked short 105 call, and their sum, which forms a tent peaking at $105 and then falls without limit.', x: { min: 90, max: 130, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: '1×2 ratio spread', tone: 'accent', points: legLine(ratio, 90, 130) }, { name: '100/105 call spread', tone: 'call', dash: true, points: legLine(bc, 90, 130) }, { name: 'Naked short 105 call', tone: 'put', dash: true, points: legLine(nakedC, 90, 130) }], dots: [{ x: 105, y: rs.maxProfit, label: `Peak ${usd(rs.maxProfit, 0)}`, tone: 'gain', below: false, anchor: 'end' }, { x: 115, y: payoff.pnlAtExpiry(ratio, 115), label: `$115: ${signedUsd(payoff.pnlAtExpiry(ratio, 115), 0)}`, tone: 'loss', below: true, anchor: 'end' }] }
+```
+
+
 That last bullet is the **naked tail**. The second 105 call is not covered by anything: it is a naked short call, with the unlimited risk and the margin requirement that go with one. A 1×2 ratio spread is a bull call spread plus a naked call. It needs naked-call approval at most brokers, and it is the kind of position that turns a takeover rumor into a disaster.
 
 Its Greeks show what you are really trading. At entry: delta {{ num(rg.delta, 1) }} shares, gamma {{ signed(rg.gamma, 2) }} shares per $1, theta {{ signedUsd(rg.theta) }} a day, vega {{ signedUsd(rg.vega) }} per vol point. Despite looking bullish, the position starts with almost no delta (slightly negative, in fact) and is short volatility: it wants ACME to drift up to $105 slowly and stop there.
 
 It also pays its peak only at expiration. Ten days in, with ACME already at $105, the position shows {{ usd(payoff.pnlAt(ratio, 105, 10, env)) }}, not {{ usd(rs.maxProfit) }}; at $110 it shows {{ usd(payoff.pnlAt(ratio, 110, 10, env)) }}. A fast move to the target is not a win; it is a position now short more calls than it owns, with weeks left to go.
 
+```figure line
+{ caption: `The tent exists only at expiration. Ten days in, with ACME at $105, the ratio spread shows ${usd(r10at105)} against the ${usd(rs.maxProfit)} it would show at expiration; above $105 the day-10 curve already bends down toward the tail.`, alt: 'Two P&L curves for the 1×2 ratio spread: at expiration, a sharp tent at $105, and ten days in, a low flat hump.', x: { min: 90, max: 125, fmt: 'strike', label: 'ACME price' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'At expiration', tone: 'accent', points: legLine(ratio, 90, 125) }, { name: 'Day 10', tone: 's4', dash: true, points: gr(90, 125).map((x) => [x, payoff.pnlAt(ratio, x, 10, env)]) }], dots: [{ x: 105, y: rs.maxProfit, label: `Expiry ${usd(rs.maxProfit, 0)}`, tone: 'accent', below: false, anchor: 'start' }, { x: 105, y: r10at105, label: `Day 10 ${usd(r10at105, 0)}`, tone: 's4', below: true, anchor: 'end' }] }
+```
+
+
 The same structure with puts, buying the 100 put and selling two 95 puts for {{ usd(pFill) }}, peaks at {{ usd(ps.maxProfit) }} at $95 and has its tail on the downside, from a lower break-even of {{ usd(ps.breakevens[0]) }}. That tail stops at zero, but zero is far away: the worst case is a loss of {{ usd(-ps.maxLoss) }}. The 95 puts you sell are priced at {{ pct(p95.iv, 1) }} implied volatility, against {{ pct(c105.iv, 1) }} for the 105 calls in the call version: the skew pays put ratio sellers a little extra, for exactly the crash risk their tail represents.
+
+```figure payoff
+{ caption: `The 1×2 put ratio: a tent peaking at ${usd(ps.maxProfit)} at $95 and a downside tail from ${usd(ps.breakevens[0])}, which reaches ${signedUsd(payoff.pnlAtExpiry(pratio, 70))} at $70 and ${usd(ps.maxLoss)} if ACME goes to zero.`, alt: 'P&L of the put ratio spread at expiration: flat small loss above $100, a peak at $95, then falling steeply below the lower break-even.', legs: pratio, range: [65, 110], spot: false, dots: [{ x: 95, y: ps.maxProfit, label: `Peak ${usd(ps.maxProfit, 0)}`, tone: 'gain', below: false, anchor: 'end' }, { x: 70, y: payoff.pnlAtExpiry(pratio, 70), label: `$70: ${signedUsd(payoff.pnlAtExpiry(pratio, 70), 0)}`, tone: 'loss', below: true, anchor: 'start' }] }
+```
+
 
 :::warning The extra short option is the whole risk
 Ratio spreads are often entered for a small debit or even a credit, and the profit tent at the target looks attractive. The danger is not in the tent; it is beyond it. Size a ratio spread by its loss in a large move (say, a 20% gap), not by the debit.
 :::
+
+```figure compare
+{ caption: `What the entry price hides. The call ratio costs ${usd(ratioFill * 100)} to enter and loses ${usd(-payoff.pnlAtExpiry(ratio, 120))} if ACME gaps 20% to $120; the put ratio costs ${usd(pFill * 100)} and loses ${usd(-payoff.pnlAtExpiry(pratio, 80))} on a 20% gap down to $80.`, alt: 'Grouped bars: for the call and put ratio spreads, a small debit paid next to a much larger loss after a 20% gap.', series: [{ name: 'Debit paid', tone: 'muted' }, { name: 'P&L after a 20% gap', tone: 'loss' }], groups: [{ label: '1×2 call ratio (gap to $120)', values: [-ratioFill * 100, payoff.pnlAtExpiry(ratio, 120)] }, { label: '1×2 put ratio (gap to $80)', values: [-pFill * 100, payoff.pnlAtExpiry(pratio, 80)] }], fmt: 'signed' }
+```
+
 
 ## The backspread
 
@@ -82,7 +106,17 @@ Sell one December 100 call and buy two December 105 calls. The mid is a {{ usd(b
 - **Above $105**: you are net long one call. The upper break-even is {{ usd(bs2.breakevens[1]) }}, and gains are unlimited: {{ usd(payoff.pnlAtExpiry(back, 115)) }} at $115, {{ usd(payoff.pnlAtExpiry(back, 130)) }} at $130.
 :::
 
+```figure line
+{ caption: `The backspread is the ratio spread turned upside down: a ${usd(backFill * 100)} credit kept below $100, the worst loss, ${usd(bs2.maxLoss)}, at $105, and unlimited gains above ${usd(bs2.breakevens[1])} (${signedUsd(payoff.pnlAtExpiry(back, 115))} at $115, ${signedUsd(payoff.pnlAtExpiry(back, 130))} at $130).`, alt: 'Two mirror-image P&L lines: the call backspread, with a trough at $105 and rising without limit above it, and the ratio spread, with a peak at $105 and falling above it.', x: { min: 90, max: 130, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Call backspread', tone: 'call', points: legLine(back, 90, 130) }, { name: '1×2 ratio spread', tone: 'accent', dash: true, points: legLine(ratio, 90, 130) }], dots: [{ x: 105, y: bs2.maxLoss, label: `Worst ${usd(bs2.maxLoss, 0)}`, tone: 'loss', below: true, anchor: 'middle' }, { x: 115, y: payoff.pnlAtExpiry(back, 115), label: `$115: ${signedUsd(payoff.pnlAtExpiry(back, 115), 0)}`, tone: 'gain', below: false, anchor: 'end' }] }
+```
+
+
 A backspread is a bet on a large move up, financed by the short call, with a small gain if ACME falls instead and a loss if it drifts to the long strike. Its Greeks are exactly the ratio spread's with the signs flipped: gamma {{ signed(bg.gamma, 2) }} shares per $1, theta {{ signedUsd(bg.theta) }} a day, vega {{ signedUsd(bg.vega) }} per vol point. It is long volatility: it profits if implied volatility rises (with no move at all, a 10-point rise in implied volatility today would show {{ usd(payoff.pnlAt(back, 100, 0, { ...env, ivShift: 0.10 })) }}), and it bleeds time value while nothing happens.
+
+```figure compare
+{ caption: `The same two strikes with the ratio reversed flips every sign. The ratio spread earns ${signedUsd(rg.theta)} a day and loses ${signedUsd(rg.vega)} per vol point; the backspread pays ${signedUsd(bg.theta)} a day and gains ${signedUsd(bg.vega)} per vol point.`, alt: 'Grouped bars of theta and vega for the ratio spread and the backspread: equal and opposite.', series: [{ name: '1×2 ratio spread', tone: 'accent' }, { name: 'Call backspread', tone: 'call' }], groups: [{ label: 'Theta ($ per day)', values: [rg.theta, bg.theta] }, { label: 'Vega ($ per vol point)', values: [rg.vega, bg.vega] }], fmt: 'usd', axisFmt: 'usd' }
+```
+
 
 The typical failure is the slow drift: ACME grinds up to about $105 by expiration, the move you wanted but not enough of it, and the backspread takes its maximum loss.
 

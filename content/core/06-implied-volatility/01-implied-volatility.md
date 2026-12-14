@@ -18,6 +18,8 @@ const p = (s) => bs.price({ S: 100, K: 100, T, r: RATE, q: ACME.q, sigma: s, typ
 const g100 = bs.greeks({ S: 100, K: 100, T, r: RATE, q: ACME.q, sigma: 0.30, type: 'call' });
 const extra4 = Number((4 - g100.price).toFixed(2)), vega4 = Number(g100.vega.toFixed(3)), pts4 = Number((extra4 / vega4).toFixed(1));
 const hbrRow = chain(HBR, { dte: 30 }).rows.find((x) => x.strike === 5000);
+const vG1 = Array.from({ length: 41 }, (_, i) => 0.20 + i * 0.005);
+const kG1 = Array.from({ length: 41 }, (_, i) => 90 + i * 0.5);
 ```
 
 [What drives an option's price](#core-04) ended with a problem: five of the six inputs to an option's price can be looked up, and the sixth, the volatility of the stock until expiration, cannot. The market's answer is to run the pricing model backwards. Instead of plugging in a volatility to get a price, traders take the price the market is paying and ask what volatility would produce it. That number is the option's [[implied volatility]], and it is the most important number on an options screen after the price itself.
@@ -39,6 +41,11 @@ ACME is at $100. The December 100 call, 30 days out, is quoted {{ usd(r100.call.
 Narrowing further, the price {{ usd(r100.call.mid) }} corresponds to a volatility of **{{ pct(ivMidC, 2) }}**. That is the call's implied volatility. Doing the same for the December 100 put at its mid of {{ usd(r100.put.mid) }} gives {{ pct(ivMidP, 2) }}: the same number to within rounding, as [put-call parity](#core-04-put-call-parity) requires.
 :::
 
+```figure line
+{ caption: `Running the model backwards: the curve is the December 100 call's model price at each volatility, the flat line is the market mid, ${usd(r100.call.mid)}. They cross at ${pct(ivMidC, 2)}, the implied volatility.`, alt: 'Rising line of the call model price against volatility, crossed by a flat line at the market mid price, with a dot where they meet.', x: { min: 0.20, max: 0.40, fmt: 'pct', label: 'Volatility tried' }, y: { fmt: 'usd', label: 'Price per share' }, series: [{ name: 'Model price', tone: 'call', points: vG1.map((v) => [v, p(v)]) }, { name: 'Market mid', tone: 'ink', dash: true, points: [[0.20, r100.call.mid], [0.40, r100.call.mid]] }], dots: [{ x: 0.25, y: p(0.25), label: `25%: ${usd(p(0.25))}`, anchor: 'start', below: true }, { x: 0.35, y: p(0.35), label: `35%: ${usd(p(0.35))}`, anchor: 'end', below: false }, { x: ivMidC, y: r100.call.mid, label: `IV ${pct(ivMidC, 2)}`, anchor: 'start', below: true }] }
+```
+
+
 A quick way to do it in your head: near the money, each vol point is worth one [[vega]]. The December 100 call has a vega of {{ usd(g100.vega, 3) }}, so if someone pays $4.00 for it, about {{ usd(extra4) }} above its value at 30%, they are paying roughly {{ num(pts4, 1) }} vol points more: an implied volatility near {{ pct(0.30 + pts4 / 100, 1) }}. The exact answer is {{ pct(ivAt4, 2) }}.
 
 ## A volatility for every price on the screen
@@ -51,6 +58,11 @@ Because a quote has a bid and an ask, an option really has three implied volatil
 
 So buying at the ask means paying about {{ num((ivAsk - ivMidC) * 100, 1) }} vol points more than the mid. Traders think of the [[bid-ask spread]] in exactly these terms: a spread of "a point wide" is a quote whose bid and ask are one vol point apart. When a platform shows a single implied volatility per option, it is usually computed from the mid.
 
+```figure ladder
+{ caption: `The December 100 call's quote in vol points: ${pct(ivBid, 1)} at the bid, ${pct(ivMidC, 1)} at the mid, ${pct(ivAsk, 1)} at the ask. Buying at the ask pays about ${num((ivAsk - ivMidC) * 100, 1)} points over the mid.`, alt: 'Ladder of implied volatility with the bid, mid and ask marked, and the gap from mid to ask shaded.', min: ivBid - 0.005, max: ivAsk + 0.005, fmt: 'pct1', points: [{ x: ivBid, label: 'Bid', tone: 'muted' }, { x: ivMidC, label: 'Mid', tone: 'ink' }, { x: ivAsk, label: 'Ask', tone: 'call' }], zones: [{ from: ivMidC, to: ivAsk, label: 'Paid over mid', tone: 'loss' }] }
+```
+
+
 Here are the December implied volatilities across strikes, computed from each mid:
 
 | Strike | Call mid | Call IV | Put mid | Put IV |
@@ -58,6 +70,11 @@ Here are the December implied volatilities across strikes, computed from each mi
 {{ ks.map((k) => `| ${k} | ${usd(row(k).call.mid)} | ${pct(iv(row(k).call.mid, k, 'call'), 1)} | ${usd(row(k).put.mid)} | ${pct(iv(row(k).put.mid, k, 'put'), 1)} |`).join('\n') }}
 
 Two things to notice. Calls and puts at the same strike agree, again because of parity. And the implied volatility is not the same at every strike: it is higher for the low strikes than for the high ones. If Black-Scholes were literally true, every strike would show the same volatility. That pattern, the [[volatility skew]], gets its own Lesson, [Skew and the smile](#core-06-skew-and-smile).
+
+```figure line
+{ caption: `December implied volatility by strike, from the mids: ${pct(iv(row(90).put.mid, 90, 'put'), 1)} at the 90 strike, ${pct(ivMidC, 1)} at 100, ${pct(iv(row(110).call.mid, 110, 'call'), 1)} at 110. Call dots (blue) and put dots (orange) sit on the same line, and it slopes down.`, alt: 'Line of December implied volatility against strike sloping down from the low strikes to the high strikes, with call and put dots on the same line.', x: { min: 88, max: 112, fmt: 'strike', label: 'Strike (ACME at $100, 30 days)' }, y: { fmt: 'pct1', label: 'Implied volatility' }, series: [{ name: 'Chain smile', tone: 'muted', dash: true, points: kG1.map((k) => [k, smileIV(ACME, k, T)]) }], dots: ks.map((k) => ({ x: k, y: iv(row(k).call.mid, k, 'call'), tone: 'call' })).concat(ks.map((k) => ({ x: k, y: iv(row(k).put.mid, k, 'put'), tone: 'put' }))) }
+```
+
 
 The chain Tool below shows the December series with Greeks and implied volatility for every strike. Compare the IV column across strikes and between calls and puts.
 
@@ -68,6 +85,11 @@ The chain Tool below shows the December series with Greeks and implied volatilit
 ## Why traders quote in volatility
 
 A dollar price mixes everything together. The December 100 call at {{ usd(r100.call.mid) }} and the HBR December 5000 call at {{ usd(hbrRow.call.mid) }} cannot be compared as prices: different stocks, different price levels. Their implied volatilities, {{ pct(r100.call.iv, 1) }} and {{ pct(hbrRow.call.iv, 1) }}, can. They say that the market is charging for ACME to move about two thirds more than HBR, in percentage terms, over the next month.
+
+```figure compare
+{ caption: `Prices of ${usd(r100.call.mid)} and ${usd(hbrRow.call.mid)} say nothing comparable; implied volatilities do. ACME's at-the-money December call is priced at ${pct(r100.call.iv, 1)}, HBR's at ${pct(hbrRow.call.iv, 1)}.`, alt: 'Bar chart of at-the-money 30-day implied volatility for ACME and for the HBR index.', fmt: 'pct1', axisFmt: 'pct', series: [{ name: 'At-the-money implied volatility, 30 days', tone: 's4' }], groups: [{ label: `ACME 100 call (${usd(r100.call.mid)})`, values: [r100.call.iv] }, { label: `HBR 5000 call (${usd(hbrRow.call.mid)})`, values: [hbrRow.call.iv] }] }
+```
+
 
 Implied volatility does the same job across strikes and expirations of one stock. A 30-day option and a 394-day option have very different prices, but their implied volatilities say directly whether the market is charging more per unit of time for one than the other. For that reason professionals think about options as trades in volatility first and in dollars second. "Puts are expensive" means their implied volatility is high relative to some benchmark, not that their price is a large number.
 

@@ -13,6 +13,9 @@ const nextDay = longDate(expiryDate(1));
 const hbrSettle = 4962.4;
 const hbrPut = (5000 - hbrSettle) * 100;
 const hbrCall = Math.max(hbrSettle - 4950, 0) * 100;
+const settleDay = expiryDate(33); // T+1 after Friday, Dec 18 is Monday, Dec 21
+const g = (a, b, st = 5) => Array.from({ length: Math.round((b - a) / st) + 1 }, (_, i) => a + i * st);
+const hbrPay = (k, type, x) => Math.max(type === 'call' ? x - k : k - x, 0) * 100;
 ```
 
 Most options are closed in the market, never exercised. But every option you hold carries the right to exercise, and every option you write carries the matching obligation, so you need to know exactly what happens when that right is used: who does what, by when, and what ends up in your account. This Lesson walks through the machinery. The next Lesson covers the harder question of *when* exercising makes sense.
@@ -24,6 +27,11 @@ An [[American-style option]] can be exercised on any business day from the day y
 A [[European-style option]] can be exercised only at expiration. Most cash-settled index options, including SPX and the Fictional Index HBR, are European.
 
 The difference matters mostly to the [[writer]]. If you are short an American option, you can be assigned on any business day, with no warning. If you are short a European option, nothing can happen until expiration. For the [[holder]], the extra right in an American option is rarely worth using early; the next Lesson shows why.
+
+```figure timeline
+{ caption: `A short ACME option (American) can be assigned on any business day from the day you sell it to ${longDate(exp)}; a short HBR option (European) only at expiration.`, alt: 'Timeline from today to the December expiration. A bracket over the whole span reads that American options can be exercised and assigned any business day; a single dot at expiration marks the only day a European option can be.', start: TODAY, end: exp, events: [{ date: TODAY, label: 'You sell the option' }, { date: exp, label: 'European: only here', tone: 'put' }], spans: [{ from: TODAY, to: exp, label: 'American (ACME): exercise or assignment any business day' }] }
+```
+
 
 ## What exercise delivers: physical or cash
 
@@ -41,6 +49,15 @@ You hold one ACME December 95 call. ACME is at $100 and you decide to exercise t
 At $100, those shares are worth $10,000, so you have converted an option into stock worth $500 more than you paid at the strike. Whether that was smart depends on what the call itself would have sold for: the December 95 call is bid at {{ usd(c95.bid) }}, more than the $5.00 you captured by exercising. Lesson two returns to this.
 :::
 
+```figure exchange
+{ caption: `Exercising one December 95 call: you pay ${usd(strikeCash, 0)} and an assigned writer delivers 100 ACME shares, settling on ${nextDay}. The premium you paid earlier does not come back.`, alt: `Exchange diagram. At settlement you pay ${usd(strikeCash, 0)} cash to the assigned writer and receive 100 ACME shares.`, left: 'You', right: 'Writer', rows: [{ label: 'Call', tone: 'call', stages: [{ title: `Exercise settles ${nextDay.replace(', 2026', '')} (T+1)`, flows: [{ dir: 'right', label: `${usd(strikeCash, 0)} cash`, kind: 'cash' }, { dir: 'left', label: '100 ACME shares', kind: 'shares' }] }] }] }
+```
+
+```figure compare
+{ caption: `With ACME at $100, exercising and selling the shares captures the $5.00 intrinsic value, ${usd(500, 0)} per contract; selling the call at its ${usd(c95.bid)} bid brings ${usd(c95.bid * 100, 0)}. Exercise throws away the difference.`, alt: 'Two bars: value captured by exercising the December 95 call and selling the shares, and the larger amount from selling the call at the bid.', fmt: 'usd0', series: [{ name: 'December 95 call', tone: 'call' }], groups: [{ label: 'Exercise, sell shares at $100', values: [500] }, { label: 'Sell the call at the bid', values: [c95.bid * 100] }] }
+```
+
+
 :::example Cash settlement of an HBR option
 You hold one HBR December 5,000 put. At expiration the official settlement value of the index is 4,962.40.
 
@@ -48,6 +65,11 @@ The put is 5,000 − 4,962.40 = 37.6 points in the money. With the $100 [[index 
 
 On the same settlement value, a December 4,950 call is 12.4 points in the money and pays its holder {{ usd(hbrCall) }}. A December 5,000 call finished out of the money and simply expires; its holder receives nothing.
 :::
+
+```figure line
+{ caption: `Cash settlement pays the in-the-money amount × $100 and nothing else. At a settlement value of 4,962.40 the 5,000 put pays ${usd(hbrPut, 0)}, the 4,950 call ${usd(hbrCall, 0)}, and the 5,000 call nothing.`, alt: 'Cash paid at expiration against the HBR settlement value for the 5,000 put, the 4,950 call and the 5,000 call, with the 4,962.40 outcome marked on each.', x: { min: 4900, max: 5050, fmt: 'index', label: 'HBR settlement value' }, y: { fmt: 'usd0', label: 'Cash to the holder', zero: true }, series: [{ name: '5,000 put', tone: 'put', points: g(4900, 5050).map((x) => [x, hbrPay(5000, 'put', x)]) }, { name: '4,950 call', tone: 'call', points: g(4900, 5050).map((x) => [x, hbrPay(4950, 'call', x)]) }, { name: '5,000 call', tone: 's3', dash: true, points: g(4900, 5050).map((x) => [x, hbrPay(5000, 'call', x)]) }], marks: [{ x: hbrSettle, label: 'Settles 4,962.40' }], dots: [{ x: hbrSettle, y: hbrPut, label: `Put ${usd(hbrPut, 0)}`, tone: 'put', anchor: 'start', below: false }, { x: hbrSettle, y: hbrCall, label: `4,950 call ${usd(hbrCall, 0)}`, tone: 'call', anchor: 'start', below: false }] }
+```
+
 
 Physical settlement can leave you with a large stock position you did not plan for; cash settlement cannot. That is one reason index traders like cash settlement. It is covered in depth in [Index options and 0DTE](#core-13).
 
@@ -63,6 +85,11 @@ Behind a single click there is a chain of firms and deadlines. Here is what happ
 
 For a cash-settled index option the path is the same except that step 5 moves cash, not shares.
 
+```figure flow
+{ caption: `One early exercise passes through five hands. Instruction and assignment happen overnight; the stock trade at the strike settles one business day later (T+1).`, alt: 'Flowchart: you instruct your broker, the clearing firm notifies the OCC, the OCC assigns at random to a clearing firm that is short the series, that firm allocates to a customer, and the stock settles T+1.', steps: [{ label: 'You instruct your broker', sub: 'before its cut-off' }, { label: 'Clearing firm notifies OCC', sub: 'by OCC deadline that evening' }, { label: 'OCC assigns at random', sub: 'to a firm short the series', tone: 'accent' }, { label: 'Firm allocates to a writer', sub: 'random or first-in-first-out' }, { label: 'Stock trade settles', sub: 'T+1, at the strike' }], perRow: 5 }
+```
+
+
 :::rule Exercise deadlines and settlement (as of 2026)
 - Under FINRA Rule 2360, the final deadline for a holder to decide whether to exercise an *expiring* equity option is 5:30 p.m. Eastern Time on expiration day. Brokers may set an earlier cut-off for their customers, and many do, but may not accept instructions after the deadline. When the exchanges close early (for example 1:00 p.m. ET on the day after Thanksgiving), the deadline moves to 90 minutes after the announced close.
 - On days before expiration, exercising an American option early depends on your broker's cut-off for that day; ask your broker what it is.
@@ -70,9 +97,19 @@ For a cash-settled index option the path is the same except that step 5 moves ca
 - Brokers set their own fees for exercise and assignment; some charge nothing, some charge a flat fee per event. Check your broker's fee schedule.
 :::
 
+```figure timeline
+{ caption: `For the December options: exercise instructions must be in by 5:30 p.m. ET on ${longDate(exp)} (earlier at many brokers), and the resulting stock trade settles one business day later, on ${longDate(settleDay)}.`, alt: 'Timeline from the December expiration Friday to the following Monday: the 5:30 p.m. exercise deadline on Friday, and T+1 settlement of the stock on Monday.', start: exp, end: settleDay, events: [{ date: exp, label: 'Expiration: decide by 5:30 p.m. ET', tone: 'put' }, { date: settleDay, label: 'Shares or cash settle (T+1)', tone: 'call' }] }
+```
+
+
 ## What you need before you exercise
 
 Exercising a call means buying stock. If you hold five ACME December 95 calls and exercise them all, you are buying 500 shares for {{ usd(strikeCash * 5) }}. In a cash account you need that cash; in a [[margin account]] you need enough equity to meet the margin requirement on 500 shares (see [Accounts and orders](#core-08)). Exercising a put means selling stock: if you do not own the shares, you end up short them, which needs a margin account and carries its own requirement.
+
+```figure compare
+{ caption: `Exercise needs far more money than the option position: five December 95 calls are worth about ${usd(c95.bid * 500, 0)} at the bid, but exercising them means paying ${usd(strikeCash * 5, 0)} for 500 shares.`, alt: 'Two bars: the market value of five December 95 calls, small, and the cash needed to exercise them, many times larger.', fmt: 'usd0', series: [{ name: 'Five December 95 calls', tone: 'call' }], groups: [{ label: 'Five calls at the bid', values: [c95.bid * 500] }, { label: 'Cash to exercise all five', values: [strikeCash * 5] }] }
+```
+
 
 Brokers check this. If you try to exercise without the funds, the broker may reject the instruction. At expiration, when exercise can happen automatically, the broker may sell your in-the-money options before the close rather than let them turn into stock you cannot pay for. Lesson four covers that case.
 

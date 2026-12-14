@@ -21,6 +21,7 @@ const staleEdge = fair - staleCost;
 const fImplied = 100 + Math.exp(RATE * T) * (r100.call.mid - r100.put.mid);
 const fModel = bs.forward({ S: 100, T, r: RATE, q: ACME.q });
 const convLegs = [{ kind: 'stock', qty: 100, price: sAsk }, { kind: 'put', qty: 1, strike: 100, premium: r100.put.ask, dte: 30, iv: r100.put.iv }, { kind: 'call', qty: -1, strike: 100, premium: r100.call.bid, dte: 30, iv: r100.call.iv }];
+const xC = Array.from({ length: 61 }, (_, i) => 85 + i * 0.5);
 ```
 
 [Put-call parity](#core-04-put-call-parity) says what a call and a put must be worth relative to each other. This Lesson is about the trades that enforce it, the conversion and the reversal, and about what happens when you try to do them yourself. The short version: parity is enforced by firms whose costs are a fraction of yours, so by the time a violation is visible to you it is usually not a violation, or not one you can trade.
@@ -34,6 +35,11 @@ A [[conversion]] is three legs at one strike and one expiration:
 - short one call.
 
 At expiration, exactly one of the options matters. If the stock is above the strike, the short call is assigned and you sell your shares at the strike. If it is below, you exercise the put and sell your shares at the strike. Either way you end up selling 100 shares at \(K\). The stock price at expiration has no effect at all.
+
+```figure line
+{ caption: 'The conversion at expiration, per share. The share line rises, the put pays off below $100, the short call costs above $100, and the three always add up to the strike: a flat $100, wherever ACME ends.', alt: 'Line chart of the three conversion legs at expiration: the share rising, the put falling to zero at $100, the short call falling below zero above $100, and their total flat at $100.', x: { min: 85, max: 115, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', label: 'Value per share', zero: true }, series: [{ name: 'Share', tone: 's4', points: xC.map((s) => [s, s]) }, { name: 'Long put', tone: 'put', points: xC.map((s) => [s, Math.max(100 - s, 0)]) }, { name: 'Short call', tone: 'call', points: xC.map((s) => [s, -Math.max(s - 100, 0)]) }, { name: 'Total', tone: 'ink', dash: true, points: xC.map((s) => [s, 100]) }], height: 260 }
+```
+
 
 So a conversion is a loan in disguise. You pay for the shares and the put, receive the call premium, and in return get a fixed \(K\) at expiration plus any dividends paid while you hold the shares. Its fair cost today is what that fixed money is worth today:
 
@@ -50,6 +56,11 @@ A [[reversal]] (also called a reverse conversion) is the mirror image:
 - long one call.
 
 At expiration you buy back 100 shares at \(K\), whichever option is in the money, and you owe any dividends paid in the meantime to the lender of the shares. You collect the stock and put proceeds and pay the call premium today. A reversal is profitable if what you collect today is *more* than the fair value above, which happens when calls are cheap relative to puts.
+
+```figure exchange
+{ caption: `Both trades are loans in disguise. A conversion pays about ${usd(fair * 100, 0)} today, collects the dividends along the way and gets back exactly $10,000 for its shares at expiration; a reversal receives the money today and pays $10,000 to buy the shares back.`, alt: 'Exchange diagram between you and the market. Conversion: today you pay cash for shares and a put while selling a call; at expiration you deliver 100 shares and receive $10,000. Reversal: the same flows reversed.', left: 'You', right: 'Market', repeatTitles: true, rows: [{ stages: [{ title: 'Conversion: today', flows: [{ dir: 'right', label: `pay ${usd(fair * 100, 0)}`, kind: 'cash' }, { dir: 'left', label: 'shares, put', kind: 'shares' }] }, { title: 'Conversion: at expiration', flows: [{ dir: 'right', label: '100 shares', kind: 'shares' }, { dir: 'left', label: '$10,000', kind: 'cash' }] }] }, { stages: [{ title: 'Reversal: today', flows: [{ dir: 'left', label: `receive ${usd(fair * 100, 0)}`, kind: 'cash' }, { dir: 'right', label: 'short shares', kind: 'shares' }] }, { title: 'Reversal: at expiration', flows: [{ dir: 'right', label: '$10,000', kind: 'cash' }, { dir: 'left', label: '100 shares', kind: 'shares' }] }] }] }
+```
+
 
 :::derivation Why the conversion's payoff is fixed
 At expiration, per share, the conversion holds a share worth \(S_T\), a put worth \(\max(K - S_T, 0)\) and a short call worth \(-\max(S_T - K, 0)\).
@@ -79,6 +90,11 @@ You would pay {{ usd(convCost) }} for something worth {{ usd(fair, 3) }}, a loss
 The quotes are *consistent* with parity, and the cost of crossing three bid-ask spreads is several times larger than any small gap between them.
 :::
 
+```figure ladder
+{ caption: `Fair value, ${usd(fair, 3)}, sits between what a reversal brings in at the market (${usd(revProceeds)}) and what a conversion costs (${usd(convCost)}). Three bid-ask spreads wide, the band leaves no room for either trade.`, alt: 'Price ladder showing reversal proceeds below, fair value in the middle and conversion cost above, with the band between shaded as a loss either way.', min: revProceeds - 0.08, max: convCost + 0.08, fmt: 'usd', points: [{ x: revProceeds, label: 'Reversal collects', tone: 's3' }, { x: fair, label: 'Fair value', tone: 'ink' }, { x: convCost, label: 'Conversion costs', tone: 'accent' }], zones: [{ from: revProceeds, to: convCost, label: 'Both trades lose', tone: 'loss' }] }
+```
+
+
 One simplification sits under these numbers. The Course's chain prices ACME's dividend as a 2% continuous yield, and the fair value above uses the same yield, so within the Course's market the conversion is fairly priced and there is no free arbitrage. In a real market ACME's actual $0.50 dividend goes ex on December 10, inside the December expiration, and a desk would price the December conversion off that discrete dividend instead; [the Advanced Track](#advanced-02) shows how.
 
 Here is the conversion in the position builder. The expiration line is flat: whatever ACME does, you get the same result. The chart counts only the stock and the options, so the line sits at {{ usd(payoff.pnlAtExpiry(convLegs, 100)) }}. Add the dividends you collect and subtract the interest your money would have earned in Treasury bills, and you arrive at the loss of {{ usd(-convEdge * 100) }} worked out above.
@@ -90,6 +106,11 @@ Here is the conversion in the position builder. The expiration line is flat: wha
 ## When the quotes really are out of line
 
 Suppose a stale order sits in the book: someone is bidding {{ usd(stale) }} for the December 100 call while everything else is unchanged. Now the conversion costs
+
+```figure ladder
+{ caption: `With a stale ${usd(stale)} call bid, the conversion costs ${usd(staleCost)}, below its fair value of ${usd(fair, 3)}: a paper edge of ${usd(staleEdge, 3)} a share, before the costs listed below.`, alt: 'Price ladder with the conversion cost using the stale bid below fair value, the gap shaded as the paper edge.', min: staleCost - 0.1, max: fair + 0.1, fmt: 'usd', points: [{ x: staleCost, label: 'Conversion with stale bid', tone: 'accent' }, { x: fair, label: 'Fair value', tone: 'ink' }], zones: [{ from: staleCost, to: fair, label: 'Paper edge', tone: 'gain' }] }
+```
+
 
 \[ {{ num(sAsk) }} + {{ num(r100.put.ask) }} - {{ num(stale) }} = {{ num(staleCost) }} \]
 
@@ -108,6 +129,11 @@ The firms that do conversions and reversals for a living pay a fraction of a cen
 Market makers do not hunt for conversions as free money. They use them to neutralise inventory. A market maker who has bought calls from customers and sold puts to others is long the call and short the put, which is synthetic long stock; selling 100 shares per contract turns the whole package into a reversal, a position with almost no exposure to ACME's price. They then earn the bid-ask spread they charged customers, not the parity gap.
 :::
 
+```figure flow
+{ caption: 'How a market maker ends up holding a reversal: customer trades leave it long calls and short puts, which is synthetic long stock, and selling 100 shares per contract flattens the price risk so that only the spread it charged remains.', alt: 'Flowchart: buys calls from customers, sells puts to customers, holds synthetic long stock, sells shares, holds a reversal with little price exposure.', steps: [{ label: 'Buys calls from customers' }, { label: 'Sells puts to customers' }, { label: 'Long call + short put', sub: 'synthetic long stock', tone: 'warn' }, { label: 'Sells 100 shares per contract' }, { label: 'Holds a reversal', sub: 'earns the spread, not the gap', tone: 'gain' }], perRow: 5 }
+```
+
+
 ## What a persistent violation tells you
 
 If a gap between the parity value and the quotes persists on a liquid name, assume the market knows something your formula does not. The usual suspects, in order:
@@ -124,6 +150,11 @@ Under SEC Regulation SHO, a broker-dealer must have borrowed, arranged to borrow
 :::practice Reading the market's forward from parity
 Traders run parity backwards. Solving \(C - P = e^{-rT}(F - K)\) for \(F\) gives \(F = K + e^{rT}(C - P)\). From the December 100 mids, \(F\) = {{ usd(fImplied, 3) }}, against {{ usd(fModel, 3) }} from ACME's 4% rate and 2% yield. When the two agree, the market's carry matches yours. When the implied forward is well below the computed one, the market is pricing a borrow fee or a bigger dividend, and you have just measured it.
 :::
+
+```figure ladder
+{ caption: `The forward read from the December 100 mids, ${usd(fImplied, 3)}, against the forward computed from 4% rates and a 2% yield, ${usd(fModel, 3)}. They differ by only ${usd(Math.abs(fImplied - fModel), 3)}: the market's carry matches the Course's.`, alt: 'Price ladder with spot at $100 and the implied and computed forwards almost on top of each other just above it.', min: 99.9, max: 100.3, fmt: 'usd', points: [{ x: 100, label: 'Spot', tone: 'muted' }, { x: fImplied, label: 'Implied forward', tone: 'accent' }, { x: fModel, label: 'Computed forward', tone: 'ink' }] }
+```
+
 
 :::key
 A conversion (long stock, long put, short call) and a reversal (short stock, short put, long call) lock in the strike at expiration, so parity says what they must cost. At retail costs you cannot profit from the small gaps you see, and a large, persistent gap usually means a borrow fee, a dividend surprise or early-exercise value rather than free money.

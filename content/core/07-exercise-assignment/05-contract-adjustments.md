@@ -26,9 +26,17 @@ const labs = 40;
 const spinValue = 100 * exSpin + 25 * labs;
 const stdCall = c(exSpin, 100);
 const adjCall = c(spinValue / 100, 100);
+// Figures
+const sdAdj = c(100 - special, 100 - special) * 100;
+const sdUnadj = c(100 - special, 100) * 100;
 ```
 
 An option is a promise to deliver something specific: normally 100 shares of the [[underlying]]. When the company does something that changes what a share is, such as splitting it, paying out a large chunk of cash, merging, or spinning off a division, the promise has to be rewritten so that neither the holder nor the writer gains or loses from the event itself. That rewrite is a [[contract adjustment]]. The OCC decides it, publishes it, and every open contract in the affected series changes overnight.
+
+```figure flow
+{ caption: 'A corporate event rewrites the contract, not the trade: the OCC publishes the adjustment in an Information Memo, and every open contract in the series changes overnight so the event itself moves no value between holder and writer.', alt: 'Flowchart: a corporate event is announced; the OCC decides and publishes an Information Memo; open contracts are rewritten overnight; neither side gains or loses from the event.', steps: [{ label: 'Corporate event', sub: 'split, special dividend, merger, spin-off' }, { label: 'OCC decides', sub: 'Information Memo', tone: 'accent' }, { label: 'Contracts rewritten', sub: 'overnight, every open position' }, { label: 'Value unchanged', sub: 'for holder and writer alike' }] }
+```
+
 
 :::rule How contract adjustments work (as of 2026)
 - Adjustments are governed by the OCC's By-Laws and Rules and decided case by case by the OCC itself, following general policies set with the exchanges through its Securities Committee. The OCC announces each one in an Information Memo, which brokers and the OCC's website publish before the event takes effect.
@@ -47,15 +55,30 @@ Every ACME share becomes two shares worth $50 each. Your one December 100 call (
 The value of the position does not change: one 100 call on a $100 stock was worth {{ usd(before) }}; two 50 calls on a $50 stock are worth {{ usd(after2for1) }}. These are standard contracts afterwards, and they trade alongside newly listed strikes as normal.
 :::
 
+```figure stack
+{ caption: `A 2-for-1 split cuts the position in two without changing its size: one December 100 call worth ${usd(before, 0)} becomes two December 50 calls worth ${usd(after2for1, 0)} together.`, alt: 'Two horizontal bars of equal length: one December 100 call before the split, and two December 50 calls after it, each half the bar.', fmt: 'usd0', labelWidth: 170, bars: [{ label: 'Before: one 100 call', parts: [{ label: '100 call', value: before, tone: 'call' }] }, { label: 'After: two 50 calls', parts: [{ label: '50 call', value: after2for1 / 2, tone: 'call' }, { label: '50 call', value: after2for1 / 2, tone: 's3' }] }] }
+```
+
+
 Splits that do not divide evenly are adjusted differently. In a 3-for-2 split the number of contracts stays the same, but each now delivers 150 shares and the strike is divided by 1.5. The December 100 call becomes one call on **150 shares at {{ usd(k32) }}**. Exercising it costs {{ usd(strikeCash32) }}, the same as the original $10,000 (up to rounding), and the call's value is unchanged at {{ usd(after3for2) }}. That contract is *non-standard*: its deliverable is not 100 shares.
 
 Reverse splits produce the most confusing contracts. In a 1-for-5 reverse split, five shares become one share worth about {{ usd(rsPrice) }}. The December 100 call becomes a call delivering **{{ int(rsShares) }} new shares** for a total of $10,000, still quoted as a "$100 strike" with the usual 100 multiplier applied to the premium. The deliverable is worth {{ int(rsShares) }} × {{ usd(rsPrice) }} = {{ usd(rsDeliverValue) }}, the same as before; the strike and premium have to be read against that, not against the new $500 share price.
+
+```figure compare
+{ caption: `What one original December 100 call delivers after each kind of split. The number of shares changes (200 across two contracts, 150, or ${int(rsShares)}), but the total paid on exercise stays about $10,000 and the deliverable keeps its value.`, alt: 'Bars of shares delivered per original contract: 100 before, 200 after a 2-for-1 split, 150 after a 3-for-2 split, 20 after a 1-for-5 reverse split.', fmt: 'int', axisFmt: 'int', series: [{ name: 'Shares delivered', tone: 's4' }], groups: [{ label: 'No split', values: [100] }, { label: '2-for-1 (two contracts)', values: [200] }, { label: '3-for-2', values: [150] }, { label: '1-for-5 reverse', values: [rsShares] }] }
+```
+
 
 ## Special dividends
 
 ACME's $0.50 quarterly dividend is ordinary and changes nothing. Suppose ACME instead declares a one-time special dividend of $5 a share.
 
 The OCC would normally reduce every strike by $5. The December 100 call becomes a December 95 call, still on 100 shares. On the ex-date ACME drops by about $5, from $100 to $95, so a call that was at the money stays at the money. Without the adjustment, call holders would lose $5 a share of value overnight and put holders would gain it, purely because of the payout.
+
+```figure compare
+{ caption: `A $5 special dividend drops ACME to $95. Lowering the strike to $95 keeps the call at the money, worth ${usd(sdAdj, 0)} against ${usd(before, 0)} before; left at $100 it would be $5 out of the money and worth only ${usd(sdUnadj, 0)}.`, alt: 'Three bars: the December 100 call before the special dividend, the adjusted 95 call after it at nearly the same value, and an unadjusted 100 call after it at a much lower value.', fmt: 'usd0', series: [{ name: 'Call value per contract', tone: 'call' }], groups: [{ label: 'Before: 100 call, ACME $100', values: [before] }, { label: 'Adjusted: 95 call, ACME $95', values: [sdAdj] }, { label: 'Unadjusted: 100 call, ACME $95', values: [sdUnadj] }] }
+```
+
 
 ## Mergers, acquisitions and spin-offs
 
@@ -64,6 +87,11 @@ When ACME is acquired, its shares turn into whatever the buyer pays, and the opt
 - **Stock-and-cash merger.** If each ACME share becomes {{ num(mergerRatio, 1) }} shares of BigCo plus {{ usd(mergerCash) }} in cash, each ACME option now delivers {{ int(mergerRatio * 100) }} BigCo shares plus {{ usd(mergerCash * 100) }}. With BigCo at {{ usd(bigco) }}, that deliverable is worth {{ usd(mergerValue) }}, against which the $10,000 aggregate exercise price of a December 100 call is compared.
 - **All-cash takeover at {{ usd(cashDeal) }}.** Each option now delivers {{ usd(cashDeal * 100) }} in cash. There is no more uncertainty, so no more extrinsic value: a December 100 call is worth exactly {{ usd(cashCall) }}, and a December 100 put is worth nothing. The expiration is accelerated so these contracts are settled soon after the deal closes rather than in December.
 - **Spin-off.** If ACME spins off ACME Labs, one Labs share for every four ACME shares, each existing ACME option is adjusted to deliver 100 ACME shares plus 25 ACME Labs shares.
+
+```figure stack
+{ caption: `After the stock-and-cash merger one ACME December 100 call delivers ${int(mergerRatio * 100)} BigCo shares and ${usd(mergerCash * 100, 0)}, worth ${usd(mergerValue, 0)} with BigCo at ${usd(bigco, 0)}; after an all-cash deal at ${usd(cashDeal, 0)} it delivers ${usd(cashDeal * 100, 0)}. Either is compared with the $10,000 aggregate strike.`, alt: 'Horizontal bars: the merger deliverable made of BigCo shares and cash, the all-cash deliverable, and the $10,000 aggregate exercise price.', fmt: 'usd0', labelWidth: 170, bars: [{ label: 'Stock-and-cash merger', parts: [{ label: 'BigCo shares', value: mergerRatio * 100 * bigco, tone: 's4' }, { label: 'Cash', value: mergerCash * 100, tone: 'accent' }] }, { label: `All cash at ${usd(cashDeal, 0)}`, parts: [{ label: 'Cash', value: cashDeal * 100, tone: 'accent' }] }, { label: 'Aggregate strike', parts: [{ label: 'You pay', value: 10000, tone: 'muted' }] }] }
+```
+
 
 ## Spotting adjusted contracts
 
@@ -81,6 +109,15 @@ After the ACME Labs spin-off, ACME trades at {{ usd(exSpin) }} and ACME Labs at 
 
 A trader who sees ACME at {{ usd(exSpin) }} and sells the ACME1 100 call, thinking it is $10 out of the money, has sold an at-the-money option on a different basket, for what looks like a rich premium. If ACME and Labs rise, the assignment requires delivering both. The fix is to read the deliverable before every trade in a series with an unusual root.
 :::
+
+```figure stack
+{ caption: `Two "December 100 calls" on the same chain deliver different things: the standard one ${usd(100 * exSpin, 0)} of ACME, the ACME1 one ${usd(spinValue, 0)} of ACME plus Labs. Against the same $10,000 strike, one is $10 out of the money and the other is at the money.`, alt: 'Two horizontal bars: the standard call deliverable of 100 ACME shares, and the adjusted ACME1 deliverable of 100 ACME shares plus 25 Labs shares, which is longer.', fmt: 'usd0', labelWidth: 170, bars: [{ label: 'ACME 100 call (standard)', parts: [{ label: '100 ACME', value: 100 * exSpin, tone: 's4' }] }, { label: 'ACME1 100 call (adjusted)', parts: [{ label: '100 ACME', value: 100 * exSpin, tone: 's4' }, { label: '25 Labs', value: 25 * labs, tone: 's3' }] }, { label: 'Aggregate strike', parts: [{ label: 'Strike × 100', value: 10000, tone: 'muted' }] }] }
+```
+
+```figure compare
+{ caption: `Fair values per contract: the standard December 100 call about ${usd(stdCall * 100, 0)}, the adjusted ACME1 call about ${usd(adjCall * 100, 0)}. Selling the ACME1 call as if it were the cheap out-of-the-money one sells an at-the-money option.`, alt: 'Two bars: the fair value of the standard December 100 call and the much larger fair value of the adjusted ACME1 December 100 call.', fmt: 'usd0', series: [{ name: 'Fair value per contract', tone: 'call' }], groups: [{ label: 'ACME 100 call (standard)', values: [stdCall * 100] }, { label: 'ACME1 100 call (adjusted)', values: [adjCall * 100] }] }
+```
+
 
 :::warning Avoid opening new positions in adjusted series
 There is rarely a reason to open a position in an adjusted contract: liquidity is poor, the deliverable is awkward (fractional shares and cash parts are common), and pricing tools often mishandle them. If you already hold one, it is usually simplest to close it and, if you still want the exposure, reopen it in the standard series.

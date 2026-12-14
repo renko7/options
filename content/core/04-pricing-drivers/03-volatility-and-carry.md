@@ -19,6 +19,12 @@ const lc = L({ type: 'call' }), lp = L({ type: 'put' });
 const hc = L({ type: 'call', q: ACME.q + 0.03 }), hp = L({ type: 'put', q: ACME.q + 0.03 });
 const Fhtb = bs.forward({ S: 100, T: T394, r: RATE, q: ACME.q + 0.03 });
 const div30 = 100 * (1 - Math.exp(-ACME.q * T30));
+const sd30 = 100 * oneSd;
+const lnPdf = (s) => Math.exp(-((Math.log(s / 100) + oneSd * oneSd / 2) ** 2) / (2 * oneSd * oneSd)) / (s * oneSd * Math.sqrt(2 * Math.PI));
+const sGrid = Array.from({ length: 121 }, (_, i) => 70 + i * 0.5);
+const volGrid = Array.from({ length: 41 }, (_, i) => 0.20 + i * 0.005);
+const fwdAt = (d) => bs.forward({ S: 100, T: d / 365, r: RATE, q: ACME.q });
+const dayGrid = Array.from({ length: 80 }, (_, i) => i * 5).concat([394]);
 ```
 
 Of the six inputs, three are about the stock and the contract (spot, strike, time) and are easy to read off a screen. This Lesson covers the other three. Volatility is the input that makes options difficult. Rates and dividends are the inputs that make options on the same stock differ from one expiration to the next, through a single number called the forward price.
@@ -33,13 +39,28 @@ You rarely care about a whole year. Scale it to the time you do care about with 
 
 For ACME over the 30 days to the December expiration, that is \(0.30 \times \sqrt{30/365}\) = {{ pct(oneSd) }}, or about {{ usd(100 * oneSd) }} on a $100 stock. Roughly two times in three, ACME should finish December within that distance of where it started; the rest of the time it moves further. Scaled to a single trading day (there are about 252 in a year), 30% volatility means a typical daily move of about {{ pct(daily) }}.
 
+```figure line
+{ caption: `Where ACME might finish on December 18 at 30% volatility. One standard deviation is about ${usd(sd30)}, so roughly two outcomes in three land between ${usd(100 - sd30)} and ${usd(100 + sd30)}; the tails beyond are where the rest go.`, alt: 'Bell-shaped curve of possible ACME prices at the December expiration, centred near $100, with markers one standard deviation either side.', x: { min: 70, max: 130, fmt: 'strike', label: 'ACME price on Dec 18' }, y: { fmt: 'pct', label: 'Chance per $1 band', min: 0 }, series: [{ name: 'Likelihood', tone: 's4', points: sGrid.map((s) => [s, lnPdf(s)]) }], marks: [{ x: 100 - sd30, label: `−1 SD ${usd(100 - sd30)}` }, { x: 100 + sd30, label: `+1 SD ${usd(100 + sd30)}` }] }
+```
+
+
 That gives you a feel for any volatility number. A utility at 15% moves about 1% on a typical day; a speculative biotech at 90% moves about 6%.
+
+```figure compare
+{ caption: `Annual volatility turned into a typical day: divide by √252, about 16. A 15% utility moves about ${pct(0.15 / Math.sqrt(252))} a day, ACME at 30% about ${pct(daily)}, a 90% biotech about ${pct(0.90 / Math.sqrt(252))}.`, alt: 'Bar chart of the typical daily move for stocks with 15%, 30% and 90% annual volatility.', fmt: 'pct1', axisFmt: 'pct', series: [{ name: 'Typical daily move', tone: 's4' }], groups: [{ label: 'Utility, 15%', values: [0.15 / Math.sqrt(252)] }, { label: 'ACME, 30%', values: [daily] }, { label: 'Biotech, 90%', values: [0.90 / Math.sqrt(252)] }] }
+```
+
 
 ## The input nobody can observe
 
 Every other input is known when you trade. Volatility is not, because the volatility that decides whether your option pays is the volatility of the stock *from now until expiration*. You can measure how much ACME moved last month, but last month is not what you are buying.
 
 So the market does the reverse. It agrees on a price for the option, and traders work out which volatility number would produce that price. That number is the [[implied volatility]], and quoting options in volatility instead of dollars is so standard that a trader will say "I paid 30 for the December calls" and mean 30% volatility, not $30. [Implied volatility](#core-06) is the Module about this; for now, notice how much the price depends on it.
+
+```figure flow
+{ caption: `Implied volatility runs the model backwards: the market sets the price, ${usd(atmV[0.30])} for the December 100 call, and the volatility that reproduces it, 30%, is what traders quote.`, alt: 'Flowchart: the option trades at a price, traders ask which volatility gives that price, and the answer is quoted as implied volatility.', steps: [{ label: `Call trades at ${usd(atmV[0.30])}`, sub: 'set by buyers and sellers' }, { label: 'Which volatility gives that price?', sub: 'the other five inputs are known', tone: 'accent' }, { label: 'Implied volatility 30%', sub: '"I paid 30 for the calls"', tone: 's4' }], perRow: 3 }
+```
+
 
 :::example The same option at five volatilities
 ACME at $100, 30 days, the December 100 and 110 calls, with everything except volatility fixed:
@@ -56,6 +77,11 @@ The at-the-money call rises by about the same amount, {{ usd(atmV[0.35] - atmV[0
 
 The out-of-the-money call behaves differently. In dollars it moves less, but in proportion it moves far more: from 20% to 40% volatility its price grows {{ num(otmV[0.40] / otmV[0.20], 0) }}-fold, while the at-the-money call's price only doubles. An out-of-the-money option needs a big move to pay, so it is a leveraged bet on volatility.
 :::
+
+```figure line
+{ caption: `Each call's price as a multiple of its price at 20% volatility. Going to 40% doubles the at-the-money call (×${num(atmV[0.40] / atmV[0.20], 1)}) but multiplies the out-of-the-money 110 call ${num(otmV[0.40] / otmV[0.20], 1)} times.`, alt: 'Two lines of call price relative to its 20% volatility price: the 100 call rising in a straight line to about two, the 110 call curving up much more steeply.', x: { min: 0.20, max: 0.40, fmt: 'pct', label: 'Volatility' }, y: { fmt: 'num', label: 'Multiple of price at 20% vol' }, series: [{ name: '100 call (at the money)', tone: 'call', points: volGrid.map((v) => [v, call({ sigma: v }) / atmV[0.20]]) }, { name: '110 call (out of the money)', tone: 's3', points: volGrid.map((v) => [v, call({ sigma: v, K: 110 }) / otmV[0.20]]) }], dots: [{ x: 0.40, y: atmV[0.40] / atmV[0.20], label: `×${num(atmV[0.40] / atmV[0.20], 1)}`, anchor: 'end', below: true }, { x: 0.40, y: otmV[0.40] / otmV[0.20], label: `×${num(otmV[0.40] / otmV[0.20], 1)}`, anchor: 'end', below: false }] }
+```
+
 
 ## Rates and dividends: carry
 
@@ -83,6 +109,11 @@ The forward is above spot when rates exceed the dividend yield (carry is a cost)
 
 For ACME, 30 days out the forward is {{ usd(F30) }}; for the 394-day expiration it is {{ usd(F394) }}. Over one month the forward is only {{ usd(F30 - 100) }} above spot. Over a year the gap is a couple of dollars, and option prices reflect it.
 
+```figure line
+{ caption: `ACME's forward price by expiration: with 4% rates against a 2% yield it climbs steadily above spot, ${usd(F30)} at 30 days and ${usd(F394)} at 394.`, alt: 'Line chart of the ACME forward price against days to expiration, rising from $100 in a nearly straight line.', x: { min: 0, max: 400, fmt: 'days', label: 'Days to expiration' }, y: { fmt: 'usd', label: 'Forward price' }, series: [{ name: 'Forward', tone: 'accent', points: dayGrid.map((d) => [d, fwdAt(d)]) }], dots: [{ x: 30, y: F30, label: `30 days: ${usd(F30)}`, anchor: 'start', below: true }, { x: 394, y: F394, label: `394 days: ${usd(F394)}`, anchor: 'end', below: false }] }
+```
+
+
 ## Options are priced around the forward
 
 Here is the 394-day [[LEAPS]] 100 call and 100 put with ACME at $100 and 30% volatility:
@@ -92,15 +123,30 @@ Here is the 394-day [[LEAPS]] 100 call and 100 put with ACME at $100 and 30% vol
 
 The strike is the same distance from spot for both, so why is the call worth more? Because the strike is not the same distance from the *forward*. Measured against the forward of {{ usd(F394) }}, the 100 call is already about {{ usd(F394 - 100) }} in the money and the 100 put is that much out of the money. A call holder is effectively someone who gets to buy at the forward later, without paying carry now. The next Lesson, [Put-call parity](#core-04-put-call-parity), turns this into an exact equation.
 
+```figure ladder
+{ caption: `Measured from spot, the 394-day 100 call and put are both at the money. Measured from the forward, ${usd(F394)}, the call is ${usd(F394 - 100)} in the money and the put that far out, which is why the call costs ${usd(lc)} and the put ${usd(lp)}.`, alt: 'Price ladder with the strike and spot at $100 and the forward a little above, the gap shaded as the call side being in the money.', min: 97, max: 104, fmt: 'usd', points: [{ x: 100, label: 'Strike = spot', tone: 'ink' }, { x: F394, label: 'Forward', tone: 'accent' }], zones: [{ to: 100, label: 'Put side', tone: 'neutral' }, { from: 100, to: F394, label: 'Call in the money', tone: 'gain' }] }
+```
+
+
 This is also why the direction table in [The six inputs](#core-04-six-inputs) says what it does. Higher rates raise the forward, lifting calls and lowering puts. Higher dividends lower the forward, lowering calls and lifting puts.
 
 :::practice Borrow cost acts like an extra dividend
 Short sellers must borrow the shares they sell, and for most large stocks the fee is tiny. For a stock that is hard to borrow, the fee can be several percent a year, and the option market prices it in exactly like an additional dividend yield. If borrowing ACME cost an extra 3% a year, the 394-day forward would fall to {{ usd(Fhtb) }}, the 100 call would drop to {{ usd(hc) }} and the 100 put would rise to {{ usd(hp) }}. When you see puts priced above calls at the same strike on a stock that pays no large dividend, check the borrow before concluding that puts are expensive.
 :::
 
+```figure compare
+{ caption: `An extra 3% borrow cost on the 394-day options: the forward falls to ${usd(Fhtb)}, the 100 call drops from ${usd(lc)} to ${usd(hc)} and the put rises from ${usd(lp)} to ${usd(hp)}, enough to put the put above the call.`, alt: 'Bar chart of the 394-day 100 call and put prices, normally and with an extra 3% borrow cost.', fmt: 'usd', axisFmt: 'usd0', series: [{ name: '100 call', tone: 'call' }, { name: '100 put', tone: 'put' }], groups: [{ label: 'Normal borrow', values: [lc, lp] }, { label: 'Hard to borrow (+3%)', values: [hc, hp] }] }
+```
+
+
 ## Real dividends are discrete
 
 ACME actually pays $0.50 a share four times a year. This Course prices that as a 2% continuous yield, which spreads the dividends evenly over the year. That is a simplification: it is close over long periods but not over a single month. ACME's next $0.50 dividend goes ex on December 10, inside the December expiration, while the 2% yield credits only about {{ usd(div30) }} over those 30 days. The Course keeps the 2% yield everywhere so that every Lesson agrees with the chain; a desk pricing the December options would use the actual dividend. Professional pricing models use the actual dividend dates and amounts, because what matters is whether an [[ex-dividend date]] falls before expiration. If one does, the stock is expected to drop by the dividend on that day, so calls are cheaper and puts dearer: by nearly the full dividend for deep in-the-money options, by less for the others. If no ex-dividend date falls before expiration, the dividend does not affect the option at all. A dividend just before expiration can also make it worth exercising an in-the-money call early, which [Exercise, assignment and expiration](#core-07) covers.
+
+```figure timeline
+{ caption: `The December options' life holds one real $0.50 ex-dividend date, December 10. The continuous 2% yield the Course uses credits only about ${usd(div30)} over the same 30 days.`, alt: 'Timeline from November 18 to December 18 with the December 10 ex-dividend date marked inside the life of the December options.', start: TODAY, end: expiryDate(30), events: [{ date: TODAY, label: 'Today' }, { date: ACME_EX_DIVIDEND, label: 'Ex-dividend: $0.50', tone: 'put' }, { date: expiryDate(30), label: 'December expiration', tone: 'call' }], spans: [{ from: TODAY, to: expiryDate(30), label: `2% yield credits ${usd(div30)}` }] }
+```
+
 
 :::rule How listed options treat dividends (as of 2026)
 The OCC does not change the terms of a listed equity option for ordinary, regular cash dividends; holders of calls simply do not receive them, and the expected dividends are reflected in the premium. For special or non-ordinary cash dividends of $0.125 a share or more, the OCC generally adjusts the contract (typically by reducing the strike by the dividend amount). Whether a given distribution counts as ordinary is decided by the OCC case by case and announced in an information memo.

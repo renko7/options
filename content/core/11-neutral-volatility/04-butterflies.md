@@ -52,6 +52,12 @@ const tfly = [
   { kind: 'call', qty: 1, strike: 110, premium: R(110).call.mid, dte: 30, iv: R(110).call.iv },
 ];
 const ts = payoff.summary(tfly);
+const gr = (a, b, st = 0.5) => Array.from({ length: Math.round((b - a) / st) + 1 }, (_, i) => a + i * st);
+const legLine = (legs, a, b) => gr(a, b).map((x) => [x, payoff.pnlAtExpiry(legs, x)]);
+const bullV = [fly[0], { ...fly[1], qty: -1 }], bearV = [{ ...fly[1], qty: -1 }, fly[2]];
+const shortStr = [{ kind: 'call', qty: -1, strike: 100, premium: R(100).call.mid }, { kind: 'put', qty: -1, strike: 100, premium: R(100).put.mid }];
+const bc105Fill = fillD(R(100).call.mid - R(105).call.mid);
+const bc105 = [{ kind: 'call', qty: 1, strike: 100, premium: R(105).call.mid + bc105Fill }, { kind: 'call', qty: -1, strike: 105, premium: R(105).call.mid }];
 ```
 
 A [[butterfly spread]] pays most if the stock finishes at one particular price, and loses a small, fixed amount anywhere else. It is the cheapest way to bet that a stock will be *there* on expiration day, and it is the defined-risk cousin of the short straddle.
@@ -70,7 +76,17 @@ At expiration on {{ longDate(exp) }}:
 - **Break-evens**: $95 + {{ usd(flyFill) }} = {{ usd(fs.breakevens[0]) }} and $105 − {{ usd(flyFill) }} = {{ usd(fs.breakevens[1]) }}.
 :::
 
+```figure line
+{ caption: `The butterfly as two verticals: a 95/100 bull call spread (blue) and a 100/105 bear call spread (orange). Their sum is the tent: ${signedUsd(fs.maxProfit)} at $100, and a ${usd(-fs.maxLoss)} loss at or beyond $95 and $105.`, alt: 'Three lines: a 95/100 bull call spread, a 100/105 bear call spread, and their sum, a tent peaking at $100.', x: { min: 88, max: 112, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: '95/100/105 butterfly', tone: 'accent', points: legLine(fly, 88, 112) }, { name: '95/100 bull call spread', tone: 'call', dash: true, points: legLine(bullV, 88, 112) }, { name: '100/105 bear call spread', tone: 'put', dash: true, points: legLine(bearV, 88, 112) }], dots: [{ x: 100, y: fs.maxProfit, label: `$100: ${signedUsd(fs.maxProfit, 0)}`, tone: 'gain', below: false, anchor: 'middle' }, { x: 109, y: fs.maxLoss, label: `${usd(fs.maxLoss, 0)}`, tone: 'loss', below: false, anchor: 'middle' }] }
+```
+
+
 A butterfly is a bull call spread (95/100) plus a bear call spread (100/105). Its payoff is a tent: zero on both sides, rising to a peak of the wing width at the body. Paying {{ usd(flyFill) }} for a chance at {{ usd(5) }} tells you the market thinks finishing near $100 is fairly unlikely: at the market's odds, the butterfly makes money only {{ pct(fst.pop, 0) }} of the time.
+
+```figure stack
+{ caption: `Paying ${usd(flyFill)} for a chance at $5: at the market's odds the butterfly finishes between its break-evens ${pct(fst.pop, 0)} of the time and loses the rest, ${pct(1 - fst.pop, 0)}.`, alt: `One bar: ${pct(fst.pop, 0)} chance of a profit, ${pct(1 - fst.pop, 0)} chance of a loss.`, fmt: 'pct', labelWidth: 150, bars: [{ label: 'December outcomes', parts: [{ label: 'Profit', value: fst.pop, tone: 'gain' }, { label: 'Loss', value: 1 - fst.pop, tone: 'loss' }], total: '100%' }] }
+```
+
 
 ## The iron butterfly
 
@@ -84,7 +100,17 @@ Sell the December 100 call and 100 put; buy the December 95 put and 105 call. Th
 - **Break-evens**: {{ usd(is.breakevens[0]) }} and {{ usd(is.breakevens[1]) }}.
 :::
 
+```figure line
+{ caption: `The iron butterfly is the short 100 straddle with wings. It collects ${usd(ifFill * 100)} against the straddle's ${usd(-payoff.netPremium(shortStr))}, and in exchange its loss stops at ${usd(-is.maxLoss)} beyond $95 and $105.`, alt: 'Two P&L lines: the short 100 straddle, an inverted V falling without limit, and the iron butterfly, the same peak shape slightly lower with flat floors beyond the wings.', x: { min: 85, max: 115, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Iron butterfly 95/100/105', tone: 'accent', points: legLine(ifly, 85, 115) }, { name: 'Short 100 straddle', tone: 'put', dash: true, points: legLine(shortStr, 85, 115) }], marks: [{ x: 95, label: 'Wing $95' }, { x: 105, label: 'Wing $105' }] }
+```
+
+
 Compare the two examples: same strikes, same max profit, same max loss, same break-evens. The long call butterfly costs {{ usd(flyFill) }}; the iron butterfly collects {{ usd(ifFill) }}; and {{ usd(flyFill) }} + {{ usd(ifFill) }} = {{ usd(flyFill + ifFill) }}, the wing width. At the mids the sum is {{ usd(flyMid + ifMid, 3) }}, within a couple of cents of the width discounted to today, {{ usd(dfW, 3) }}. This is the same [[put-call parity]] argument as for [vertical spreads](#core-10): a butterfly is two verticals, and each call vertical has a put twin with the same payoff. As with verticals, choose the version whose options are easier to trade; the iron butterfly uses only out-of-the-money and at-the-money options, which is why it is popular.
+
+```figure stack
+{ caption: `Parity for butterflies: the call butterfly's debit plus the iron butterfly's credit is the $5 wing width. At the fills, ${usd(flyFill)} + ${usd(ifFill)} = ${usd(flyFill + ifFill)}; at the mids, ${usd(flyMid + ifMid, 3)}, against ${usd(dfW, 3)} for $5 discounted.`, alt: 'Two bars, each split into the call butterfly debit and the iron butterfly credit: one at the fills totalling $5.00, one at the mids totalling the discounted width.', fmt: 'usd', labelWidth: 120, bars: [{ label: 'At the fills', parts: [{ label: 'Call fly debit', value: flyFill, tone: 'call' }, { label: 'Iron fly credit', value: ifFill, tone: 'accent' }], total: usd(flyFill + ifFill) }, { label: 'At the mids', parts: [{ label: 'Call fly debit', value: flyMid, tone: 'call' }, { label: 'Iron fly credit', value: ifMid, tone: 'accent' }], total: usd(flyMid + ifMid, 3) }] }
+```
+
 
 ## Greeks: a short straddle with a floor
 
@@ -103,11 +129,21 @@ With ACME at the body, both versions are [[short premium]]: short gamma, short v
 
 Even with ACME pinned at $100, the butterfly has made only {{ usd(payoff.pnlAt(fly, 100, 10, env)) }} after ten days. A butterfly is a slow trade until the last week, and then a very fast one: near expiration, small moves swing it between large gains and losses. That is when the [pin risk](#core-10) on the short body options matters most.
 
+```figure line
+{ caption: `The tent forms late. With ACME at $100 the butterfly shows ${usd(payoff.pnlAt(fly, 100, 10, env))} after 10 days, ${usd(payoff.pnlAt(fly, 100, 25, env))} after 25 and ${usd(payoff.pnlAt(fly, 100, 29, env))} after 29, on its way to ${usd(fs.maxProfit)}; the curve sharpens fastest in the final days.`, alt: 'Four P&L curves for the call butterfly: after 10 days nearly flat, after 25 days a low hump, after 29 days a sharper peak, and at expiration the full tent.', x: { min: 88, max: 112, fmt: 'strike', label: 'ACME price' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Expiration', tone: 'accent', points: legLine(fly, 88, 112) }, { name: 'Day 29', tone: 'call', points: gr(88, 112, 0.25).map((x) => [x, payoff.pnlAt(fly, x, 29, env)]) }, { name: 'Day 25', tone: 's4', dash: true, points: gr(88, 112).map((x) => [x, payoff.pnlAt(fly, x, 25, env)]) }, { name: 'Day 10', tone: 'muted', dash: true, points: gr(88, 112).map((x) => [x, payoff.pnlAt(fly, x, 10, env)]) }] }
+```
+
+
 ## Two ways to use a butterfly
 
 **A neutral, short-volatility trade.** Centered at the money, a butterfly is a cheap, defined-risk version of the short straddle. Compared with the [iron condor](#core-11-iron-condor), it pays more at the center and wins less often: the market gives the iron butterfly a {{ pct(ist.pop, 0) }} chance of profit, with an average win of {{ usd(ist.avgWin) }} and an average loss of {{ usd(ist.avgLoss) }}. Its expected P&L at the market's odds is {{ signedUsd(ist.ev) }}, again just the cost of trading. As always, the edge must come from your forecast.
 
 **A cheap bet on a target price.** Center the butterfly where you think the stock will be. If you expect ACME at $105 on December expiration, the 100/105/110 call butterfly costs {{ usd(tFill) }} and pays up to {{ usd(ts.maxProfit) }} at exactly $105, a reward of about {{ num(ts.maxProfit / -ts.maxLoss, 1) }} times the risk. It is right only in a narrow range ({{ usd(ts.breakevens[0]) }} to {{ usd(ts.breakevens[1]) }}), so it is a high-payoff, low-probability expression of a precise view.
+
+```figure line
+{ caption: `Centered on a $105 target, the 100/105/110 butterfly costs ${usd(tFill * 100)} and pays ${usd(ts.maxProfit)} at $105; the 100/105 call spread pays ${usd(payoff.pnlAtExpiry(bc105, 105))} there but costs ${usd(bc105Fill * 100)} and keeps paying above $105, where you expect nothing.`, alt: 'Two P&L lines: the 100/105/110 butterfly, a narrow tent peaking at $105, and the 100/105 bull call spread, rising to $105 and flat above.', x: { min: 95, max: 115, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: '100/105/110 butterfly', tone: 'accent', points: legLine(tfly, 95, 115) }, { name: '100/105 bull call spread', tone: 'call', dash: true, points: legLine(bc105, 95, 115) }], dots: [{ x: 105, y: ts.maxProfit, label: `Target $105: ${signedUsd(ts.maxProfit, 0)}`, tone: 'gain', below: false, anchor: 'end' }] }
+```
+
 
 :::practice How traders set up butterflies
 Traders choose the wing width from how precise their view is: narrow wings pay a larger multiple of the cost but need a precise finish; wide wings forgive more and cost more. They often buy butterflies one to three weeks before expiration, when the tent begins to form, and close them before the final day rather than hold through the pin. A butterfly whose wings are not equally spaced (a broken-wing butterfly) tilts the payoff toward one side, at the cost of extra risk on that side.

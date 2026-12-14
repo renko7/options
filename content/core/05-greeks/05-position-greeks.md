@@ -18,6 +18,10 @@ const p95 = row(30, 95).put, c110 = row(30, 110).call;
 const strangle = [{ kind: 'put', qty: -5, strike: 95, premium: p95.bid, dte: 30, iv: p95.iv }, { kind: 'call', qty: -5, strike: 110, premium: c110.bid, dte: 30, iv: c110.iv }];
 const gStr = G(strangle), gStr94 = G(strangle, 94);
 const hedgeStr = Math.round(gStr94.delta);
+const sG5 = Array.from({ length: 121 }, (_, i) => 85 + i * 0.25);
+const bookD = (S) => G(book, S).delta;
+const strD = (S) => G(strangle, S).delta;
+const collarToday = payoff.pnlAt(book, 100, 0, env);
 ```
 
 Real positions rarely have one leg. A covered call has two, a collar three, an iron condor four, and a trading account holds several positions at once. Reading each leg's Greeks separately tells you little; what matters is their sum. Because each Greek measures a change in value, and the value of a position is the sum of the values of its legs, the Greeks of a position are just the Greeks of its legs added up, each multiplied by its size.
@@ -48,7 +52,17 @@ Read the bottom line as a description of the bet:
 - **Vega {{ signedUsd(gB.vega) }}.** The two options' vegas nearly cancel. A change in ACME's implied volatility barely matters.
 :::
 
+```figure compare
+{ caption: `Where the collar's delta comes from, in shares: +300 from the stock, ${signed(gC.delta, 0)} from the short calls, ${signed(gP.delta, 0)} from the long puts. Together the position moves like ${int(gB.delta)} shares.`, alt: 'Bar chart of delta in shares for each collar leg and the total: a large positive bar for the stock, two negative bars for the options, and a medium positive total.', fmt: 'num0', axisFmt: 'num0', series: [{ name: 'Delta, shares', tone: 's4' }], groups: [{ label: '300 shares', values: [gS.delta] }, { label: 'Short 3 Dec 105 calls', values: [gC.delta] }, { label: 'Long 3 Jan 90 puts', values: [gP.delta] }, { label: 'Position', values: [gB.delta] }] }
+```
+
+
 The total delta is the [[position delta]]. Expressed as a number of shares, as here, it is the [[share-equivalent delta]]: the stock position that would gain or lose the same for a small move. Multiply by the stock price to get **dollar delta**, {{ usd(gB.delta * 100, 0) }} here: the position behaves like that many dollars of ACME stock.
+
+```figure payoff
+{ caption: `The collar's P&L today (dashed) and at the December expiration (solid). The short calls cap the gain above $105; below $90 the January puts, which still hold time value in December, slow the loss rather than stop it. At $100 today the curve's slope is the position delta, ${signed(gB.delta, 0)} shares.`, alt: 'P&L chart of 300 shares with 3 short December 105 calls and 3 long January 90 puts: flattened below $90 and above $105, with a dashed curve for today.', legs: book, range: [80, 120], today: true, todayLabel: 'Today', expiryLabel: 'At December expiration', breakevens: false, dots: [{ x: 100, y: collarToday, label: `Today at $100: delta ${signed(gB.delta, 0)}`, anchor: 'start', below: true }] }
+```
+
 
 ## Position Greeks move
 
@@ -61,6 +75,11 @@ Position Greeks are a snapshot at today's price. Recompute the collar at other p
 | $108 | {{ signed(gB108.delta, 1) }} | {{ signed(gB108.gamma, 2) }} | {{ signedUsd(gB108.theta) }} | {{ signedUsd(gB108.vega) }} |
 
 As ACME falls from $100, the short call fades first. Because the position is short gamma near $100, its delta actually *rises* a little as the stock falls, which is the wrong way for an owner of the stock. By $95 the long put has taken over: gamma has turned positive, theta negative and vega positive, and from here the put cushions further falls. As ACME rises toward and past the call strike, the short call dominates: delta drops (you are giving up the upside), gamma and vega get more negative. The collar is a different position at every price, which is why professionals recompute risk whenever the stock moves meaningfully.
+
+```figure line
+{ caption: `The collar's position delta across ACME prices: ${signed(gB95.delta, 0)} at $95, ${signed(gB.delta, 0)} at $100, ${signed(gB108.delta, 0)} at $108. Near $100 the curve slopes down to the right (short gamma); below $95 it slopes up (the put taking over).`, alt: 'Line of the collar position delta in shares against ACME price, highest around $95 to $100 and falling as ACME rises toward the call strike and beyond.', x: { min: 85, max: 115, fmt: 'strike', label: 'ACME price' }, y: { fmt: 'num0', label: 'Position delta, shares', zero: true }, series: [{ name: 'Collar delta', tone: 's4', points: sG5.map((s) => [s, bookD(s)]) }], marks: [{ x: 90, label: 'Put 90' }, { x: 105, label: 'Call 105' }], dots: [{ x: 95, y: gB95.delta, label: `$95: ${signed(gB95.delta, 0)}`, below: false }, { x: 100, y: gB.delta, label: `$100: ${signed(gB.delta, 0)}`, anchor: 'start', below: false }, { x: 108, y: gB108.delta, label: `$108: ${signed(gB108.delta, 0)}`, anchor: 'start', below: false }] }
+```
+
 
 ## A short strangle
 
@@ -76,6 +95,11 @@ This is the classic short-premium profile: close to delta-neutral, short gamma, 
 
 Now ACME drops to $94, through the put strike. The position delta has become {{ signed(gStr94.delta, 1) }} shares: you are effectively long about {{ int(gStr94.delta) }} shares of a falling stock, a position you never chose to buy. That is short gamma in action. To return to delta-neutral you would sell about {{ int(hedgeStr) }} shares, and if ACME then bounced you would have sold low; if it kept falling, you would be glad you did.
 :::
+
+```figure line
+{ caption: `The short strangle's delta in shares. Between the strikes it stays small (${signed(gStr.delta, 0)} at $100); through the put strike it swings to ${signed(gStr94.delta, 0)} at $94, and through the call strike it turns just as hard the other way.`, alt: 'Line of the short strangle position delta against ACME price: near zero between $95 and $110, rising steeply positive as ACME falls and steeply negative as it rises.', x: { min: 85, max: 120, fmt: 'strike', label: 'ACME price' }, y: { fmt: 'num0', label: 'Position delta, shares', zero: true }, series: [{ name: 'Short strangle delta', tone: 'put', points: sG5.concat([115.25, 116, 117, 118, 119, 120]).filter((s) => s <= 120).map((s) => [s, strD(s)]) }], marks: [{ x: 95, label: 'Put 95' }, { x: 110, label: 'Call 110' }], dots: [{ x: 100, y: gStr.delta, label: `$100: ${signed(gStr.delta, 0)}`, anchor: 'start', below: false }, { x: 94, y: gStr94.delta, label: `$94: ${signed(gStr94.delta, 0)}`, anchor: 'start', below: false }] }
+```
+
 
 Try it yourself. The position builder shows the strangle's Greeks at the current price; drag the spot slider toward either strike and watch delta swing.
 
@@ -102,6 +126,11 @@ Gamma and theta almost always have opposite signs on a position built from optio
 :::practice Adding Greeks across different underlyings
 You can add ACME deltas to ACME deltas. You cannot add 100 shares of a $100 stock to 100 shares of a $5,000 index and call it 200: they are different exposures. Desks compare across underlyings in dollar delta, and many brokers offer **beta-weighted delta**, which converts every position into share equivalents of one benchmark (such as SPY) using each stock's historical beta. Beta-weighting is an estimate: it assumes each stock moves with the market in its usual proportion, which fails exactly when correlations change in a sell-off.
 :::
+
+```figure compare
+{ caption: 'The same "100 deltas" on two underlyings. In dollar delta, 100 shares of a $100 stock is $10,000 of exposure; 100 share-equivalents of a 5,000-point index is $500,000.', alt: 'Bar chart of dollar delta: $10,000 for 100 shares of a $100 stock and $500,000 for 100 share-equivalents of a 5,000 index.', fmt: 'usd0', axisFmt: 'usd0', series: [{ name: 'Dollar delta', tone: 'accent' }], groups: [{ label: '100 shares of ACME at $100', values: [100 * 100] }, { label: '100 units of HBR at 5,000', values: [100 * 5000] }] }
+```
+
 
 :::key
 Position Greeks are the sum of each leg's Greek times contracts times 100 (shares count as delta only). Position delta in shares is the share-equivalent exposure; times the stock price it is dollar delta. The signs of delta, gamma, theta and vega describe the trade, and all of them change as the stock moves.

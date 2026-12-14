@@ -21,6 +21,10 @@ const dailySd = 100 * c.iv / Math.sqrt(365);
 const tradingSd = 100 * c.iv / Math.sqrt(252);
 const hedged = [...strad, { kind: 'stock', qty: -Math.round(g.delta), price: 100 }];
 const hedgedPnl = (S) => payoff.pnlAt(hedged, S, 1, env);
+const sG6 = Array.from({ length: 101 }, (_, i) => 88 + i * 0.32);
+const estAt = (S) => g.delta * (S - 100) + 0.5 * g.gamma * (S - 100) ** 2 + g.theta + g.vega * 5;
+const fullAt = (S) => payoff.pnlAt(strad, S, 1, { ...env, ivShift: 0.05 });
+const hG6 = Array.from({ length: 81 }, (_, i) => 96 + i * 0.1);
 ```
 
 The Greeks are most useful as a forecasting tool. Before the market opens, a trader wants to know: if the stock moves this much and volatility does that, what happens to my position? Pricing every leg again for every scenario is the exact answer. The Greeks give a fast approximation that also tells you *why* the position made or lost money.
@@ -56,11 +60,21 @@ The next day ACME is at $102 and implied volatility is up 1 point. The expansion
 Pricing every option again at $102, one day later, with volatility 1 point higher, gives **{{ signedUsd(smFull) }}**. The estimate is off by {{ usd(Math.abs(smTot - smFull)) }}, close enough to plan with, and it says where the money came from: mostly gamma and vega, with theta taking its daily cut.
 :::
 
+```figure compare
+{ caption: `The day's ${signedUsd(smFull, 0)} explained: gamma ${signedUsd(sm.gm, 0)} and vega ${signedUsd(sm.v, 0)} did most of the work, delta added ${signedUsd(sm.d, 0)}, theta cost ${usd(-sm.th, 0)}. The estimate, ${signedUsd(smTot, 0)}, sits next to the full reprice.`, alt: 'Bar chart of the P&L explain for the long straddle: delta, gamma, theta and vega terms, then the estimate and the full reprice side by side.', fmt: 'signed', axisFmt: 'usd0', series: [{ name: '10 December 100 straddles, one day', tone: 'accent' }], groups: [{ label: 'Delta', values: [sm.d] }, { label: 'Gamma', values: [sm.gm] }, { label: 'Theta', values: [sm.th] }, { label: 'Vega', values: [sm.v] }, { label: 'Estimate', values: [smTot] }, { label: 'Full reprice', values: [smFull] }] }
+```
+
+
 ## Where the estimate breaks
 
 The expansion assumes the Greeks stay fixed across the move. They do not, and the bigger the move, the more they change.
 
 Take the same straddle and a shock: ACME jumps to $112 in one day and implied volatility rises 5 points. The Greek estimate is {{ signedUsd(bgTot) }}; a full reprice gives {{ signedUsd(bgFull) }}. The estimate overstates the gain by {{ usd(bgTot - bgFull) }}. Over a $12 move, gamma itself fell as ACME moved away from the strike, and vega shrank as the options moved away from the money, so the fixed-Greek terms overcounted both. The corrections come from higher-order Greeks (how gamma changes with the stock, how vega changes with the stock and with volatility), covered in [Higher-order Greeks](#advanced-03).
+
+```figure line
+{ caption: `Next-day P&L with implied volatility 5 points higher: the Greek estimate (dashed parabola) against a full reprice (solid). They agree near $100 and drift apart on big moves; at $112 the estimate says ${signedUsd(bgTot, 0)}, the reprice ${signedUsd(bgFull, 0)}.`, alt: 'Two curves of next-day straddle P&L against ACME price: a dashed parabola from the Greeks and a solid repriced curve, close near $100 and separating far from it, with dots at $112.', x: { min: 88, max: 120, fmt: 'strike', label: 'ACME price next day' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Full reprice', tone: 'accent', points: sG6.map((s) => [s, fullAt(s)]) }, { name: 'Greek estimate', tone: 'ink', dash: true, points: sG6.map((s) => [s, estAt(s)]) }], dots: [{ x: 112, y: bgTot, label: `Estimate ${signedUsd(bgTot, 0)}`, anchor: 'end', below: false }, { x: 112, y: bgFull, label: `Reprice ${signedUsd(bgFull, 0)}`, anchor: 'start', below: true }] }
+```
+
 
 The rule in practice: use the expansion for everyday moves and quick what-ifs. For stress tests (a 10% gap, an earnings move, a crash) reprice the position at the scenario's prices, as the position builder does.
 
@@ -96,7 +110,17 @@ Gamma cancels. The break-even move is one day's standard deviation at the implie
 
 At {{ pct(c.iv, 0) }} implied volatility on a $100 stock, one day's standard deviation is \(30\% \times 100 / \sqrt{365}\) = {{ usd(dailySd) }}, within a fraction of a cent of the {{ usd(beMove) }} computed from the Greeks. That is per calendar day, the unit theta uses. The stock moves only on trading days, about 252 a year, and the weekend's theta has to be earned on them, so on a typical trading day the move needed is closer to \(\sigma S/\sqrt{252}\) = {{ usd(tradingSd) }}, the daily move from [Volatility, rates and dividends](#core-04).
 
+```figure compare
+{ caption: `Three ways to the break-even move. From the straddle's theta and gamma: ${usd(beMove)}. One calendar day's standard deviation at ${pct(c.iv, 0)}: ${usd(dailySd)}. One trading day's, which is what the stock has to deliver on the days it trades: ${usd(tradingSd)}.`, alt: 'Bar chart of the break-even daily move computed from theta and gamma, from the calendar-day standard deviation, and from the trading-day standard deviation.', fmt: 'usd', axisFmt: 'usd', series: [{ name: 'Break-even move for the day', tone: 'accent' }], groups: [{ label: '√(−2Θ/Γ)', values: [beMove] }, { label: 'σS/√365', values: [dailySd] }, { label: 'σS/√252', values: [tradingSd] }] }
+```
+
+
 This is the most important idea in options trading, so state it plainly. **Buying options and hedging the delta is a bet that the stock will move more than its implied volatility says. Selling options and hedging is a bet that it will move less.** Theta is the price of gamma, and the implied volatility sets that price. Whether you profit depends on the volatility the stock actually delivers, which is called realized volatility and is the starting point of [Implied volatility](#core-06).
+
+```figure ladder
+{ caption: `The whole trade on one line. If ACME's realized volatility comes in above the ${pct(c.iv, 0)} implied in the option prices, hedged option buyers win; below it, hedged option sellers win.`, alt: 'Volatility ladder with implied volatility marked at 30%: the zone below labelled short gamma wins and the zone above labelled long gamma wins.', min: 0.15, max: 0.45, fmt: 'pct', points: [{ x: c.iv, label: 'Implied', tone: 'ink' }], zones: [{ to: c.iv, label: 'Realized lower: short gamma wins', tone: 'put' }, { from: c.iv, label: 'Realized higher: long gamma wins', tone: 'call' }] }
+```
+
 
 :::example One day, three outcomes
 The delta-hedged straddle (10 straddles, short {{ int(Math.round(g.delta)) }} shares) after one day, with implied volatility unchanged:
@@ -111,9 +135,19 @@ The delta-hedged straddle (10 straddles, short {{ int(Math.round(g.delta)) }} sh
 A $1 move is smaller than the break-even of {{ usd(beMove) }}, so it loses; $2 and $3 moves win, in either direction.
 :::
 
+```figure line
+{ caption: `The delta-hedged straddle after one day, implied volatility unchanged. The P&L is a U: below zero for moves smaller than ${usd(beMove)} either way (${signedUsd(hedgedPnl(100), 0)} with no move), above it for bigger ones (${signedUsd(hedgedPnl(103), 0)} at $103).`, alt: 'U-shaped curve of the hedged straddle one-day P&L against the next-day ACME price, below zero in a band around $100 and positive outside it, with dots at $98, $100, $101 and $103.', x: { min: 96, max: 104, fmt: 'strike', label: 'ACME price next day' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Hedged straddle', tone: 'accent', points: hG6.map((s) => [s, hedgedPnl(s)]) }], marks: [{ x: 100 - beMove, label: `−${usd(beMove)}` }, { x: 100 + beMove, label: `+${usd(beMove)}` }], dots: [{ x: 100, y: hedgedPnl(100), label: `$100: ${signedUsd(hedgedPnl(100), 0)}`, below: false }, { x: 101, y: hedgedPnl(101), label: `$101: ${signedUsd(hedgedPnl(101), 0)}`, anchor: 'start', below: true }, { x: 98, y: hedgedPnl(98), label: `$98: ${signedUsd(hedgedPnl(98), 0)}`, anchor: 'start', below: false }, { x: 103, y: hedgedPnl(103), label: `$103: ${signedUsd(hedgedPnl(103), 0)}`, anchor: 'end', below: false }] }
+```
+
+
 :::practice Gamma scalping
 Traders who are long gamma lock in those gains by re-hedging: when the stock rises, their delta grows and they sell shares; when it falls, they buy shares back. They are selling high and buying low by construction, and the profit from that trading is what pays the theta. Traders who are short gamma do the reverse and pay for it in hedging losses. [Delta hedging and gamma scalping](#advanced-05) simulates both.
 :::
+
+```figure flow
+{ caption: 'The gamma scalper\'s loop. Each swing makes the hedge trade sell after a rise and buy after a fall, and the small profit from each round trip is what pays the daily theta.', alt: 'Flowchart loop: ACME rises, delta grows, sell shares; ACME falls, delta shrinks, buy shares back; the profit pays theta.', steps: [{ label: 'ACME rises', tone: 'call' }, { label: 'Delta grows', sub: 'long gamma' }, { label: 'Sell shares high', tone: 'gain' }, { label: 'ACME falls', tone: 'put' }, { label: 'Delta shrinks' }, { label: 'Buy shares back low', tone: 'gain' }], perRow: 3 }
+```
+
 
 :::key
 For moderate moves, P&L ≈ \(\Delta\,dS + \tfrac12\Gamma\,dS^2 + \Theta\,dt + \text{vega}\,d\sigma\); for large moves, reprice instead. Gamma and theta are two sides of one trade: a delta-hedged long option breaks even when the stock moves about one day's standard deviation at the implied volatility, so long gamma bets on more movement than implied and short gamma on less.

@@ -27,6 +27,11 @@ const nakedStd = 100 * (p4850.bid + 0.15 * 5000 - otm);
 const nakedMin = 100 * (p4850.bid + 0.10 * 4850);
 const nakedReq = Math.max(nakedStd, nakedMin);
 const spreadLegs = [{ kind: 'put', qty: 1, strike: 5000, premium: p5000.ask, dte: 30, iv: p5000.iv }, { kind: 'put', qty: -1, strike: 4950, premium: p4950.bid, dte: 30, iv: p4950.iv }];
+// Figures
+const callLegs = [{ kind: 'call', qty: 1, strike: 5000, premium: c5000.ask, dte: 30, iv: c5000.iv }];
+const euroPutExtr = (S) => bs.price({ S, K: 5000, T: 30 / 365, r: RATE, q: HBR.q, sigma: HBR.iv, type: 'put' }) - Math.max(5000 - S, 0);
+const hGrid = Array.from({ length: 49 }, (_, i) => 4000 + i * 25);
+const loss4000 = (4850 - 4000) * 100 - p4850.bid * 100;
 ```
 
 An ACME option is a claim on 100 shares of one company. An [[index option]] is a claim on the *level* of a stock index: a number calculated from the prices of many stocks, which nobody can deliver. So index options are settled in cash, they are usually European-style, and they are large. Those three facts shape everything about how they are traded. This Module uses the Fictional Index, the Harbor 100 (HBR), at 5,000.
@@ -39,6 +44,11 @@ At expiration there is no stock to deliver. The exchange publishes an official [
 
 \[ \text{Call pays} = \max(\text{settlement value} - K,\ 0) \times \$100 \qquad \text{Put pays} = \max(K - \text{settlement value},\ 0) \times \$100 \]
 
+```figure exchange
+{ caption: `Cash settlement end to end, for the December 5,000 call in the example below: the holder pays ${usd(callCost, 0)} of premium today; at a 5,180 settlement the writer pays ${usd(callPay, 0)} in cash, and nothing else changes hands.`, alt: `Exchange diagram. Today the holder pays the writer ${usd(callCost, 0)} of premium. At expiration, with HBR settling at 5,180, the writer pays the holder ${usd(callPay, 0)} in cash; no shares move.`, left: 'Holder', right: 'Writer', rows: [{ label: 'Call', tone: 'call', stages: [{ title: 'Today: buy the call', flows: [{ dir: 'right', label: `premium ${usd(callCost, 0)}`, kind: 'cash' }] }, { title: 'Expiration: settles 5,180', flows: [{ dir: 'left', label: `${usd(callPay, 0)} cash`, kind: 'cash' }] }] }] }
+```
+
+
 :::example An HBR call held to expiration
 HBR is at 5,000. The HBR December 5,000 call (30 days) is offered at {{ num(c5000.ask) }} points. One contract costs {{ num(c5000.ask) }} × $100 = **{{ usd(callCost) }}**.
 
@@ -47,6 +57,11 @@ At expiration HBR's settlement value is 5,180. The call is 180 points in the mon
 If the settlement value is 5,000 or below, the call expires and you lose the {{ usd(callCost) }} premium.
 :::
 
+```figure payoff
+{ caption: `The HBR December 5,000 call at expiration: lose the ${usd(callCost, 0)} premium at or below 5,000, gain $100 per point above the break-even. A 5,180 settlement pays ${usd(callPay, 0)} for a profit of ${usd(callPnl, 0)}.`, alt: 'Expiration P&L of one HBR December 5,000 call: flat loss of the premium up to 5,000, then rising, with the 5,180 settlement marked.', underlying: 'HBR', legs: callLegs, range: [4800, 5250], dots: [{ x: settleUp, y: callPnl, label: `Settles 5,180: ${signedUsd(callPnl, 0)}`, tone: 'gain', anchor: 'end', below: false }] }
+```
+
+
 :::example A put spread settled in cash
 Buy the HBR December 5,000 put at {{ num(p5000.ask) }} and sell the December 4,950 put at {{ num(p4950.bid) }}, a net debit of {{ num(debit) }} points, {{ usd(debit * 100) }}.
 
@@ -54,6 +69,11 @@ HBR settles at 4,930. The 5,000 put pays 70 points and the short 4,950 put costs
 
 Both legs settle in cash on the same number, so there is never a stock position left over and no question of one leg being assigned without the other. That is a real advantage over the same spread on ACME.
 :::
+
+```figure compare
+{ caption: `At a 4,930 settlement each leg settles in cash on the same number: the long 5,000 put receives ${usd((5000 - settleDown) * 100, 0)}, the short 4,950 put pays ${usd((4950 - settleDown) * 100, 0)}, so the spread collects its full width, ${usd(spreadPay, 0)}.`, alt: 'Three bars: cash received on the long 5,000 put, cash paid on the short 4,950 put, and the net amount, equal to the spread width.', series: [{ name: 'Cash at settlement', tone: 'put' }], groups: [{ label: 'Long 5,000 put', values: [(5000 - settleDown) * 100] }, { label: 'Short 4,950 put', values: [-(4950 - settleDown) * 100] }, { label: 'Spread, net', values: [spreadPay] }] }
+```
+
 
 :::rule Index option settlement (as of 2026)
 - Index options listed in the US, such as SPX and XSP, are settled in cash through the OCC. The settlement amount is the difference between the settlement value and the strike, times the multiplier; it is credited or debited on the next business day.
@@ -71,11 +91,21 @@ Index options let you trade the market as a whole in one position. The main uses
 
 Because one index option covers hundreds of stocks, index implied volatility is usually lower than the implied volatility of most of the individual stocks in it: their separate moves partly cancel out. That is why HBR's options are priced at {{ pct(HBR.iv, 0) }} volatility while ACME's are at {{ pct(ACME.iv, 0) }}.
 
+```figure compare
+{ caption: `Diversification shows up in the price: the Harbor 100's options trade at ${pct(HBR.iv, 0)} implied volatility, against ${pct(ACME.iv, 0)} for ACME alone.`, alt: 'Two bars of at-the-money implied volatility: HBR lower than ACME.', fmt: 'pct', axisFmt: 'pct', series: [{ name: 'At-the-money implied volatility', tone: 's4' }], groups: [{ label: 'HBR index', values: [HBR.iv] }, { label: 'ACME stock', values: [ACME.iv] }] }
+```
+
+
 ## European style: no early assignment
 
 Because SPX-style index options are European, they can be exercised only at expiration. A writer of an HBR put cannot be assigned early, however deep in the money it goes. That removes the two early-assignment problems of [Exercise, assignment and expiration](#core-07): there is no [[dividend risk]] on short calls, and no early exercise of deep in-the-money puts. You know, on the day you open a short index option, that the only settlement date is expiration.
 
 The trade-off is that a European option can be worth *less* than its intrinsic value before expiration (a deep in-the-money put, when interest rates are positive, for example), and you cannot fix that by exercising. You can only sell it.
+
+```figure line
+{ caption: `The HBR December 5,000 put's value above intrinsic, in points. Near the money it carries time value; deep in the money it is worth less than intrinsic (${num(euroPutExtr(4200), 1)} points at 4,200), because the holder must wait for the cash and cannot exercise early.`, alt: 'Put value minus intrinsic value against HBR level: positive near 5,000, falling below zero deep in the money.', x: { min: 4000, max: 5200, fmt: 'index', label: 'HBR level (30 days to expiration)' }, y: { fmt: 'num0', label: 'Above intrinsic (points)', zero: true }, series: [{ name: 'December 5,000 put', tone: 'put', points: hGrid.map((x) => [x, euroPutExtr(x)]) }], marks: [{ x: 5000, label: 'Strike 5,000' }], dots: [{ x: 4200, y: euroPutExtr(4200), label: `4,200: ${num(euroPutExtr(4200), 1)} pts`, tone: 'put', anchor: 'start', below: false }] }
+```
+
 
 ## Notional value: index options are big
 
@@ -88,11 +118,21 @@ The [[notional value]] of an option is the value of what it controls: the underl
 One HBR option has the same exposure to its index as {{ int(notional / acmeNotional) }} ACME contracts have to ACME. The at-the-money December call's delta is about {{ num(c5000.delta) }}, so it moves about {{ usd(perPoint) }} for each one-point move in HBR, like holding roughly {{ usd(deltaNotional, 0) }} of the index.
 :::
 
+```figure compare
+{ caption: `One HBR contract controls ${usd(notional, 0)} of index; one ACME contract controls ${usd(acmeNotional, 0)} of stock, ${int(notional / acmeNotional)} times less.`, alt: 'Two bars of notional value: one HBR contract, very large, and one ACME contract, tiny by comparison.', fmt: 'usd0', series: [{ name: 'Notional value of one contract', tone: 'accent' }], groups: [{ label: 'One HBR option', values: [notional] }, { label: 'One ACME option', values: [acmeNotional] }] }
+```
+
+
 Size matters most for writers. The margin formula for a naked broad-based index option uses 15% of the index value, rather than the 20% used for stocks (see [Accounts and orders](#core-08)):
 
 - Selling one HBR December 4,850 put at {{ num(p4850.bid) }}: 100 × ({{ num(p4850.bid) }} + 15% × 5,000 − {{ int(otm) }}) = **{{ usd(nakedReq) }}** of margin, against {{ usd(p4850.bid * 100) }} of premium.
 
 A single naked HBR put needs more margin than many Learners' whole accounts, and a fall in the index to 4,000 would cost (4,850 − 4,000) × $100 = {{ usd((4850 - 4000) * 100) }} minus the premium. That is why most individual traders who use index options trade them as spreads, or trade the smaller versions compared in the [next Lesson](#core-13-spx-spy-xsp).
+
+```figure compare
+{ caption: `One naked HBR December 4,850 put: ${usd(p4850.bid * 100, 0)} of premium, ${usd(nakedReq, 0)} of margin, and a ${usd(loss4000, 0)} loss if HBR falls to 4,000.`, alt: 'Three bars for one naked HBR 4,850 put: the small premium, the much larger margin requirement, and the far larger loss at an index level of 4,000.', fmt: 'usd0', series: [{ name: 'One naked HBR 4,850 put', tone: 'put' }], groups: [{ label: 'Premium received', values: [p4850.bid * 100] }, { label: 'Margin requirement', values: [nakedReq] }, { label: 'Loss if HBR falls to 4,000', values: [loss4000] }] }
+```
+
 
 The position builder holds the 5,000/4,950 put spread. Move HBR below 4,950 to see the payoff flatten at the spread's width, and drag Days passed to see how its value changes before expiration.
 

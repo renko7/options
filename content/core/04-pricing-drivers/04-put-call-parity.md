@@ -20,6 +20,12 @@ const sp = [{ kind: 'put', qty: -1, strike: 105, premium: p105 }];
 const gap = payoff.pnlAtExpiry(cc, 100) - payoff.pnlAtExpiry(sp, 100);
 const intK = 10500 * (1 - Math.exp(-RATE * T));
 const divS = 10000 * (1 - Math.exp(-ACME.q * T));
+const vGrid = Array.from({ length: 41 }, (_, i) => 0.10 + i * 0.01);
+const cpAt = (v, type) => bs.price({ S: 100, K: 100, T, r: RATE, q: ACME.q, sigma: v, type });
+const xG = Array.from({ length: 81 }, (_, i) => 80 + i * 0.5);
+const ppLegs = [{ kind: 'stock', qty: 100, price: 100 }, { kind: 'put', qty: 1, strike: 100, premium: Number(r100.put.theo.toFixed(2)) }];
+const lcLegs = [{ kind: 'call', qty: 1, strike: 100, premium: Number(r100.call.theo.toFixed(2)) }];
+const eePrem = (K) => binomial.price({ S: 100, K, T, r: RATE, q: ACME.q, sigma: 0.30, type: 'put', american: true, steps: 300 }).price - binomial.price({ S: 100, K, T, r: RATE, q: ACME.q, sigma: 0.30, type: 'put', american: false, steps: 300 }).price;
 ```
 
 Calls and puts look like two separate markets: one for people who expect a rise, one for people who expect a fall. They are not. At the same strike and expiration, a call and a put are tied together by an equation that holds no matter what anyone thinks the stock will do. Once you know the call price, the stock price, the rate and the dividend, you know the put price. This Lesson derives that equation, called [[put-call parity]], and shows its most useful consequence: any option position can be rebuilt from other instruments.
@@ -55,7 +61,17 @@ Subtract \(P\) and \(K\,e^{-rT}\) from both sides to get the form traders use:
 Since the forward price is \(F = S\,e^{(r-q)T}\), the right-hand side can also be written \(e^{-rT}(F - K)\): a call minus a put at the same strike is worth today's value of the forward minus the strike.
 :::
 
+```figure stack
+{ caption: 'The two portfolios for the 100 strike in two outcomes, per share, ignoring the tiny discounting. At $90 the call is worthless and the cash makes up $100; the put pays $10 on top of a $90 share. At $115 it is the other way round. Both portfolios always end at the larger of the stock and the strike.', alt: 'Four stacked bars: portfolio A and portfolio B with ACME at $90, both totalling $100; portfolio A and B with ACME at $115, both totalling $115.', fmt: 'usd0', bars: [{ label: 'A at $90: call + cash', parts: [{ label: 'Call', value: 0, tone: 'call' }, { label: 'Cash', value: 100, tone: 'accent' }] }, { label: 'B at $90: put + share', parts: [{ label: 'Share', value: 90, tone: 's4' }, { label: 'Put', value: 10, tone: 'put' }] }, { label: 'A at $115: call + cash', parts: [{ label: 'Cash', value: 100, tone: 'accent' }, { label: 'Call', value: 15, tone: 'call' }] }, { label: 'B at $115: put + share', parts: [{ label: 'Share', value: 115, tone: 's4' }, { label: 'Put', value: 0, tone: 'put' }] }], labelWidth: 170 }
+```
+
+
 The step "same future value, same price today" is the most important argument in option pricing. A trade that makes money with no risk and no money put up is called an [[arbitrage]]. Markets full of professionals with computers do not leave arbitrages lying around for long, so prices that would allow one get traded back into line. Parity is what that pressure produces.
+
+```figure flow
+{ caption: 'Why prices obey parity: if portfolio A cost less than B, anyone could buy A, sell B, keep the difference, and owe nothing at expiration because the two cancel. Traders doing exactly that push the prices back into line.', alt: 'Flowchart: buy the cheaper portfolio, sell the dearer one, keep the difference today, the two positions cancel at expiration.', steps: [{ label: 'Buy the cheaper portfolio', sub: 'e.g. call + cash' }, { label: 'Sell the dearer one', sub: 'e.g. put + stock' }, { label: 'Keep the difference today', tone: 'gain' }, { label: 'Expiration: they cancel', sub: 'nothing owed', tone: 'accent' }], perRow: 4 }
+```
+
 
 ## Checking it on ACME
 
@@ -69,7 +85,17 @@ So the 100 call should be worth {{ usd(sPv - kPv, 3) }} more than the 100 put. A
 On the chain the 100 call's mid is {{ usd(r100.call.mid, 3) }} and the put's mid is {{ usd(r100.put.mid, 3) }}, a difference of {{ usd(midDiff, 3) }}. That is within a couple of cents of the parity value, which is as close as quotes in five-cent increments and a [[bid-ask spread]] of {{ usd(r100.call.ask - r100.call.bid) }} allow.
 :::
 
+```figure stack
+{ caption: `Parity on the December 100 options: the call (${usd(c100)}) equals the put (${usd(p100)}) plus the carry gap \\(S\\,e^{-qT} - K\\,e^{-rT}\\), ${usd(sPv - kPv, 3)}. The two bars are the same length.`, alt: 'Two stacked bars of equal length: the December 100 call, and the December 100 put plus the parity gap.', fmt: 'usd', bars: [{ label: 'December 100 call', parts: [{ label: 'Call', value: c100, tone: 'call' }] }, { label: 'Put + carry gap', parts: [{ label: 'Put', value: p100, tone: 'put' }, { label: 'Gap', value: sPv - kPv, tone: 'accent' }] }] }
+```
+
+
 Notice what the equation did not need: volatility. Parity is model-free. Whatever volatility the market uses to price the call, it must use the same one for the put at that strike, or parity breaks. This is why a call and a put at the same strike always show nearly the same [[implied volatility]] on a chain.
+
+```figure line
+{ caption: `The December 100 call and put priced at every volatility from 10% to 50%. Both rise steeply, but the gap between them never moves from ${usd(sPv - kPv, 3)}: parity does not care which volatility the market uses, as long as it uses the same one for both.`, alt: 'Line chart: call and put prices rising together with volatility, and their difference a flat line near zero.', x: { min: 0.10, max: 0.50, fmt: 'pct', label: 'Volatility used for both options' }, y: { fmt: 'usd0', label: 'Price per share', zero: true }, series: [{ name: '100 call', tone: 'call', points: vGrid.map((v) => [v, cpAt(v, 'call')]) }, { name: '100 put', tone: 'put', dash: true, points: vGrid.map((v) => [v, cpAt(v, 'put')]) }, { name: 'Call − put', tone: 'ink', points: vGrid.map((v) => [v, cpAt(v, 'call') - cpAt(v, 'put')]) }] }
+```
+
 
 ## Synthetic positions
 
@@ -87,6 +113,11 @@ Ignoring the small cash and carry terms, which only shift the profit by a consta
 | Short put | long stock + short call | \(-P \approx S - C\) |
 
 The calls and puts in each line share one strike and one expiration. Two of these lines describe strategies you will meet as named trades. Long stock plus a long put is a [[protective put]], and the table says it is the same position as a long call. Long stock plus a short call is a [[covered call]], and the table says it is a short put.
+
+```figure line
+{ caption: `One line of the table drawn: 100 shares with a December 100 put under them (a protective put) and a lone December 100 call have the same bent shape, both losing at most a fixed amount below $100 and gaining without limit above. The two lines sit only ${usd(Math.abs(payoff.pnlAtExpiry(ppLegs, 120) - payoff.pnlAtExpiry(lcLegs, 120)))} apart, and that gap is carry.`, alt: 'Two expiration P&L lines with the same hockey-stick shape: stock plus 100 put, and a long 100 call, nearly on top of each other.', x: { min: 80, max: 120, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Stock + 100 put', tone: 'put', points: xG.map((x) => [x, payoff.pnlAtExpiry(ppLegs, x)]) }, { name: '100 call', tone: 'call', dash: true, points: xG.map((x) => [x, payoff.pnlAtExpiry(lcLegs, x)]) }] }
+```
+
 
 :::example A covered call and a short put are the same trade
 Two Learners want the same thing from ACME over the next 30 days.
@@ -107,6 +138,15 @@ Their profit or loss at expiration, counting only the stock and the options:
 The two columns differ by the same {{ usd(gap) }} at every price. That gap is carry, which the table leaves out. The put seller earns about {{ usd(intK) }} of interest on the $10,500 in bills; the stock owner collects dividends, which the 2% yield used to price these options values at about {{ usd(divS) }}. The interest minus the dividends is {{ usd(intK - divS) }}, which is the gap to within the rounding of the premiums. Count both and the two Learners have made the same trade.
 :::
 
+```figure line
+{ caption: `The covered call and the short 105 put at expiration: the same shape, with the short put ${usd(Math.abs(gap))} below the covered call at every price. At $100 they show ${signedUsd(payoff.pnlAtExpiry(cc, 100))} and ${signedUsd(payoff.pnlAtExpiry(sp, 100))}.`, alt: 'Two parallel expiration P&L lines, covered call and short put, rising to $105 and flat above, a constant distance apart.', x: { min: 80, max: 120, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Covered call', tone: 'call', points: xG.map((x) => [x, payoff.pnlAtExpiry(cc, x)]) }, { name: 'Short 105 put', tone: 'put', dash: true, points: xG.map((x) => [x, payoff.pnlAtExpiry(sp, x)]) }], dots: [{ x: 100, y: payoff.pnlAtExpiry(cc, 100), label: `Covered call ${signedUsd(payoff.pnlAtExpiry(cc, 100), 0)}`, anchor: 'end', below: false }, { x: 100, y: payoff.pnlAtExpiry(sp, 100), label: `Short put ${signedUsd(payoff.pnlAtExpiry(sp, 100), 0)}`, anchor: 'start', below: true }] }
+```
+
+```figure compare
+{ caption: `Where the gap comes from: the put seller's bills earn about ${usd(intK)} of interest, the stock owner collects about ${usd(divS)} of dividends, and the difference, ${usd(intK - divS)}, matches the ${usd(Math.abs(gap))} gap to within the rounding of the premiums.`, alt: 'Bar chart: interest on the bills, dividends on the shares, their difference, and the gap between the two P&L columns.', fmt: 'usd', axisFmt: 'usd0', series: [{ name: 'Dollars over 30 days', tone: 'accent' }], groups: [{ label: 'Interest on $10,500', values: [intK] }, { label: 'Dividends on 100 shares', values: [divS] }, { label: 'Interest − dividends', values: [intK - divS] }, { label: 'Gap in the table', values: [Math.abs(gap)] }] }
+```
+
+
 This is more than a curiosity. When two positions are the same, you choose between them on cost: which has the tighter bid-ask spreads, fewer commissions, lower margin, simpler taxes. Professionals compare synthetics all the time; a beginner who thinks a covered call is "safer" than a short put has not yet seen this table. [Income and hedging strategies](#core-09) uses it again.
 
 Try the synthetic long stock below: long the December 100 call and short the December 100 put. The expiration line is a straight diagonal through the strike, the same shape as owning 100 shares.
@@ -118,6 +158,11 @@ Try the synthetic long stock below: long the December 100 call and short the Dec
 ## American-style options
 
 The Derivation needed both options to be exercisable only at expiration. ACME options are [[American-style|American-style option]]: the holder can exercise any day. That right can only add value, so an American option is worth at least as much as the matching European one, and parity becomes a pair of bounds rather than an equation. In practice the difference is small for most strikes, and ACME quotes sit within a few cents of the European equation. The exceptions are deep in-the-money puts, where early exercise to collect the strike sooner can be worth something when rates are high, and in-the-money calls just before an ex-dividend date. [Exercise, assignment and expiration](#core-07) works through both.
+
+```figure compare
+{ caption: `What the American right to exercise early adds to a December ACME put, by strike (30% volatility). At the money it is ${usd(eePrem(100), 3)}; on the deep in-the-money 130 put it is ${usd(eePrem(130))}, because exercising there collects $130 a month sooner.`, alt: 'Bar chart of the early-exercise value of 30-day ACME puts at strikes 100, 110, 120 and 130, near zero at the money and largest deep in the money.', fmt: 'usd', axisFmt: 'usd', series: [{ name: 'American minus European put', tone: 'put' }], groups: [100, 110, 120, 130].map((k) => ({ label: `${k} put`, values: [eePrem(k)] })) }
+```
+
 
 :::rule Exercise style of US-listed options (as of 2026)
 Options on individual US stocks and on ETFs are American-style and settle by delivery of shares. Most broad index options, including SPX and XSP, are European-style and cash-settled, so put-call parity holds for them as an equation, apart from trading costs.

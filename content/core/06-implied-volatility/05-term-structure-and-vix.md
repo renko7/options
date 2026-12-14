@@ -13,6 +13,8 @@ const vixLike = 0.20;
 const mv30 = vixLike * Math.sqrt(30 / 365);
 const mvDay = vixLike / Math.sqrt(252);
 const hbr30 = atmIv(HBR, 30);
+const dG5 = Array.from({ length: 79 }, (_, i) => 2 + i * 5).concat([394]);
+const stressed = (d) => atmIv(ACME, d) + 0.02 + 0.15 * Math.exp(-d / 45);
 ```
 
 The [previous Lesson](#core-06-skew-and-smile) looked at implied volatility across strikes for one expiration. This one looks across expirations for one strike, the at-the-money strike. That curve, implied volatility against time to expiration, is the [[term structure]] of volatility. Its shape tells you what the market thinks about the near future compared with the long run, and it is the shape behind the most watched number in options, the VIX.
@@ -28,6 +30,11 @@ The at-the-money implied volatility of each listed ACME expiration, with ACME at
 
 Both curves rise with time to expiration: short-dated options carry lower implied volatility than long-dated ones. This upward slope is the normal state in calm markets, and traders often call it contango (a word borrowed from futures markets).
 
+```figure line
+{ caption: `ACME and HBR at-the-money implied volatility by expiration. Both slope up: ACME from ${pct(atmIv(ACME, 2), 1)} at 2 days to ${pct(atmIv(ACME, 394), 1)} at 394, HBR from ${pct(atmIv(HBR, 2), 1)} to ${pct(atmIv(HBR, 394), 1)}.`, alt: 'Two rising curves of at-the-money implied volatility against days to expiration, ACME above HBR, with dots at the listed expirations.', x: { min: 0, max: 400, fmt: 'days', label: 'Days to expiration' }, y: { fmt: 'pct', label: 'At-the-money implied volatility' }, series: [{ name: 'ACME (stock)', tone: 's4', points: dG5.map((d) => [d, atmIv(ACME, d)]) }, { name: 'HBR (index)', tone: 'accent', points: dG5.map((d) => [d, atmIv(HBR, d)]) }], dots: dtes.map((d) => ({ x: d, y: atmIv(ACME, d), tone: 's4' })).concat(dtes.map((d) => ({ x: d, y: atmIv(HBR, d), tone: 'accent' }))) }
+```
+
+
 The reason is that volatility tends to revert to a long-run average. When markets have been calm, short-dated implied volatility reflects that calm, while long-dated implied volatility stays nearer the average of calm and turbulent periods, plus a premium for the chance that something changes over a long horizon.
 
 ```tool vol-surface
@@ -37,6 +44,11 @@ The reason is that volatility tends to revert to a long-run average. When market
 ## When the curve inverts
 
 In a sell-off the curve flips. Short-dated implied volatility jumps, often by many points in a day, while long-dated implied volatility rises only a little, because the market expects the turmoil to fade. The curve then slopes *down*: inverted, or in backwardation. An inverted term structure is one of the clearest signs of market stress, and it usually reverts to upward-sloping as the stress passes.
+
+```figure line
+{ caption: `An illustration of inversion. Today's ACME curve (solid) slopes up. On a stress day short-dated implied volatility might jump ${num((stressed(9) - atmIv(ACME, 9)) * 100, 0)} points at 9 days while the one-year rises about ${num((stressed(394) - atmIv(ACME, 394)) * 100, 0)}, so the curve slopes down.`, alt: 'Two curves of implied volatility against days to expiration: today rising gently, and an illustrative stress curve starting much higher at short maturities and falling toward the long end.', x: { min: 0, max: 400, fmt: 'days', label: 'Days to expiration' }, y: { fmt: 'pct', label: 'At-the-money implied volatility' }, series: [{ name: 'Today (contango)', tone: 's4', points: dG5.map((d) => [d, atmIv(ACME, d)]) }, { name: 'Stress day, illustrative (inverted)', tone: 'loss', dash: true, points: dG5.map((d) => [d, stressed(d)]) }] }
+```
+
 
 Two consequences for positions:
 
@@ -69,11 +81,26 @@ The December expiration (30 days) has an at-the-money implied volatility of {{ p
 The market is charging {{ pct(fwd, 1) }} for the period from mid-December to mid-January, above both quoted volatilities, because the January number averages a cheaper first month with a dearer second month. Something in that second month is being charged for: ACME reports earnings after the close on {{ longDate(ACME_EARNINGS) }}, three days before the January options expire.
 :::
 
+```figure compare
+{ caption: `December's ${pct(s30, 1)} and January's ${pct(s58, 1)} hide a dearer second leg: the 28 days from mid-December to mid-January, which include the January 12 earnings report, are priced at ${pct(fwd, 1)}.`, alt: 'Bar chart of December implied volatility, January implied volatility and the forward volatility between them, the forward the highest.', fmt: 'pct1', axisFmt: 'pct', series: [{ name: 'Implied volatility', tone: 's4' }], groups: [{ label: 'Now to Dec 18', values: [s30] }, { label: 'Now to Jan 15', values: [s58] }, { label: 'Dec 18 to Jan 15 (forward)', values: [fwd] }] }
+```
+
+
 Total variance must not fall as expiration gets further away: a longer option includes all the uncertainty of a shorter one. If a quoted term structure ever implied negative forward variance, a calendar spread would lock in an arbitrage. In practice the check is more useful in the other direction: when one expiration's forward volatility jumps far above its neighbours', that expiration contains an event. The [next Lesson](#core-06-earnings-and-the-crush) uses exactly this to measure what the market charges for an earnings report.
+
+```figure line
+{ caption: `Total implied variance, \\(\\sigma^2 T\\), for each ACME expiration. It must rise from left to right, and it does: ${num(v30, 4)} at December, ${num(v58, 4)} at January, ${num(atmIv(ACME, 394) ** 2 * 394 / 365, 4)} at 394 days. A sudden steepening between two expirations would flag an event between them.`, alt: 'Rising line of ACME total implied variance against days to expiration, with dots at each listed expiration.', x: { min: 0, max: 400, fmt: 'days', label: 'Days to expiration' }, y: { fmt: 'num', label: 'Total variance σ²T', zero: true }, series: [{ name: 'Total variance', tone: 's4', points: [[0, 0]].concat(dtes.map((d) => [d, atmIv(ACME, d) ** 2 * d / 365])) }], dots: dtes.map((d) => ({ x: d, y: atmIv(ACME, d) ** 2 * d / 365, tone: 's4' })) }
+```
+
 
 ## VIX: an index of implied volatility
 
 The [[VIX]] is an index published by Cboe that measures the 30-day implied volatility of the S&P 500, computed from SPX option prices. It is quoted in volatility points: a VIX of 20 means the SPX options market is pricing about 20% annualized volatility over the next 30 days. Because it is a single number, it has become the market's shorthand for fear.
+
+```figure flow
+{ caption: 'How a VIX number is made: prices from a whole strip of SPX options at two expirations around 30 days become a variance for each, the two are blended to exactly 30 days, and the result is quoted as a volatility.', alt: 'Flowchart: SPX out-of-the-money puts and calls, implied variance for two expirations, interpolated to 30 days, quoted as VIX in volatility points.', steps: [{ label: 'SPX options', sub: 'out-of-the-money puts and calls, many strikes' }, { label: 'Two expirations', sub: '23 to 37 days out' }, { label: 'Blend to 30 days', sub: 'implied variance' }, { label: 'VIX', sub: 'square root, in vol points', tone: 'accent' }], perRow: 4 }
+```
+
 
 :::rule How VIX is calculated (as of 2026)
 Cboe computes VIX in real time from the prices of out-of-the-money SPX puts and calls across a wide range of strikes, using standard and weekly SPX expirations with more than 23 and fewer than 37 days to expiration, and interpolates between the two expirations used to a constant 30-day horizon. Because it uses a whole strip of strikes rather than only the at-the-money option, it is a measure of 30-day implied *variance* expressed as a volatility, and the skew pushes it above at-the-money SPX implied volatility in most markets. The full methodology is in [Variance swaps and VIX](#advanced-07).
@@ -91,6 +118,11 @@ Use the same tools as for any implied volatility. Suppose a VIX-style index read
 
 - the one-standard-deviation move over the next 30 days is about {{ num(vixLike * 100, 0) }}% × \(\sqrt{30/365}\) = {{ pct(mv30, 1) }};
 - a typical daily move is about {{ num(vixLike * 100, 0) }}% ÷ \(\sqrt{252}\) = {{ pct(mvDay, 2) }}. Traders often round \(\sqrt{252}\) to 16 for this ("the rule of 16").
+
+```figure compare
+{ caption: `Turning volatility numbers into moves. A VIX of ${num(vixLike * 100, 0)} means about ${pct(mv30, 1)} over 30 days and ${pct(mvDay, 2)} on a typical day; HBR at ${pct(hbr30, 0)} means about ${pct(hbr30 / Math.sqrt(252), 2)} a day.`, alt: 'Bar chart of the one standard deviation move over 30 days and over one day for a VIX of 20, and over one day for HBR.', fmt: 'pct1', axisFmt: 'pct', series: [{ name: 'One-standard-deviation move', tone: 'accent' }], groups: [{ label: `VIX ${num(vixLike * 100, 0)}: 30 days`, values: [mv30] }, { label: `VIX ${num(vixLike * 100, 0)}: one day`, values: [mvDay] }, { label: `HBR ${pct(hbr30, 0)}: one day`, values: [hbr30 / Math.sqrt(252)] }] }
+```
+
 
 For the Harbor 100, at-the-money 30-day implied volatility is {{ pct(hbr30, 0) }}: a typical daily move of about {{ pct(hbr30 / Math.sqrt(252), 2) }}, or {{ int(5000 * hbr30 / Math.sqrt(252)) }} index points.
 

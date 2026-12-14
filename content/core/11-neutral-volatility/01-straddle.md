@@ -29,6 +29,10 @@ const cpx = (K) => bs.price({ S: 100, K, T, r: RATE, q: ACME.q, sigma: smileIV(A
 const pAbove = (K) => Math.exp(RATE * T) * (cpx(K - 0.01) - cpx(K + 0.01)) / 0.02;
 const pOutside = pAbove(lsum.breakevens[1]) + 1 - pAbove(lsum.breakevens[0]);
 const marginShort = (c.mid + Math.max(0.20 * 100, 0.10 * 100)) * 100 + p.mid * 100;
+const gr = (a, b, st = 0.5) => Array.from({ length: Math.round((b - a) / st) + 1 }, (_, i) => a + i * st);
+const legLine = (legs, a, b) => gr(a, b).map((x) => [x, payoff.pnlAtExpiry(legs, x)]);
+const thetaAt = (d) => payoff.positionGreeks(ls, 100, d, env).theta;
+const crush = { ...env, ivShift: -0.05 };
 ```
 
 Every strategy in the last two Modules needed a view on direction. Sometimes the view is about size instead: "ACME is going to move a lot after this announcement, and I do not know which way," or "ACME is going to sit still." A [[straddle]] trades exactly that. It is a call and a put at the same strike and expiration, bought together or sold together.
@@ -46,6 +50,11 @@ At expiration, exactly one of the two options can be worth anything:
 - **Break-evens**: $100 ± {{ usd(longFill) }}, that is **{{ usd(lsum.breakevens[0]) }}** and **{{ usd(lsum.breakevens[1]) }}**. You need ACME to finish more than {{ pct(longFill / 100, 1) }} away from $100, in either direction.
 :::
 
+```figure line
+{ caption: `The two legs and their sum. Only one leg can pay at expiration, so the straddle (green) is a V: it loses the full ${usd(-lsum.maxLoss)} at $100 and shows ${signedUsd(payoff.pnlAtExpiry(ls, 110))} at $110 and ${signedUsd(payoff.pnlAtExpiry(ls, 90))} at $90.`, alt: 'Three lines: a long 100 call, a long 100 put, and their sum, a V shape with its low point at $100.', x: { min: 80, max: 120, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Long straddle', tone: 'accent', points: legLine(ls, 80, 120) }, { name: 'Long 100 call', tone: 'call', dash: true, points: legLine([ls[0]], 80, 120) }, { name: 'Long 100 put', tone: 'put', dash: true, points: legLine([ls[1]], 80, 120) }], dots: [{ x: 90, y: payoff.pnlAtExpiry(ls, 90), label: `$90: ${signedUsd(payoff.pnlAtExpiry(ls, 90), 0)}`, tone: 'gain', below: true, anchor: 'end' }, { x: 100, y: lsum.maxLoss, label: `$100: ${signedUsd(lsum.maxLoss, 0)}`, tone: 'loss', below: true, anchor: 'middle' }, { x: 110, y: payoff.pnlAtExpiry(ls, 110), label: `$110: ${signedUsd(payoff.pnlAtExpiry(ls, 110), 0)}`, tone: 'gain', below: true, anchor: 'start' }] }
+```
+
+
 The upside is unlimited and the downside profit is large (up to {{ usd(payoff.pnlAtExpiry(ls, 0)) }} if ACME went to zero), but the loss in the middle is certain if nothing happens.
 
 ## The straddle price is the market's expected move
@@ -56,7 +65,17 @@ An at-the-money straddle's price is a direct reading of how far the market expec
 
 With \(\sigma\) = 30%, \(T\) = 30/365 and \(S\) = $100 that gives {{ usd(em) }}, close to the {{ usd(mid, 3) }} mid. (The 0.8 is \(\sqrt{2/\pi}\), the average size of a normally distributed move measured in standard deviations.) This is the [[expected move]] from [Implied volatility](#core-06).
 
+```figure ladder
+{ caption: `The straddle's price laid on the price line. The rule of thumb gives an expected move of about ${usd(em)} either way, ${usd(100 - em)} to ${usd(100 + em)}; the straddle you buy at ${usd(longFill)} breaks even just outside that, at ${usd(lsum.breakevens[0])} and ${usd(lsum.breakevens[1])}.`, alt: 'Price ladder from $85 to $115: ACME at $100, the expected-move band around it, and the two break-evens just outside the band.', min: 85, max: 115, fmt: 'usd', points: [{ x: lsum.breakevens[0], label: 'Break-even', tone: 'put' }, { x: 100, label: 'ACME', tone: 'ink' }, { x: lsum.breakevens[1], label: 'Break-even', tone: 'call' }], zones: [{ from: 100 - em, to: 100 + em, label: `Expected move ±${usd(em)}`, tone: 'neutral' }] }
+```
+
+
 So buying the straddle at {{ usd(longFill) }} is a bet that ACME's move by December will be larger than the market's estimate. At the market's own odds, read from the chain's prices, ACME finishes outside the break-evens only about {{ pct(pOutside, 0) }} of the time. The long straddle loses more often than it wins; when it wins, it can win big. It makes money over time only if you are better than the market at spotting stocks that are about to move more than their options imply.
+
+```figure stack
+{ caption: `At the market's own odds, ACME finishes between the break-evens ${pct(1 - pOutside, 0)} of the time, where the long straddle loses, and outside them ${pct(pOutside, 0)} of the time, where it profits.`, alt: `One bar split into the chance of finishing inside the break-evens, ${pct(1 - pOutside, 0)}, and outside, ${pct(pOutside, 0)}.`, fmt: 'pct', labelWidth: 150, bars: [{ label: 'December outcomes', parts: [{ label: 'Inside: lose', value: 1 - pOutside, tone: 'loss' }, { label: 'Outside: win', value: pOutside, tone: 'gain' }], total: '100%' }] }
+```
+
 
 ## Greeks: long gamma, short theta
 
@@ -68,6 +87,11 @@ So buying the straddle at {{ usd(longFill) }} is a bet that ACME's move by Decem
 | Vega | {{ signedUsd(lg.vega) }} per vol point | Gains if implied volatility rises |
 
 This is the purest [[long premium]] position: large positive [[gamma]] and [[vega]], paid for with large negative [[theta]]. Every day ACME does not move costs about {{ usd(-lg.theta) }}, more as expiration approaches.
+
+```figure line
+{ caption: `What waiting costs with ACME pinned at $100: ${usd(-thetaAt(0))} a day at entry, ${usd(-thetaAt(20))} a day with 10 days left, and more than ${usd(-thetaAt(27))} a day in the final days.`, alt: 'Daily theta of the long straddle against days passed, becoming steeply more negative near expiration.', x: { min: 0, max: 29, fmt: 'num0', label: 'Days since buying the straddle' }, y: { fmt: 'usd0', label: 'Theta ($ per day)' }, series: [{ name: 'Theta, ACME at $100', tone: 'loss', points: gr(0, 29).map((d) => [d, thetaAt(d)]) }], dots: [{ x: 0, y: thetaAt(0), label: `Day 0: ${usd(thetaAt(0), 0)}`, tone: 'loss', below: true, anchor: 'start' }, { x: 20, y: thetaAt(20), label: `Day 20: ${usd(thetaAt(20), 0)}`, tone: 'loss', below: true, anchor: 'end' }] }
+```
+
 
 ## Before expiration: the vol crush
 
@@ -82,6 +106,11 @@ Straddles are often bought before an [[earnings announcement]], when implied vol
 | $110 | {{ usd(payoff.pnlAt(ls, 110, 10, env)) }} | {{ usd(payoff.pnlAt(ls, 110, 10, { ...env, ivShift: -0.05 })) }} |
 
 A $5 move in ten days barely covers the time decay, and a drop in implied volatility turns it into a loss. A straddle buyer needs the move to beat both the passage of time and any fall in implied volatility.
+
+```figure line
+{ caption: `Ten days in, the straddle's P&L across prices: a $5 move to $105 shows ${signedUsd(payoff.pnlAt(ls, 105, 10, env))} with implied volatility unchanged and ${signedUsd(payoff.pnlAt(ls, 105, 10, crush))} after a 5-point fall. The whole curve drops with the crush.`, alt: 'Two U-shaped P&L curves ten days after buying the straddle: one with implied volatility unchanged, and a lower one with implied volatility 5 points lower.', x: { min: 85, max: 115, fmt: 'strike', label: 'ACME price ten days later' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'IV unchanged', tone: 'accent', points: gr(85, 115).map((x) => [x, payoff.pnlAt(ls, x, 10, env)]) }, { name: 'IV 5 points lower', tone: 'put', dash: true, points: gr(85, 115).map((x) => [x, payoff.pnlAt(ls, x, 10, crush)]) }], dots: [{ x: 105, y: payoff.pnlAt(ls, 105, 10, env), label: `${signedUsd(payoff.pnlAt(ls, 105, 10, env), 0)}`, tone: 'accent', below: false, anchor: 'end' }, { x: 105, y: payoff.pnlAt(ls, 105, 10, crush), label: `${signedUsd(payoff.pnlAt(ls, 105, 10, crush), 0)}`, tone: 'put', below: true, anchor: 'start' }] }
+```
+
 
 :::warning Earnings straddles are priced for the jump
 Before a known event, the straddle already prices the typical size of the reaction. Buying it is a bet that this reaction will be bigger than usual. Many traders learn this by watching a stock move 5% on earnings while their straddle, bought at an implied move of 7%, loses money.
@@ -98,6 +127,11 @@ Sell the December 100 call and put, filled at a credit of **{{ usd(shortFill) }}
 - Break-evens: {{ usd(ssum.breakevens[0]) }} and {{ usd(ssum.breakevens[1]) }}.
 - Max loss: unlimited on the upside, and {{ usd(-payoff.pnlAtExpiry(ss, 0)) }} if ACME went to zero. At $120 you lose {{ usd(-payoff.pnlAtExpiry(ss, 120)) }}.
 :::
+
+```figure payoff
+{ caption: `The short straddle is the long one upside down: ${usd(ssum.maxProfit)} only at exactly $100, break-evens at ${usd(ssum.breakevens[0])} and ${usd(ssum.breakevens[1])}, and a loss that keeps growing on both sides (${signedUsd(payoff.pnlAtExpiry(ss, 120))} at $120).`, alt: 'P&L of the short straddle at expiration: an inverted V peaking at $100, falling without a floor on either side.', legs: ss, range: [75, 125], spot: false, breakevens: false, dots: [{ x: ssum.breakevens[0], y: 0, label: `Break-even ${usd(ssum.breakevens[0])}`, tone: 'ink', below: false, anchor: 'end' }, { x: ssum.breakevens[1], y: 0, label: `Break-even ${usd(ssum.breakevens[1])}`, tone: 'ink', below: false, anchor: 'start' }, { x: 100, y: ssum.maxProfit, label: `$100: ${signedUsd(ssum.maxProfit, 0)}`, tone: 'gain', below: false, anchor: 'middle' }, { x: 120, y: payoff.pnlAtExpiry(ss, 120), label: `$120: ${signedUsd(payoff.pnlAtExpiry(ss, 120), 0)}`, tone: 'loss', below: true, anchor: 'end' }] }
+```
+
 
 The short straddle collects the largest possible premium for a neutral view, and it is the purest [[short premium]] position: positive theta, negative gamma, negative vega. Its failure mode is any large move, especially a gap: there is no strike beyond which the losses stop. After any move, one leg is in the money, so assignment risk is constant: a deep in-the-money put can be exercised early, and an in-the-money call the day before an ex-dividend date.
 

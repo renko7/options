@@ -44,6 +44,9 @@ const strangle = [
   { kind: 'put', qty: -1, strike: 95, premium: R(95).put.mid, dte: 30, iv: R(95).put.iv },
   { kind: 'call', qty: -1, strike: 105, premium: fillC(R(95).put.mid + R(105).call.mid) - R(95).put.mid, dte: 30, iv: R(105).call.iv },
 ];
+const gr = (a, b, st = 0.5) => Array.from({ length: Math.round((b - a) / st) + 1 }, (_, i) => a + i * st);
+const legLine = (legs, a, b) => gr(a, b).map((x) => [x, payoff.pnlAtExpiry(legs, x)]);
+const putSide = ic.legs.slice(0, 2), callSide = ic.legs.slice(2);
 ```
 
 The [short strangle](#core-11-strangle) has one flaw that keeps many traders away from it: its loss has no limit. An [[iron condor]] fixes that by buying a further out-of-the-money put and call, the [[wings]], which cap the loss on each side. The result is a neutral, [[defined risk]] trade that profits if the stock stays in a range.
@@ -56,6 +59,11 @@ An iron condor is four options in one expiration:
 - a [bear call spread](#core-10) above the market: short a call, long a higher call.
 
 Both spreads are sold for a credit. Since the stock can only finish on one side, only one spread can lose, so the risk is the width of one spread less the total credit.
+
+```figure ladder
+{ caption: 'The four strikes on one line. Between the short strikes you keep the credit; between a short strike and its wing one spread is losing; beyond a wing that spread has lost its full $5 width. The stock can only be on one side, so only one spread can lose.', alt: 'Price ladder from $85 to $115 with long put $90, short put $95, ACME $100, short call $105 and long call $110; zones for the put spread at risk, the credit kept, and the call spread at risk.', min: 85, max: 115, points: [{ x: 90, label: 'Long put', tone: 'put' }, { x: 95, label: 'Short put', tone: 'put' }, { x: 100, label: 'ACME', tone: 'ink' }, { x: 105, label: 'Short call', tone: 'call' }, { x: 110, label: 'Long call', tone: 'call' }], zones: [{ to: 90, label: 'Full loss', tone: 'loss' }, { from: 90, to: 95, label: 'Put side', tone: 'warn' }, { from: 95, to: 105, label: 'Keep the credit', tone: 'gain' }, { from: 105, to: 110, label: 'Call side', tone: 'warn' }, { from: 110, label: 'Full loss', tone: 'loss' }] }
+```
+
 
 :::example The December 90/95/105/110 iron condor
 ACME is at $100. In the December expiration ({{ longDate(exp) }}):
@@ -74,7 +82,17 @@ At expiration:
 Position Greeks at entry: delta {{ signed(ic.g.delta, 1) }} shares, gamma {{ signed(ic.g.gamma, 2) }} shares per $1, theta {{ signedUsd(ic.g.theta) }} a day, vega {{ signedUsd(ic.g.vega) }} per vol point.
 :::
 
+```figure line
+{ caption: `The condor as two credit spreads. The bull put spread (orange) loses only below $95, the bear call spread (blue) only above $105, and their sum keeps ${usd(ic.s.maxProfit)} in the middle and stops at ${usd(ic.s.maxLoss)} beyond either wing.`, alt: 'Three lines: a 90/95 bull put spread, a 105/110 bear call spread, and their sum, a flat-topped plateau between $95 and $105 with flat floors beyond $90 and $110.', x: { min: 82, max: 118, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Iron condor', tone: 'accent', points: legLine(ic.legs, 82, 118) }, { name: '90/95 bull put spread', tone: 'put', dash: true, points: legLine(putSide, 82, 118) }, { name: '105/110 bear call spread', tone: 'call', dash: true, points: legLine(callSide, 82, 118) }], dots: [{ x: 100, y: ic.s.maxProfit, label: `Keep ${usd(ic.s.maxProfit, 0)}`, tone: 'gain', below: false, anchor: 'middle' }, { x: 86, y: ic.s.maxLoss, label: `Max loss ${usd(ic.s.maxLoss, 0)}`, tone: 'loss', below: false, anchor: 'middle' }] }
+```
+
+
 The wings cost money. The short 95/105 strangle alone brings in {{ usd(-payoff.netPremium(strangle)) }}; the condor brings in {{ usd(ic.fill * 100) }}. In exchange, a move to $120 costs the condor {{ usd(-payoff.pnlAtExpiry(ic.legs, 120)) }} instead of the strangle's {{ usd(-payoff.pnlAtExpiry(strangle, 120)) }}, and the margin requirement falls to the max loss.
+
+```figure line
+{ caption: `What the wings buy. The condor collects ${usd(ic.fill * 100)} against the strangle's ${usd(-payoff.netPremium(strangle))}, but at $120 it loses ${usd(-payoff.pnlAtExpiry(ic.legs, 120))} where the strangle loses ${usd(-payoff.pnlAtExpiry(strangle, 120))}, and the gap keeps growing.`, alt: 'Two P&L lines: the short 95/105 strangle, falling without limit on both sides, and the iron condor, slightly lower in the middle but flat beyond $90 and $110.', x: { min: 78, max: 122, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Iron condor 90/95/105/110', tone: 'accent', points: legLine(ic.legs, 78, 122) }, { name: 'Short 95/105 strangle', tone: 'put', dash: true, points: legLine(strangle, 78, 122) }], dots: [{ x: 120, y: payoff.pnlAtExpiry(ic.legs, 120), label: `Condor ${signedUsd(payoff.pnlAtExpiry(ic.legs, 120), 0)}`, tone: 'accent', below: false, anchor: 'end' }, { x: 120, y: payoff.pnlAtExpiry(strangle, 120), label: `Strangle ${signedUsd(payoff.pnlAtExpiry(strangle, 120), 0)}`, tone: 'put', below: true, anchor: 'end' }] }
+```
+
 
 :::rule Margin for iron condors (as of 2026)
 In a margin account, an iron condor is treated as two credit spreads in which only one side can lose at expiration, so most brokers require collateral equal to the wider spread's width times 100, less the total credit: {{ usd(-ic.s.maxLoss) }} here. It needs spread-level options approval, not naked approval.
@@ -92,7 +110,17 @@ Iron condors are often sold on their probability of profit. Here is that number,
 - **Expected P&L**: the wins contribute {{ usd(ic.st.pop * ic.st.avgWin) }} (about a {{ pct(ic.st.pop, 0) }} chance of an average {{ usd(ic.st.avgWin) }}) and the losses {{ usd(ic.st.pl * ic.st.avgLoss) }} (about a {{ pct(ic.st.pl, 0) }} chance of an average {{ usd(ic.st.avgLoss) }}): **{{ signedUsd(ic.st.ev) }}** per condor, which is the cost of trading a little worse than the mid. Commissions on four legs make it more negative.
 :::
 
+```figure stack
+{ caption: `How December ends for the condor, at the market's odds: some profit ${pct(ic.st.pop, 0)} of the time, a partial loss ${pct(ic.st.pl - ic.st.pMaxLoss, 0)} of the time, and the full ${usd(-ic.s.maxLoss)} loss ${pct(ic.st.pMaxLoss, 0)} of the time.`, alt: 'One bar of probabilities: a large share for a profit, a smaller share for a partial loss, and a slice for the maximum loss.', fmt: 'pct', labelWidth: 150, bars: [{ label: 'December outcomes', parts: [{ label: 'Profit', value: ic.st.pop, tone: 'gain' }, { label: 'Partial loss', value: ic.st.pl - ic.st.pMaxLoss, tone: 'warn' }, { label: 'Max loss', value: ic.st.pMaxLoss, tone: 'loss' }], total: '100%' }] }
+```
+
+
 The condor wins most of the time and still has an expected value of about zero, because its losses are larger than its wins. This is not a flaw in the iron condor; it is how fair prices work. A seller who collects {{ usd(ic.fill * 100) }} with a {{ pct(ic.st.pop, 0) }} chance of keeping something is being paid exactly what the risk is worth at the market's odds.
+
+```figure compare
+{ caption: `Expected value, piece by piece: the wins add ${signedUsd(ic.st.pop * ic.st.avgWin)} (${pct(ic.st.pop, 0)} × ${usd(ic.st.avgWin)}), the losses take ${signedUsd(ic.st.pl * ic.st.avgLoss)} (${pct(ic.st.pl, 0)} × ${usd(ic.st.avgLoss)}), and the total is ${signedUsd(ic.st.ev)}.`, alt: 'Three bars: a positive contribution from wins, an almost equal negative contribution from losses, and a total near zero.', series: [{ name: 'Per condor', tone: 'accent' }], groups: [{ label: 'Wins: chance × average', values: [ic.st.pop * ic.st.avgWin] }, { label: 'Losses: chance × average', values: [ic.st.pl * ic.st.avgLoss] }, { label: 'Expected P&L', values: [ic.st.ev] }], fmt: 'signed' }
+```
+
 
 An iron condor makes money over time only if the stock actually moves less than the options' [[implied volatility]] predicted. Historically, implied volatility has on average been somewhat higher than the volatility that followed, which is the premium sellers' real edge. That edge is small, it comes in many small wins, and it is paid back in occasional full losses. Sizing must survive those losses.
 
@@ -113,6 +141,11 @@ Three December condors on ACME at $100:
 
 Every row has an expected P&L near zero. You are choosing a shape of outcomes, not an edge. Professionals commonly sell the short strikes near 15 to 20 delta, 30 to 45 days out, choose the wing width from the loss they accept, and take profits at a fraction of the credit rather than waiting for expiration.
 
+```figure line
+{ caption: `The three condors' shapes. The 85/95/105/115 collects ${usd(wide.fill * 100)} and can lose ${usd(-wide.s.maxLoss)}; the 85/90/110/115 collects only ${usd(far.fill * 100)} but keeps it across $20; the 90/95/105/110 sits between. Each is a different shape of outcomes with about the same expected value.`, alt: 'Three iron condor P&L lines: one with deep floors and a high plateau, one with a wide low plateau, and one in between.', x: { min: 80, max: 120, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: '90/95/105/110', tone: 'accent', points: legLine(ic.legs, 80, 120) }, { name: '85/95/105/115', tone: 'put', points: legLine(wide.legs, 80, 120) }, { name: '85/90/110/115', tone: 's4', points: legLine(far.legs, 80, 120) }] }
+```
+
+
 ## Before expiration
 
 A condor collects its theta slowly and is most sensitive when the stock approaches a short strike. Here is the 90/95/105/110 condor along the way:
@@ -120,6 +153,11 @@ A condor collects its theta slowly and is most sensitive when the stock approach
 | ACME | After 10 days | After 20 days | After 10 days, implied vol +5 |
 |---|---|---|---|
 {{ [90, 95, 100, 105, 110].map((S) => `| $${S} | ${usd(payoff.pnlAt(ic.legs, S, 10, env))} | ${usd(payoff.pnlAt(ic.legs, S, 20, env))} | ${usd(payoff.pnlAt(ic.legs, S, 10, { ...env, ivShift: 0.05 }))} |`).join('\n') }}
+
+```figure line
+{ caption: `Hold ACME still and the credit arrives late. At $100 the condor shows ${usd(payoff.pnlAt(ic.legs, 100, 10, env))} after 10 days and ${usd(payoff.pnlAt(ic.legs, 100, 20, env))} after 20, reaching ${usd(ic.s.maxProfit)} only at expiration; held at the $105 short strike it never gets far above zero until the last days.`, alt: 'Two curves of iron condor P&L against days passed: ACME held at $100 rising slowly then steeply to the full credit, ACME held at $105 staying low.', x: { min: 0, max: 30, fmt: 'num0', label: 'Days since selling the condor' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'ACME held at $100', tone: 'accent', points: gr(0, 30).map((d) => [d, payoff.pnlAt(ic.legs, 100, d, env)]) }, { name: 'ACME held at $105', tone: 'call', points: gr(0, 30).map((d) => [d, payoff.pnlAt(ic.legs, 105, d, env)]) }], dots: [{ x: 10, y: payoff.pnlAt(ic.legs, 100, 10, env), label: `Day 10: ${usd(payoff.pnlAt(ic.legs, 100, 10, env), 0)}`, tone: 'accent', below: false, anchor: 'end' }, { x: 20, y: payoff.pnlAt(ic.legs, 100, 20, env), label: `Day 20: ${usd(payoff.pnlAt(ic.legs, 100, 20, env), 0)}`, tone: 'accent', below: false, anchor: 'end' }] }
+```
+
 
 With ACME unchanged, the condor has earned only {{ usd(payoff.pnlAt(ic.legs, 100, 10, env)) }} after a third of its life. Most of the time value arrives in the last weeks, which is also when gamma is largest and a move to a short strike does the most damage. The early-assignment and pin risks of each side are those of the vertical spreads in [Directional spreads](#core-10).
 

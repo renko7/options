@@ -34,6 +34,14 @@ const stressBudget = account * stressLimitPct;
 const nByStress = Math.max(0, Math.floor(stressBudget / s30));
 const p90at70 = bs.price({ S: 70, K: 90, T: 57 / 365, r: RATE, q: ACME.q, sigma: p90.iv + 0.30, type: 'put' });
 const marginNew70 = Math.max((p90at70 + 0.20 * 70) * 100, (p90at70 + 0.10 * 90) * 100);
+// figures
+const fill = (n, risk, name) => Array.from({ length: n }, (_, i) => ({ label: `${name} ${i + 1}`, value: risk, tone: 'accent' })).concat(budget - n * risk > 0 ? [{ label: 'Unused', value: budget - n * risk, tone: 'muted' }] : []);
+const corrN = 5, corrPct = 0.02;
+const gapGrid = Array.from({ length: 36 }, (_, i) => 100 - i);
+const putAt = (S) => bs.price({ S, K: 90, T: 57 / 365, r: RATE, q: ACME.q, sigma: p90.iv + (100 - S) / 100, type: 'put' });
+const marginAt = (S) => { const v = putAt(S); return Math.max((v + 0.20 * S - Math.max(0, S - 90)) * 100, (v + 0.10 * 90) * 100); };
+const lossAt = (S) => (putAt(S) - putPrem) * 100;
+const crossS = Array.from({ length: 351 }, (_, i) => 100 - i * 0.1).find((S) => lossAt(S) >= margin);
 ```
 
 Most accounts that blow up do not blow up because the trader picked the wrong direction. They blow up because one trade, or several trades that turned out to be the same trade, was too big. [[Position sizing]] is the part of the [[trading plan]] that decides whether being wrong is an inconvenience or a disaster, and it is the part you control completely.
@@ -49,6 +57,11 @@ The usual method has two steps:
 
 For a [[defined risk]] position the max loss is known before you trade, so this is arithmetic.
 
+```figure flow
+{ caption: `The sizing arithmetic for the January 105 call: ${usd(budget, 0)} of budget divided by ${usd(callRisk)} of max loss is ${num(budget / callRisk)}, which rounds down to ${int(nCall)} contracts.`, alt: 'Flowchart: account, times 2 percent, risk budget, divided by the max loss of one call, rounded down to a whole number of contracts.', steps: [{ label: usd(account, 0), sub: 'account' }, { label: usd(budget, 0), sub: 'risk budget' }, { label: num(budget / callRisk), sub: `÷ ${usd(callRisk)} max loss` }, { label: `${int(nCall)} calls`, sub: 'rounded down', tone: 'accent' }], edges: [`× ${pct(riskPct, 0)}`, '÷ max loss', 'round down'], perRow: 4 }
+```
+
+
 :::example Same budget, two structures
 The account holds {{ usd(account, 0) }} and the risk budget is {{ pct(riskPct, 0) }}, {{ usd(budget, 0) }} per trade.
 
@@ -60,11 +73,21 @@ The account holds {{ usd(account, 0) }} and the risk budget is {{ pct(riskPct, 0
 The long call's max loss is the premium. The spread's is the [[spread width]] minus the credit. In both cases the worst outcome is a known number below the budget.
 :::
 
+```figure stack
+{ caption: `How whole contracts fill the same ${usd(budget, 0)} budget: ${int(nCall)} calls use ${usd(callRisk * nCall)} and ${int(nSpread)} spreads use ${usd(spreadRisk * nSpread)}. Rounding down always leaves part of the budget unused.`, alt: 'Two stacked bars, each the size of the risk budget, filled by the max loss of each contract with the unused remainder in grey.', labelWidth: 130, bars: [{ label: 'Long 105 calls', parts: fill(nCall, callRisk, 'Call'), total: `of ${usd(budget, 0)}` }, { label: '95/90 spreads', parts: fill(nSpread, spreadRisk, 'Spread'), total: `of ${usd(budget, 0)}` }] }
+```
+
+
 Two refinements matter as soon as you hold more than one position.
 
 **Total open risk.** Ten positions that each risk 2% put 20% of the account at risk at once. Set a second limit for the sum of max losses across everything open.
 
 **Correlation.** Five bullish put spreads on five technology stocks are not five independent trades. In a sell-off they lose together. Count positions that depend on the same move as one position when you check the limits.
+
+```figure stack
+{ caption: `Five put spreads on one sector, each within the ${pct(corrPct, 0)} limit, add up to a single ${pct(corrN * corrPct, 0)} bet when the sector sells off.`, alt: 'Two bars: one spread risking 2 percent, and five spreads on the same sector stacking up to 10 percent.', fmt: 'pct', labelWidth: 150, bars: [{ label: 'One spread', parts: [{ label: '', value: corrPct, tone: 'accent' }], total: '' }, { label: 'Five, one sector', parts: Array.from({ length: corrN }, () => ({ label: '', value: corrPct, tone: 'loss' })) }] }
+```
+
 
 ## Undefined risk: margin is not your risk
 
@@ -95,7 +118,17 @@ A −30% gap costs {{ usd(s30) }}, more than the {{ usd(margin) }} margin. The m
 **Sizing by stress.** A trader who allows a {{ pct(stressLimitPct, 0) }} loss ({{ usd(stressBudget, 0) }}) in a −30% gap can sell {{ usd(stressBudget, 0) }} ÷ {{ usd(s30) }} → **{{ int(nByStress) }}** put{{ nByStress === 1 ? '' : 's' }}.
 :::
 
+```figure compare
+{ caption: `The same naked put, sized two ways. By margin, ${int(nByMargin)} puts collect ${usd(putPrem * 100 * nByMargin, 0)} and a −30% gap costs ${usd(s30 * nByMargin, 0)}, ${pct(s30 * nByMargin / account, 0)} of the account; by stress, ${int(nByStress)} put${nByStress === 1 ? '' : 's'} can lose ${usd(s30 * nByStress, 0)}.`, alt: 'Bar chart of premium collected and loss in a 30 percent gap for the margin-sized and stress-sized positions.', series: [{ name: 'Premium collected', tone: 'accent' }, { name: 'Loss in a −30% gap', tone: 'loss' }], groups: [{ label: `By margin: ${int(nByMargin)} puts`, values: [putPrem * 100 * nByMargin, -s30 * nByMargin] }, { label: `By stress: ${int(nByStress)} put${nByStress === 1 ? '' : 's'}`, values: [putPrem * 100 * nByStress, -s30 * nByStress] }] }
+```
+
+
 The gap between {{ int(nByMargin) }} and {{ int(nByStress) }} is the whole story of how short-premium accounts fail. Margin also gets worse exactly when you can least afford it: at $70, with the put's implied volatility up, the requirement on that one put rises to about {{ usd(marginNew70) }}, so the trader sized by margin gets a margin call in the middle of the crash and is forced to buy back at the worst prices.
+
+```figure line
+{ withTool: true, caption: `One January 90 put the day after a gap. The loss passes the ${usd(margin, 0)} posted at entry once ACME is below about ${usd(crossS, 0)}; at $70 it is ${usd(s30, 0)}, and the requirement has climbed to ${usd(marginNew70, 0)}, so the margin call arrives in the middle of the fall.`, alt: 'Lines against the ACME price after a gap, from $100 down to $65: the margin posted at entry as a flat line, the current margin requirement rising, and the loss on the put rising past the entry margin.', x: { min: 100, max: 65, fmt: 'strike', label: 'ACME the day after a gap (implied vol up one point per 1% of gap)' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Margin posted at entry', tone: 'muted', dash: true, points: [[100, margin], [65, margin]] }, { name: 'Margin required now', tone: 'accent', points: gapGrid.map((S) => [S, marginAt(S)]) }, { name: 'Loss on the put', tone: 'loss', points: gapGrid.map((S) => [S, lossAt(S)]) }], dots: [{ x: crossS, y: margin, label: 'Loss passes entry margin', tone: 'ink', below: false, anchor: 'end' }, { x: 70, y: s30, label: `At $70: ${usd(s30, 0)}`, tone: 'loss', below: false, anchor: 'end' }] }
+```
+
 
 ```tool position-builder
 { title: 'One naked ACME January 90 put', legs: nakedLeg, range: [50, 115], ivShift: 0.3 }

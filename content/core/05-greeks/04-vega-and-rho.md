@@ -18,6 +18,12 @@ const decCrush = payoff.pnlAt(decLegs, 100, 0, { ...env, ivShift: -0.03 });
 const marCrush = payoff.pnlAt(marLegs, 100, 0, { ...env, ivShift: -0.03 });
 const leapC = greeksAt(394, 100, 'call'), leapP = greeksAt(394, 100, 'put'), decC = greeksAt(30, 100, 'call');
 const leapCut = bs.price({ S: 100, K: 100, T: 394 / 365, r: RATE - 0.0025, q: ACME.q, sigma: row(394, 100).call.iv, type: 'call' }) - leapC.price;
+const vG = Array.from({ length: 41 }, (_, i) => 0.15 + i * 0.0075);
+const cAtV = (v) => bs.price({ S: 100, K: 100, T: 30 / 365, r: RATE, q: ACME.q, sigma: v, type: 'call' });
+const vegaAt = (d) => bs.greeks({ S: 100, K: 100, T: d / 365, r: RATE, q: ACME.q, sigma: smileIV(ACME, 100, d / 365), type: 'call' }).vega;
+const dG4 = Array.from({ length: 80 }, (_, i) => 2 + i * 5).filter((d) => d <= 394).concat([394]);
+const rhoAt = (d, type) => bs.greeks({ S: 100, K: 100, T: d / 365, r: RATE, q: ACME.q, sigma: smileIV(ACME, 100, d / 365), type }).rho;
+const leapMove = { delta: leapC.delta * 5 * 100, vega: -leapC.vega * 4 * 100 };
 ```
 
 Delta, gamma and theta describe what happens as the stock moves and the clock runs. Two inputs remain that can change on their own: the volatility the market uses to price options, and interest rates. Their Greeks are vega and rho. Vega matters on every trade. Rho matters mainly for long-dated options.
@@ -27,6 +33,11 @@ Delta, gamma and theta describe what happens as the stock moves and the clock ru
 [[Vega]] is the change in an option's price when its [[implied volatility]] rises by one percentage point (one "vol point"), for example from 30% to 31%. (Vega is not actually a Greek letter; the name stuck anyway.)
 
 The ACME December 100 call has a vega of {{ usd(c100.vega, 4) }}. If implied volatility rises from {{ pct(c100.iv, 0) }} to {{ pct(c100.iv + 0.02, 0) }}, with the stock and time unchanged, vega predicts a gain of 2 × {{ usd(c100.vega, 4) }} = {{ usd(2 * c100.vega, 3) }}; repricing gives {{ usd(up2 - c100.theo, 3) }}. For at-the-money options the price is close to linear in volatility, so vega estimates are good over several points.
+
+```figure line
+{ caption: `The December 100 call's price against implied volatility: almost a straight line, rising about ${usd(c100.vega)} per point. From ${pct(c100.iv, 0)} to ${pct(c100.iv + 0.02, 0)} the call gains ${usd(up2 - c100.theo, 3)}.`, alt: 'Nearly straight line of the December 100 call price against implied volatility from 15% to 45%, with dots at the current volatility and two points higher.', x: { min: 0.15, max: 0.45, fmt: 'pct', label: 'Implied volatility' }, y: { fmt: 'usd', label: 'Call price per share' }, series: [{ name: 'December 100 call', tone: 'call', points: vG.map((v) => [v, cAtV(v)]) }], dots: [{ x: c100.iv, y: c100.theo, label: `${pct(c100.iv, 0)}: ${usd(c100.theo)}`, anchor: 'start', below: true }, { x: c100.iv + 0.02, y: up2, label: `${pct(c100.iv + 0.02, 0)}: ${usd(up2)}`, anchor: 'end', below: false }] }
+```
+
 
 Vega is positive for every long option, call or put, and the same for a call and a put at the same strike and expiration. That follows from [put-call parity](#core-04-put-call-parity): volatility does not appear in parity, so a change in volatility must move the call and the put by the same amount. Owning options makes you **long vega** (you gain when implied volatility rises); selling them makes you **short vega**.
 
@@ -42,11 +53,21 @@ Across strikes, at 30 days, from the chain:
 
 Vega peaks at the money and falls off on both sides: deep in-the-money and far out-of-the-money options have little time value, and volatility only affects time value.
 
+```figure compare
+{ caption: `Vega of the 30-day calls by strike, per contract per vol point: ${usd(row(30, 100).call.vega * 100)} at the money, ${usd(row(30, 80).call.vega * 100)} at 80 and ${usd(row(30, 120).call.vega * 100)} at 120.`, alt: 'Bar chart of 30-day call vega across strikes from 80 to 120, peaking at the 100 strike.', fmt: 'usd', axisFmt: 'usd0', series: [{ name: 'Vega per contract', tone: 'accent' }], groups: strikes.map((k) => ({ label: `${k}`, values: [row(30, k).call.vega * 100] })) }
+```
+
+
 Across expirations, at the money:
 
 | Days left | {{ dtes.join(' | ') }} |
 |---|{{ dtes.map(() => '---').join('|') }}|
 | Vega of the 100 call | {{ dtes.map((d) => usd(row(d, 100).call.vega, 4)).join(' | ') }} |
+
+```figure line
+{ caption: `At-the-money vega against time to expiration, per contract: it climbs quickly at first and then flattens, like \\(\\sqrt{T}\\). ${usd(vegaAt(9) * 100)} at 9 days, ${usd(vegaAt(394) * 100)} at 394.`, alt: 'Curve of at-the-money call vega per contract against days to expiration, rising steeply at short maturities and flattening at long ones.', x: { min: 0, max: 400, fmt: 'days', label: 'Days to expiration' }, y: { fmt: 'usd0', label: 'Vega per contract', zero: true }, series: [{ name: '100 call vega', tone: 'accent', points: [[0, 0]].concat(dG4.map((d) => [d, vegaAt(d) * 100])) }], dots: [{ x: 9, y: vegaAt(9) * 100, label: `9 days: ${usd(vegaAt(9) * 100)}`, anchor: 'start', below: true }, { x: 394, y: vegaAt(394) * 100, label: `394 days: ${usd(vegaAt(394) * 100)}`, anchor: 'end', below: false }] }
+```
+
 
 Vega grows with time to expiration, roughly with \(\sqrt{T}\), just as at-the-money time value does (an at-the-money option is worth about \(0.4\,S\,\sigma\sqrt{T}\), so one vol point is worth about \(0.4\,S\sqrt{T}/100\)). The [[LEAPS]] call has about {{ num(row(394, 100).call.vega / row(9, 100).call.vega, 1) }} times the vega of the 9-day call.
 
@@ -63,6 +84,11 @@ You buy 5 at-the-money ACME calls, either the December 100s (30 days) at {{ usd(
 If your view is about the *stock*, longer-dated options expose you to more volatility risk per contract. If your view is about *volatility* itself, longer-dated options are the cleaner way to express it, because they have more vega relative to their gamma and theta.
 :::
 
+```figure compare
+{ caption: `Five calls each way. The March position carries ${usd(mar.vega * 500)} of vega per point against ${usd(dec.vega * 500)} for the December, so the same 3-point drop costs it ${usd(-marCrush)} instead of ${usd(-decCrush)}.`, alt: 'Grouped bar chart: vega per point and loss from a 3-point fall in implied volatility, for five December and five March 100 calls.', fmt: 'signed', axisFmt: 'usd0', series: [{ name: 'Vega per vol point', tone: 'accent' }, { name: 'P&L if IV falls 3 points', tone: 'loss' }], groups: [{ label: '5 December 100 calls', values: [dec.vega * 500, decCrush] }, { label: '5 March 100 calls', values: [mar.vega * 500, marCrush] }] }
+```
+
+
 :::practice Not all vol points are equal
 A 3-point move across every expiration, as in the example, is a simplification. In practice short-dated implied volatility moves much more than long-dated implied volatility: a scare can lift short-dated volatility several times as far as one-year volatility. So the LEAPS position's larger vega overstates its everyday volatility risk somewhat. Desks handle this by weighting vega by expiration; [Term structure and VIX](#core-06-term-structure-and-vix) shows the shape they work with.
 :::
@@ -70,6 +96,11 @@ A 3-point move across every expiration, as in the example, is a simplification. 
 ## Rho
 
 [[Rho]] is the change in an option's price when the risk-free rate rises by one percentage point. Calls have positive rho (a higher rate raises the forward and the value of delaying payment of the strike) and puts have negative rho.
+
+```figure line
+{ caption: `Rho of the ACME 100 call and put against time to expiration, per contract per rate point: both grow almost in a straight line with time, reaching ${signedUsd(leapC.rho * 100)} and ${signedUsd(leapP.rho * 100)} for the LEAPS.`, alt: 'Two nearly straight lines against days to expiration: call rho rising above zero and put rho falling below zero.', x: { min: 0, max: 400, fmt: 'days', label: 'Days to expiration' }, y: { fmt: 'usd0', label: 'Rho per contract', zero: true }, series: [{ name: 'Call rho', tone: 'call', points: [[0, 0]].concat(dG4.map((d) => [d, rhoAt(d, 'call') * 100])) }, { name: 'Put rho', tone: 'put', points: [[0, 0]].concat(dG4.map((d) => [d, rhoAt(d, 'put') * 100])) }] }
+```
+
 
 | ACME 100 strike, ACME at $100 | Call rho | Put rho |
 |---|---|---|
@@ -82,6 +113,11 @@ Rho grows roughly in proportion to time (not its square root), because the rate 
 :::warning Long-dated options are a volatility trade too
 A Learner who buys LEAPS calls "as a stock replacement" often watches the stock rise and the calls lag. The reason is usually vega: if implied volatility falls a few points, a long-dated option's large vega takes back much of what delta earned. Before buying long-dated options, check vega × a plausible change in implied volatility alongside delta × a plausible move in the stock.
 :::
+
+```figure compare
+{ caption: `One LEAPS 100 call contract: a $5 rise in ACME earns about ${usd(leapMove.delta, 0)} through delta, but a 4-point fall in implied volatility takes back ${usd(-leapMove.vega, 0)} through vega, leaving ${signedUsd(leapMove.delta + leapMove.vega, 0)}.`, alt: 'Bar chart for one LEAPS call: a gain from the stock rising $5, a loss from implied volatility falling 4 points, and a smaller net.', fmt: 'signed', axisFmt: 'usd0', series: [{ name: 'One 394-day 100 call', tone: 'call' }], groups: [{ label: 'ACME +$5 (delta)', values: [leapMove.delta] }, { label: 'IV −4 points (vega)', values: [leapMove.vega] }, { label: 'Net', values: [leapMove.delta + leapMove.vega] }] }
+```
+
 
 :::key
 Vega is the change in price per one-point rise in implied volatility. It is positive for long calls and puts, equal for a call and put at the same strike, largest at the money and grows with the square root of time. Rho is the change per one-point rise in rates: positive for calls, negative for puts, grows in proportion to time, and is negligible except for long-dated options.

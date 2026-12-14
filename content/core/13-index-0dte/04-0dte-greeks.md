@@ -21,6 +21,9 @@ const em0 = 5000 * iv0 * Math.sqrt(T0);
 const em7 = 5000 * iv7 * Math.sqrt(T7);
 const gammaRatio = a0.gamma / a7.gamma;
 const tradingT = bs.price({ S: 5000, K: 5000, T: 1 / 252, r: RATE, q: HBR.q, sigma: iv0, type: 'call' });
+// Figures
+const sGrid = Array.from({ length: 41 }, (_, i) => 4900 + i * 5);
+const hGrid = Array.from({ length: 66 }, (_, i) => 6.5 - i * 0.1).filter((h) => h > 0.02);
 ```
 
 For most of an option's life, the Greeks change slowly enough that "delta about one half, losing a few dollars a day" is a useful description for a day or a week. On the last day, that stops being true. The same at-the-money option that barely moved a week ago can go from a coin flip to a certainty in a few points of the index, and lose a large part of its value in an hour. This Lesson measures that, using time in hours.
@@ -49,6 +52,11 @@ HBR is at 5,000. Compare the 5,000 call with 7 days left and on the morning of i
 Gamma is about {{ num(gammaRatio, 0) }} times larger on the last morning. A 25-point move, half a percent, barely changes the weekly option's delta, but takes the same-day option from a coin flip to about {{ num(up0.delta) }}: nearly the full exposure of the index. In dollars, the same-day call went from {{ usd(a0.price * 100) }} to {{ usd(up0.price * 100) }} on that move; the weekly call from {{ usd(a7.price * 100) }} to {{ usd(up7.price * 100) }}.
 :::
 
+```figure line
+{ caption: `Delta across HBR levels: with 7 days left it changes gently; with 6.5 hours left it climbs from near 0 to near 1 within about ±50 points of the strike. At 5,025 the same-day call's delta is ${num(up0.delta)}, the weekly's ${num(up7.delta)}.`, alt: 'Delta of the HBR 5,000 call against index level for 7 days and 6.5 hours to expiration: the same-day curve is a steep S-shape around 5,000, the weekly curve much flatter.', x: { min: 4900, max: 5100, fmt: 'index', label: 'HBR level' }, y: { fmt: 'num', label: 'Delta', min: 0, max: 1 }, series: [{ name: '6.5 hours left', tone: 'call', points: sGrid.map((x) => [x, g(x, 5000, T0, 'call').delta]) }, { name: '7 days left', tone: 's3', dash: true, points: sGrid.map((x) => [x, g(x, 5000, T7, 'call').delta]) }], dots: [{ x: 5025, y: up0.delta, label: `5,025: ${num(up0.delta)}`, tone: 'call', anchor: 'end', below: false }, { x: 5025, y: up7.delta, label: `5,025: ${num(up7.delta)}`, tone: 's3', anchor: 'start', below: true }] }
+```
+
+
 That is what traders mean when they say [[0DTE]] options have "explosive gamma". Near the strike, a same-day option behaves like a switch: small index moves flip it between nearly worthless and nearly all intrinsic value. For a holder that is cheap, fast leverage. For a writer it means the position's delta can change sign and size within minutes, so a hedge set at 10:00 can be wrong by 10:15.
 
 Move the sliders below. Set Expiration 1 to 1 day and compare the gamma curve with the 7- and 30-day curves: the same strike, but a far taller and narrower spike. The tool's shortest setting is one day; the last hours of an expiration day are more extreme still.
@@ -72,17 +80,37 @@ If HBR stays exactly at 5,000, the 5,000 call is worth:
 Its "theta per day" at the open is {{ num(a0.theta) }} points, more than the whole option is worth: the per-day number assumes a full day of decay the option does not have. The weekly call's theta, by comparison, is {{ num(a7.theta) }} points a day, about {{ num(-perHour(a7)) }} an hour.
 :::
 
+```figure line
+{ caption: `The at-the-money 5,000 call through its last session with HBR pinned at 5,000: ${num(a0.price)} points at the open, ${num(a3.price)} with 3 hours left, ${num(a1.price)} with 1 hour left, and zero at the close. The curve steepens as the close nears.`, alt: 'Value of the at-the-money call against hours left, from 6.5 at the open down to zero at the close: a curve that falls faster near the end, with the open, 3-hour and 1-hour values marked.', x: { min: 6.5, max: 0, fmt: 'num0', label: 'Hours left in the session' }, y: { fmt: 'num', label: 'Call value (points)', min: 0 }, series: [{ name: 'HBR 5,000 call', tone: 'call', points: hGrid.map((h) => [h, g(5000, 5000, hrs(h), 'call').price]).concat([[0, 0]]) }], dots: [{ x: 6.5, y: a0.price, label: `Open: ${num(a0.price)}`, tone: 'call', anchor: 'start', below: false }, { x: 3, y: a3.price, label: `3 h: ${num(a3.price)}`, tone: 'call', anchor: 'start', below: false }, { x: 1, y: a1.price, label: `1 h: ${num(a1.price)}`, tone: 'call', anchor: 'end', below: true }] }
+```
+
+
 The decay accelerates as the close approaches, because theta for an at-the-money option grows like \( 1/\sqrt{T} \). For a buyer, every hour without a move costs more than the hour before. For a seller, the last hours pay the most, in exchange for carrying the largest gamma.
+
+```figure compare
+{ caption: `Hourly decay of the at-the-money call speeds up through the day: about ${num(-perHour(a0))} points an hour at the open, ${num(-perHour(a3))} with 3 hours left, ${num(-perHour(a1))} with 1 hour left, against ${num(-perHour(a7))} for the weekly call.`, alt: 'Bars of points lost per hour: small for the weekly call, then larger at the open, larger with three hours left and largest with one hour left on the last day.', fmt: 'num', axisFmt: 'num', series: [{ name: 'Decay, points per hour', tone: 'call' }], groups: [{ label: 'Weekly call', values: [-perHour(a7)] }, { label: 'Last day, open', values: [-perHour(a0)] }, { label: '3 hours left', values: [-perHour(a3)] }, { label: '1 hour left', values: [-perHour(a1)] }] }
+```
+
 
 ## Vega: small on the last day
 
 Vega scales with \( \sqrt{T} \), so it shrinks as expiration approaches, the opposite of gamma and theta. The at-the-money HBR call's vega is {{ num(a7.vega) }} points per volatility point with a week left, but only {{ num(a0.vega) }} on the last morning. A five-point jump in implied volatility would add about {{ num(5 * a0.vega) }} points to the same-day option, against the {{ num(up0.price - a0.price) }} points a 25-point index move adds.
+
+```figure compare
+{ caption: `What moves each call, in points. On the last morning a 25-point index move adds ${num(up0.price - a0.price)} points and a 5-point jump in implied volatility only ${num(5 * a0.vega)}; with a week left the volatility jump is worth ${num(5 * a7.vega)}.`, alt: 'Grouped bars for the same-day and weekly calls: the gain from a 25-point index move and from a 5-point rise in implied volatility; for the same-day call the index move dominates.', fmt: 'num', axisFmt: 'num', series: [{ name: 'Same-day call', tone: 'call' }, { name: 'Weekly call', tone: 's3' }], groups: [{ label: 'HBR +25 points', values: [up0.price - a0.price, up7.price - a7.price] }, { label: 'Implied vol +5 points', values: [5 * a0.vega, 5 * a7.vega] }] }
+```
+
 
 So a same-day option is mostly a bet on how far the index actually moves in the next few hours (realized volatility) against how much decay you pay for it. Implied volatility still matters, because it sets the price you pay or receive at entry, but once you hold the position, changes in it move your profit and loss far less than moves in the index do. That is very different from a 30-day option, whose value can swing on a change in implied volatility with the index standing still, as [Implied volatility](#core-06) showed.
 
 ## A caveat on the clock
 
 Counting the session's 6.5 hours as calendar time is one convention. Many desks instead measure options in *trading time*, treating each trading day as an equal share of the year's volatility (\( 1/252 \) of a year for a full session) because most price movement happens while markets are open. On that convention, the same call at the same {{ pct(iv0) }} volatility is worth {{ num(tradingT) }} points at the open instead of {{ num(a0.price) }}. Neither is "right"; what matters is that you compare implied volatilities measured the same way. Quoted 0DTE implied volatilities depend heavily on the time convention a platform uses, which is why the same option can show very different implied volatilities on two platforms.
+
+```figure compare
+{ caption: `One option, two clocks, the same ${pct(iv0)} volatility: counting the session as 6.5 calendar hours gives ${num(a0.price)} points at the open; counting it as 1/252 of a year gives ${num(tradingT)}. Compare implied volatilities only on the same convention.`, alt: 'Two bars: the at-the-money call value at the open under calendar-time and under trading-time conventions, the second noticeably higher.', fmt: 'num', axisFmt: 'num', series: [{ name: 'Call value at the open (points)', tone: 'call' }], groups: [{ label: 'Calendar time (6.5 h)', values: [a0.price] }, { label: 'Trading time (1/252 year)', values: [tradingT] }] }
+```
+
 
 :::rule Daily expirations (as of 2026)
 SPX and XSP options have expirations every weekday, Monday to Friday, so a same-day (0DTE) option exists on every trading day. Options on SPY and a few other large ETFs also expire every weekday. Single-stock options generally have fewer expirations: standard monthlies and, for many actively traded stocks, Friday weeklies. Exchanges add and change expirations; check the chain.

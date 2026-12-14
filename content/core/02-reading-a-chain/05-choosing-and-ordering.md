@@ -30,6 +30,11 @@ Work through four questions, in this order.
 3. **Is it liquid?** Check the spread as a percentage of the mid, the open interest and today's volume. If the contract fails, look at the neighboring strike or expiration, which is often nearly as good for your view and much cheaper to trade.
 4. **How many?** Size by the number of shares you want exposure to, and make sure losing the whole premium is acceptable.
 
+```figure flow
+{ caption: 'The four questions in order. A contract that fails the liquidity check sends you back a step, to a neighbouring strike or expiration, before you size anything.', alt: 'Flowchart: choose the expiration, then the strike, then check liquidity, then decide how many contracts.', steps: [{ label: 'Expiration', sub: 'more time than the view needs' }, { label: 'Strike', sub: 'near the money to start' }, { label: 'Liquid?', sub: 'spread %, open interest, volume', tone: 'accent' }, { label: 'How many', sub: 'shares of exposure; loss you can take' }], perRow: 4 }
+```
+
+
 :::example Screening two December calls
 You are bullish on ACME over the next month and are deciding between the December 100 call and the December 120 call.
 
@@ -43,9 +48,19 @@ You are bullish on ACME over the next month and are deciding between the Decembe
 The 100 call passes easily. The 120 call fails: the spread is larger than the option's value at the mid, so a round trip would cost you more than the option is worth. If you want a cheaper, more aggressive call, the 105 or 110 strike is a better place to look.
 :::
 
+```figure compare
+{ caption: `The screen in one number: spread as a share of the mid. The 100 call gives up ${pct(spr(c100))} of its value on a full round trip; the 120 call gives up ${pct(spr(c120))}, more than the option is worth.`, alt: `Bar chart of bid-ask spread as a percent of mid: December 100 call ${pct(spr(c100))}, December 120 call ${pct(spr(c120))}.`, fmt: 'pct1', axisFmt: 'pct', series: [{ name: 'Spread % of mid', tone: 'warn' }], groups: [{ label: 'December 100 call', values: [spr(c100)] }, { label: 'December 120 call', values: [spr(c120)] }] }
+```
+
+
 ## Always use a limit order
 
 A market order to buy an option fills at the ask, or worse if the quote changes before your order arrives. On a stock with a one-cent spread that hardly matters; on an option with a spread of several percent, it hands that spread to the market maker every time. A [[limit order]] names the worst price you will accept and fills only at that price or better.
+
+```figure ladder
+{ caption: `Buying the December 105 call. A market order pays the ${usd(c.ask)} ask, or more if the quote moves first. A limit at ${usd(start)} can fill only at ${usd(start)} or less.`, alt: `Price line from ${usd(c.bid)} to above ${usd(c.ask)}: a limit buy at ${usd(start)} fills at that price or lower; a market buy fills at the ask or higher.`, min: c.bid - 0.04, max: c.ask + 0.06, fmt: 'usd', points: [{ x: c.bid, label: 'Bid', tone: 'put' }, { x: start, label: 'Your limit', tone: 'accent' }, { x: c.ask, label: 'Ask', tone: 'call' }], zones: [{ to: start, label: 'Limit fills here', tone: 'accent' }, { from: c.ask, label: 'Market fills here', tone: 'warn' }] }
+```
+
 
 :::warning Never send a market order for an option
 Market orders on options fill at whatever price is available when they arrive. In a fast market, at the open, or in a thin contract, that can be far from the quote you saw. Use a limit order for every options trade, opening and closing; [Accounts and orders](#core-08) covers order types in detail.
@@ -59,6 +74,11 @@ Two practical details:
 
 - **Tick size.** Option prices move in fixed increments. The ACME December 105 call's mid is {{ m(c.mid) }}, but you cannot enter half a cent; you choose {{ usd(start) }} or {{ usd(start + 0.01) }}.
 - **The mid moves.** Every time the stock ticks, the bid, ask and mid of every option move with it. A limit price that was at the mid a minute ago can be far from it now.
+
+```figure ladder
+{ caption: `The 105 call's mid, ${m(c.mid)}, falls between two ticks. Your limit has to be one of them: ${usd(start)} or ${usd(start + 0.01)}.`, alt: `Price line in one-cent steps around the December 105 call's mid of ${m(c.mid)}, with the two nearest valid prices marked.`, min: start - 0.025, max: start + 0.035, fmt: 'usd', points: [{ x: start - 0.01, label: '', tone: 'muted' }, { x: start, label: 'Tick', tone: 'accent' }, { x: c.mid, label: `Mid ${m(c.mid)}`, tone: 'muted', hideValue: true }, { x: start + 0.01, label: 'Tick', tone: 'accent' }, { x: start + 0.02, label: '', tone: 'muted' }] }
+```
+
 
 :::rule Minimum price increments (as of 2026)
 Option prices trade in fixed minimum increments. For option classes in the exchanges' Penny Interval Program, which includes most actively traded names, the increment is $0.01 for prices below $3.00 and $0.05 at $3.00 and above; a few of the most active ETFs trade in $0.01 at every price. Classes outside the program trade in $0.05 below $3.00 and $0.10 at $3.00 and above. Multi-leg (complex) orders may be priced in finer increments.
@@ -79,6 +99,11 @@ You paid {{ usd(fill) }} instead of the {{ usd(c.ask) }} ask: {{ usd(c.ask - fil
 
 Now suppose instead that while you were waiting, ACME ticked up to $100.20. The 105 call is now bid {{ usd(moved.bid) }}, ask {{ usd(moved.ask) }}, mid {{ m(moved.mid) }}. Your order at {{ usd(fill) }} is now near the bid, not the mid, and will probably never fill. Stepping it up a cent at a time from the old mid is pointless. Re-anchor to the new mid, and if that is above the maximum you set, decide deliberately whether the trade is still worth it rather than chasing.
 :::
+
+```figure ladder
+{ caption: `Working the order up from just under the mid: ${usd(start)}, then ${usd(start + 0.01)}, then a fill at ${usd(fill)}, ${usd(c.ask - fill)} under the ask and ${usd(saved)} saved on ten contracts. Your ${usd(c.ask - 0.02)} maximum was never reached.`, alt: `Price line from the bid ${usd(c.bid)} to the ask ${usd(c.ask)} showing three limit prices stepping up to a fill at ${usd(fill)}, and the pre-set maximum ${usd(c.ask - 0.02)}.`, min: c.bid - 0.01, max: c.ask + 0.01, fmt: 'usd', points: [{ x: c.bid, label: 'Bid', tone: 'put' }, { x: start, label: '1st', tone: 'muted', hideValue: true }, { x: start + 0.01, label: '2nd', tone: 'muted', hideValue: true }, { x: fill, label: 'Filled', tone: 'accent' }, { x: c.ask - 0.02, label: 'Max', tone: 'warn' }, { x: c.ask, label: 'Ask', tone: 'call' }], zones: [{ from: fill, to: c.ask, label: `Saved ${usd(c.ask - fill)} a share`, tone: 'neutral' }] }
+```
+
 
 Selling works the same way in reverse: start at or just above the mid and step down toward the bid, with a minimum you will accept.
 

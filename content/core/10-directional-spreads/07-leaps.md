@@ -57,6 +57,8 @@ const lp = row(90).put.ask;
 const lpYear = lp / T;
 const mar = chain(ACME, { dte: 121 }).rows.find((r) => r.strike === 90).put.ask;
 const marYear = mar * 365 / 121;
+const gr = (a, b, st = 0.5) => Array.from({ length: Math.round((b - a) / st) + 1 }, (_, i) => a + i * st);
+const tvAt = (daysPassed) => bs.price({ S: 100, K: 80, T: Math.max(394 - daysPassed, 0.0001) / 365, r: RATE, q: ACME.q, sigma: c80.iv, type: 'call' }) - 20;
 ```
 
 You can own ACME's upside without owning ACME. A call deep enough in the money, with enough time left, moves almost dollar for dollar with the stock, costs a fraction of the shares, and cannot lose more than you paid for it. Traders call this a [[stock replacement]], and the options they use for it are [[LEAPS]]: listed options with more than a year to expiration.
@@ -75,6 +77,11 @@ ACME is at $100. Instead of buying 100 shares for $10,000, you buy one ACME Dece
 - At expiration the call breaks even at {{ usd(be) }}.
 :::
 
+```figure stack
+{ caption: `What the ${usd(prem)} buys, per share: $20.00 of intrinsic value (ACME's $100 less the $80 strike) and ${usd(extr)} of time value, the part you pay for the floor and the leverage.`, alt: `One bar for the December 2027 80 call: $20 intrinsic value and ${usd(extr)} time value.`, fmt: 'usd', labelWidth: 170, bars: [{ label: 'Dec 2027 80 call (ask)', parts: [{ label: 'Intrinsic', value: 20, tone: 'call' }, { label: 'Time value', value: extr, tone: 'warn' }] }] }
+```
+
+
 Compare the two positions at expiration, each with its cash side included (the dividends for the shares, the interest for the call):
 
 | ACME at expiration | 100 shares | December 2027 80 call |
@@ -85,6 +92,11 @@ Compare the two positions at expiration, each with its cash side included (the d
 | {{ usd(o125.s) }} | {{ signedUsd(o125.stockPL) }} | {{ signedUsd(o125.callPL) }} |
 
 Above the strike the call trails the stock by a fixed amount: the time value you paid plus the dividends you gave up, less the interest you earned. Below $80 the call stops losing, because you cannot lose more than {{ usd(cost) }}, while the shares keep falling. The stock replacement is the stock with a floor, and the floor is what the time value buys.
+
+```figure line
+{ caption: `Shares against the stock replacement at expiration, cash sides included. Above $80 the call trails the shares by a fixed ${usd(o125.stockPL - o125.callPL)}; below $80 it stops at about ${signedUsd(o70.callPL)} while the shares keep falling (${signedUsd(o70.stockPL)} at $70).`, alt: 'Two P&L lines: 100 shares, a straight line, and the LEAPS call, parallel and slightly below above $80 and flat below $80.', x: { min: 55, max: 135, fmt: 'strike', label: 'ACME price at December 2027 expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: '100 shares + dividends', tone: 'ink', dash: true, points: gr(55, 135).map((s) => [s, out(s).stockPL]) }, { name: 'Dec 2027 80 call + interest', tone: 'call', points: gr(55, 135).map((s) => [s, out(s).callPL]) }], marks: [{ x: 80, label: 'Strike $80' }], dots: [{ x: 70, y: o70.callPL, label: `Call ${signedUsd(o70.callPL, 0)}`, tone: 'call', below: false, anchor: 'end' }, { x: 70, y: o70.stockPL, label: `Shares ${signedUsd(o70.stockPL, 0)}`, tone: 'ink', below: true, anchor: 'start' }, { x: 120, y: out(120).callPL, label: `Call ${signedUsd(out(120).callPL, 0)}`, tone: 'call', below: true, anchor: 'start' }] }
+```
+
 
 ## What the time value really pays for
 
@@ -102,6 +114,11 @@ With the mid prices of the December 2027 80 strike, that is {{ usd(midP) }} for 
 
 So a stock replacement is three positions in one: long the stock, a loan of the strike price, and a put. Only the put is a real cost. The interest is money you were going to earn anyway on cash you did not spend, and the dividends are money you were going to receive as a shareholder. A deeper strike means a cheaper put and a smaller real cost, but more capital.
 
+```figure compare
+{ caption: `The call's ${usd(midC - 20)} of time value at the mid, taken apart: the 80 put (${usd(midP)}) plus interest on $80 (${usd(carry)}) minus the dividends you give up (${usd(divPV)}).`, alt: 'Bars per share: put positive, interest positive, dividends negative, and their total, the call time value.', series: [{ name: 'Per share', tone: 'accent' }], groups: [{ label: '80 put', values: [midP] }, { label: 'Interest on $80', values: [carry] }, { label: 'Dividends forgone', values: [-divPV] }, { label: 'Call time value', values: [parityExtr] }], fmt: 'usd', axisFmt: 'usd' }
+```
+
+
 ## Choosing the strike
 
 | Strike | Ask | Delta | Time value | Break-even | Time value per unit of delta |
@@ -112,6 +129,11 @@ So a stock replacement is three positions in one: long the stock, a loan of the 
 | 100 | {{ usd(sk(100).ask) }} | {{ num(sk(100).delta, 2) }} | {{ usd(sk(100).extr) }} | {{ usd(sk(100).be) }} | {{ usd(sk(100).perDelta) }} |
 
 Moving the strike down buys more delta and pays less time value, both in total and per unit of delta, at the cost of more capital and more dollars at risk. The at-the-money 100 call is the cheapest way in, but all {{ usd(sk(100).ask) }} of it is time value: {{ usd(sk(100).perDelta) }} of time value for each unit of delta, against {{ usd(sk(80).perDelta) }} for the 80 call. It behaves less like the stock and more like a bet that the stock rises enough to cover that time value.
+
+```figure compare
+{ caption: `Time value per unit of delta by strike: ${usd(sk(70).perDelta)} at the 70, ${usd(sk(80).perDelta)} at the 80, ${usd(sk(90).perDelta)} at the 90 and ${usd(sk(100).perDelta)} at the 100. Each step up the strikes buys stock exposure more expensively.`, alt: 'Grouped bars for the 70, 80, 90 and 100 strikes: time value and time value per unit of delta both rise with the strike.', series: [{ name: 'Time value', tone: 'warn' }, { name: 'Time value per unit of delta', tone: 'call' }], groups: strikes.map((x) => ({ label: `${x.k} call (delta ${num(x.delta, 2)})`, values: [x.extr, x.perDelta] })), fmt: 'usd', axisFmt: 'usd0' }
+```
+
 
 :::practice How desks choose
 Stock-replacement buyers commonly pick a strike with a delta of roughly 0.75 to 0.85 and the longest expiration with a reasonable market. That is a convention, not a rule: it balances capital (lower strikes cost more) against time value (higher strikes cost more of it). Check the quote before you choose: the December 2027 80 call is {{ usd(c80.bid) }} bid, {{ usd(c80.ask) }} ask, a {{ usd(spread) }} spread, {{ pct(spread / c80.mid) }} of the mid. That is {{ usd(spread * 100, 0) }} a contract to cross the spread on the way in and again on the way out, so use a limit order near the mid.
@@ -132,11 +154,26 @@ Under Regulation T a listed option with more than nine months to expiration may 
 
 A stock replacement is meant to stay long-dated. Hold it until it has 180 days left with ACME still at $100, and the call is worth about {{ usd(val180) }}: {{ usd(extr180) }} of time value left, losing about {{ usd(-theta180 * 100) }} a day, with a delta of {{ num(d180, 2) }}.
 
+```figure line
+{ caption: `The 80 call's time value with ACME held at $100: from ${usd(tvAt(0))} today to ${usd(extr180)} with 180 days left, then down to zero, falling faster each month. The daily cost grows from ${usd(-theta0 * 100)} to ${usd(-theta180 * 100)} per contract.`, alt: 'Time value of the LEAPS call against days passed: a curve that falls slowly at first and steeply in the last months.', x: { min: 0, max: 394, fmt: 'num0', label: 'Days since buying the call' }, y: { fmt: 'usd', label: 'Time value per share', zero: true }, series: [{ name: 'Time value, ACME at $100', tone: 'warn', points: gr(0, 394, 2).map((d) => [d, tvAt(d)]) }], marks: [{ x: 214, label: '180 days left' }], dots: [{ x: 214, y: extr180, label: `${usd(extr180)}`, tone: 'warn', below: false, anchor: 'start' }] }
+```
+
+
 Many traders roll when about six months remain: sell the old call and buy a new LEAPS a year or more out, choosing its strike again by delta. This is a convention rather than a law. Rolling keeps the daily cost of time value low, resets the delta to the level you want after the stock has moved, and keeps the position from turning into a short-dated option with fast-changing [[gamma]]. Each roll is a sale and a new purchase, with two bid-ask spreads and, possibly, a taxable gain or loss ([Managing trades](#core-12) covers rolling in general).
+
+```figure timeline
+{ caption: `A stock replacement's calendar. Buy the December 2027 call today; with about 180 days left, around ${longDate(expiryDate(214))}, sell it and buy a new LEAPS a year or more out, before the fastest decay of the last months.`, alt: 'Timeline from November 18, 2026 to December 17, 2027: buy today, roll at about 180 days left in mid-June 2027, old call expires in December 2027.', start: TODAY, end: exp, events: [{ date: TODAY, label: 'Buy Dec 2027 80 call', tone: 'call' }, { date: expiryDate(214), label: 'Roll: ~180 days left', tone: 'accent' }, { date: exp, label: 'Old call would expire', tone: 'muted' }] }
+```
+
 
 ## LEAPS puts as long-term insurance
 
 The same logic works in reverse for someone who owns shares and wants protection for a year. The December 2027 90 put costs {{ usd(lp) }}, about {{ usd(lpYear) }} a year. Buying the March 90 put four months at a time costs {{ usd(mar) }} for 121 days, about {{ usd(marYear) }} a year if you could keep buying it at that price, plus a bid-ask spread each time you roll.
+
+```figure compare
+{ caption: `A year of protection at the 90 strike: about ${usd(lpYear)} a share in the December 2027 put, against about ${usd(marYear)} buying March puts three times over, before the extra spreads.`, alt: 'Two bars of annual cost per share: the LEAPS 90 put lower, rolling March 90 puts higher.', series: [{ name: 'Cost per year, per share', tone: 'put' }], groups: [{ label: 'Dec 2027 90 put, held', values: [lpYear] }, { label: 'March 90 puts, rolled', values: [marYear] }], fmt: 'usd', axisFmt: 'usd' }
+```
+
 
 Long-dated puts cost less per day because time value grows only with roughly the square root of time ([Module 4](#core-04)). The trade-offs are a larger payment up front, a larger exposure to changes in implied volatility, and a strike you are stuck with for longer. The [protective put](#core-09-protective-put) Lesson covers choosing the strike and expiration of a hedge in detail.
 

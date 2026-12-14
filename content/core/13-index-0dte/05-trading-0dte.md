@@ -43,6 +43,11 @@ const legs = [
   { kind: 'call', qty: -1, strike: 5025, premium: c5025.mid, dte: 1 },
   { kind: 'call', qty: 1, strike: 5050, premium: c5050.mid, dte: 1 },
 ];
+// Figures
+const T2 = 2 / 24 / 365;
+const bGrid = Array.from({ length: 45 }, (_, i) => 4950 + i * 2.5);
+const strangle = [{ kind: 'put', qty: -1, strike: 4975, premium: p4975.bid, dte: 1 }, { kind: 'call', qty: -1, strike: 5025, premium: c5025.bid, dte: 1 }];
+const nMini = Math.floor(budget / miniLoss);
 ```
 
 Same-day index options grew from a curiosity into a large share of SPX volume, at times more than half of it, in just a few years. They are useful tools with a specific risk profile, and they are also the fastest way in the listed market to lose money through a series of small, reasonable-looking decisions. This Lesson covers both sides, and how to size a [[0DTE]] trade so that one bad day cannot do serious damage. All prices are HBR options at the open of their expiration day, with HBR at 5,000 and 6.5 hours to the close.
@@ -68,6 +73,11 @@ You buy one HBR 5,000 call at {{ num(c5000.ask) }}. By 2:00 p.m., with two hours
 The buyer wins big on a move and loses steadily on a quiet day. Most days are quieter than the moves that make memorable trades, so a buyer who trades every day pays the decay every day.
 :::
 
+```figure line
+{ caption: `The call bought at ${num(c5000.ask)} points, valued at 2:00 p.m. with two hours left. Unchanged at 5,000 it shows ${signedUsd(buyLoss, 0)}, lost to the clock alone; a 25-point rise shows ${signedUsd(buyGain, 0)}.`, alt: 'P&L of the same-day 5,000 call at 2 p.m. against HBR level: a loss at 5,000 and below, crossing zero above 5,000, with the flat and plus-25 outcomes marked.', x: { min: 4950, max: 5060, fmt: 'index', label: 'HBR level at 2:00 p.m.' }, y: { fmt: 'usd0', label: 'P&L', zero: true }, series: [{ name: 'Long HBR 5,000 call at 2:00 p.m.', tone: 'call', points: bGrid.map((x) => [x, (fair(x, 5000, T2, 'call') - c5000.ask) * 100]) }], dots: [{ x: 5000, y: buyLoss, label: `Unchanged: ${signedUsd(buyLoss, 0)}`, tone: 'loss', anchor: 'end', below: true }, { x: 5025, y: buyGain, label: `+25 points: ${signedUsd(buyGain, 0)}`, tone: 'gain', anchor: 'start', below: true }] }
+```
+
+
 ### Sellers: the rare large day
 
 :::example Selling a same-day strangle
@@ -75,6 +85,11 @@ You sell the 4,975 put at {{ num(p4975.bid) }} and the 5,025 call at {{ num(c502
 
 On a day when HBR falls 1.5% to 4,925, the put settles 50 points in the money. The loss is {{ usd(strLoss) }}, about {{ num(strMultiple, 0) }} times the credit. One such day erases {{ num(strMultiple, 0) }} quiet days of profit, and nothing in the payoff stops a 3% day from costing more than twice as much.
 :::
+
+```figure payoff
+{ caption: `The short 4,975/5,025 strangle at the close: ${usd(strCredit * 100, 0)} kept anywhere between the strikes, losses of $100 a point beyond the break-evens. A 1.5% fall to 4,925 costs ${usd(strLoss, 0)}, about ${num(strMultiple, 0)} times the credit.`, alt: 'Expiration P&L of a short HBR strangle: a small flat gain between 4,975 and 5,025, falling steeply on both sides, with the 4,925 outcome marked.', underlying: 'HBR', legs: strangle, range: [4880, 5120], breakevens: false, dots: [{ x: payoff.breakevens(strangle)[0], y: 0, label: `Break-even ${num(payoff.breakevens(strangle)[0], 0)}`, tone: 'ink', anchor: 'end', below: true }, { x: payoff.breakevens(strangle)[1], y: 0, label: `Break-even ${num(payoff.breakevens(strangle)[1], 0)}`, tone: 'ink', anchor: 'start', below: true }, { x: 4925, y: -strLoss, label: `4,925: ${signedUsd(-strLoss, 0)}`, tone: 'loss', anchor: 'start', below: false }] }
+```
+
 
 Writers of naked same-day options are selling insurance against exactly the days that hurt most, and large index moves happen more often than a normal distribution would suggest. If you sell 0DTE premium at all, sell it as a defined-risk spread.
 
@@ -88,6 +103,15 @@ Same-day options are cheap in points, but their bid-ask spreads are not proporti
 
 Crossing all four spreads would give up {{ pct((icMid - icNat) / icMid, 0) }} of the credit before the trade starts. Even at the mid, the trade risks {{ usd(icMaxLoss) }} to make {{ usd(icCredit * 100) }}: it profits if HBR settles between {{ num(loBE) }} and {{ num(hiBE) }}, which the option prices imply happens about {{ pct(pWin, 0) }} of the time. A high win rate with a loss many times the typical gain is the signature of short premium; the prices are set so that, before costs, it roughly breaks even on average. Costs then decide the result.
 :::
+
+```figure stack
+{ caption: `The same-day iron condor's credit: ${num(icMid)} points at the mid, ${num(icNat)} at the natural price. Crossing all four bid-ask spreads gives up ${pct((icMid - icNat) / icMid, 0)} of it before the trade starts.`, alt: 'Two horizontal bars: the credit at the mid, and the credit at the natural price with the part lost to bid-ask spreads shown as a separate segment.', fmt: 'num', labelWidth: 130, bars: [{ label: 'At the mid', parts: [{ label: 'Credit', value: icMid, tone: 'accent' }] }, { label: 'At the natural', parts: [{ label: 'Credit', value: icNat, tone: 'accent' }, { label: 'Lost to spreads', value: icMid - icNat, tone: 'loss' }], total: num(icNat) }] }
+```
+
+```figure ladder
+{ caption: `Where the condor's result is decided: it profits if HBR settles between ${num(loBE)} and ${num(hiBE)}, which prices imply about ${pct(pWin, 0)} of the time, and loses up to ${usd(icMaxLoss, 0)} beyond the long strikes, against ${usd(icCredit * 100, 0)} to gain.`, alt: 'An HBR price line from 4,925 to 5,075 with the four strikes and two break-evens marked; the zone between the break-evens is shaded as profit and the zones outside as loss.', min: 4925, max: 5075, fmt: 'index', points: [{ x: 4950, label: 'Long put', tone: 'put' }, { x: 4975, label: 'Short put', tone: 'put' }, { x: 5025, label: 'Short call', tone: 'call' }, { x: 5050, label: 'Long call', tone: 'call' }], zones: [{ from: 4925, to: loBE, label: 'Loss', tone: 'loss' }, { from: loBE, to: hiBE, label: `Profit, about ${pct(pWin, 0)} of days`, tone: 'gain' }, { from: hiBE, to: 5075, label: 'Loss', tone: 'loss' }] }
+```
+
 
 ### Behaviour
 
@@ -106,6 +130,11 @@ Suppose your trading plan caps the loss on any one day at 1% of a {{ usd(acct, 0
 
 If you trade several times a day, the budget is for the day, not for each trade.
 :::
+
+```figure stack
+{ caption: `Against a ${usd(budget, 0)} daily loss budget, one HBR iron condor (max loss ${usd(icMaxLoss, 0)}) does not fit; ${int(nMini)} one-tenth-size condors, at ${usd(miniLoss, 0)} each, do.`, alt: 'Horizontal bars: the daily loss budget, the much longer maximum loss of one full-size condor, and several small one-tenth-size condors that together fit inside the budget.', fmt: 'usd0', labelWidth: 150, bars: [{ label: 'Daily loss budget', parts: [{ label: 'Budget', value: budget, tone: 'muted' }] }, { label: '1 HBR condor', parts: [{ label: 'Max loss', value: icMaxLoss, tone: 'loss' }] }, { label: `${int(nMini)} mini condors`, parts: Array.from({ length: nMini }, (_, i) => ({ value: miniLoss, tone: i % 2 ? 's3' : 'accent' })) }] }
+```
+
 
 :::practice How experienced 0DTE traders keep it survivable
 They trade only defined-risk structures, size each one so its maximum loss is a small fraction of the account, set a daily loss limit and stop trading for the day when it is hit, and avoid adding to a losing position near the close. Many trade 0DTE only on specific setups or events instead of every day. [Managing trades](#core-12) covers position sizing and loss limits in general.

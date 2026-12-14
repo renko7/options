@@ -15,6 +15,13 @@ const symP = occSymbol('ACME', '2027-01-15', 'put', 95);
 const symH = occSymbol('HBR', expiryDate(30), 'put', 4975);
 const vis = (s) => s.replace(/ /g, '·');
 const a2 = atm(2), a30 = atm(30), a121 = atm(121), a394 = atm(394);
+const md = (iso) => longDate(iso).replace(/, \d{4}$/, '');
+const famTone = (e) => (e.dte > 365 ? 's4' : isThirdFriday(e.date) ? 'accent' : 'ink');
+const famLabel = (e) => (e.dte > 365 ? 'LEAPS' : isThirdFriday(e.date) ? 'Monthly' : 'Weekly');
+const val = (dte, held) => bs.price({ S: 100, K: 100, T: Math.max(dte - held, 0.0001) / 365, r: RATE, q: ACME.q, sigma: smileIV(ACME, 100, dte / 365), type: 'call' });
+const keep = (dte, held) => val(dte, held) / val(dte, 0);
+const g = (a, b, st = 0.5) => Array.from({ length: Math.round((b - a) / st) + 1 }, (_, i) => a + i * st);
+const segs = [[0, 6, 'Root', 'padded to 6'], [6, 12, 'Expiration', 'YYMMDD'], [12, 13, 'Type', 'C or P'], [13, 21, 'Strike × 1,000', '8 digits']];
 ```
 
 Every option on a chain is pinned down by three things besides its type: the underlying, the expiration and the strike. This Lesson covers the menu of expirations and strikes you will find on a typical stock, how to choose between them at a basic level, and the standard symbol that identifies every listed contract.
@@ -27,11 +34,21 @@ Every option on a chain is pinned down by three things besides its type: the und
 
 **[[LEAPS]]** (Long-term Equity AnticiPation Securities) are long-dated options, with more than a year and up to roughly three years to run. They are traditionally listed with January expirations, though many underlyings also carry long-dated June or December series. Traders loosely call any option more than a year out a LEAPS.
 
+```figure timeline
+{ caption: `ACME's expirations by family. Five monthlies (third Fridays), one weekly on ${md(EXPIRATIONS[1].date)}, and one LEAPS in December 2027, ${EXPIRATIONS[EXPIRATIONS.length - 1].dte} days out.`, alt: 'Timeline from November 2026 to December 2027 with the seven ACME expirations labelled monthly, weekly or LEAPS.', start: TODAY, end: EXPIRATIONS[EXPIRATIONS.length - 1].date, events: EXPIRATIONS.map((e) => ({ date: e.date, label: famLabel(e), tone: famTone(e) })) }
+```
+
+
 ACME's listed expirations as of {{ longDate(TODAY) }}, with the price of the at-the-money 100 call in each:
 
 | Expiration | Days to expiration | Type | 100 call mid | Cost per day |
 |---|---|---|---|---|
 {{ expRows }}
+
+```figure line
+{ caption: `The 100 call's price against time to expiration. It rises steeply at first and then flattens: ${m(a30)} for 30 days, ${m(a121)} for 121, ${m(a394)} for 394.`, alt: 'Curve of the at-the-money 100 call mid price against days to expiration from 0 to 394, rising quickly and then flattening, with each listed expiration marked.', x: { min: 0, max: 400, fmt: 'num0', label: 'Days to expiration' }, y: { fmt: 'usd0', label: '100 call mid', zero: true }, series: [{ name: '100 call', tone: 'call', points: EXPIRATIONS.map((e) => [e.dte, atm(e.dte)]) }], dots: [{ x: 30, y: a30, label: `30 d ${m(a30)}`, tone: 'call', below: true, anchor: 'start' }, { x: 121, y: a121, label: `121 d ${m(a121)}`, tone: 'call', below: false, anchor: 'end' }, { x: 394, y: a394, label: `394 d ${m(a394)}`, tone: 'call', below: false, anchor: 'end' }] }
+```
+
 
 Notice the November 20 series. It is the November *monthly*, the third Friday, now in its final two days. On expiration week a monthly behaves exactly like a weekly; the label tells you how it was originally listed, not how much time it has.
 
@@ -41,7 +58,17 @@ The 100 call costs {{ m(a2) }} for 2 days, {{ m(a30) }} for 30 days, {{ m(a121) 
 Quadrupling the time from 30 to 121 days does not quadruple the price: it goes from {{ m(a30) }} to {{ m(a121) }}, a factor of {{ num(a121 / a30) }}. The cost per day of holding the option falls the longer you buy: about {{ usd(a30 / 30, 3) }} a day for the December option against {{ usd(a394 / 394, 3) }} a day for the LEAPS. Short-dated options are cheap in dollars and expensive per day. [What drives an option's price](#core-04) explains why value grows roughly with the square root of time.
 :::
 
+```figure compare
+{ caption: `Cost per day of holding one 100 call contract, by expiration. The 2-day option costs ${usd(a2 / 2 * 100)} a day, the December ${usd(a30 / 30 * 100)}, the LEAPS ${usd(a394 / 394 * 100)}.`, alt: 'Bar chart of the 100 call price per contract divided by days to expiration for each of the seven expirations, falling steadily from the shortest to the longest.', fmt: 'usd', axisFmt: 'usd0', series: [{ name: 'Cost per day, one contract', tone: 'call' }], groups: EXPIRATIONS.map((e) => ({ label: `${e.dte} d`, values: [atm(e.dte) / e.dte * 100] })), xLabel: 'Days to expiration' }
+```
+
+
 The choice of expiration is a trade-off you will make on every trade. Short-dated options are cheap and react sharply to the stock, but they decay fast and leave no room for being early. Long-dated options cost more up front but give a thesis time to work. Experienced directional option buyers usually give themselves more time than they think they need.
+
+```figure line
+{ caption: `How much of its value each 100 call keeps if ACME sits at $100. After 20 days the December call keeps ${pct(keep(30, 20), 0)} of its price; the 121-day call keeps ${pct(keep(121, 20), 0)}. By day 30 the December call is gone and the longer one still holds ${pct(keep(121, 30), 0)}.`, alt: 'Two curves of value remaining against days held, ACME unchanged: the 30-day call falls to zero by day 30; the 121-day call declines only gently.', x: { min: 0, max: 30, fmt: 'num0', label: 'Days held, ACME unchanged at $100' }, y: { fmt: 'pct', label: 'Share of purchase price left', zero: true }, series: [{ name: 'December (30 days)', tone: 'call', points: g(0, 30, 0.25).map((d) => [d, keep(30, d)]) }, { name: 'March (121 days)', tone: 's4', points: g(0, 30, 0.25).map((d) => [d, keep(121, d)]) }], dots: [{ x: 20, y: keep(30, 20), label: `${pct(keep(30, 20), 0)}`, tone: 'call', below: true, anchor: 'end' }, { x: 20, y: keep(121, 20), label: `${pct(keep(121, 20), 0)}`, tone: 's4', below: false, anchor: 'end' }] }
+```
+
 
 :::rule Expiration cycles (as of 2026)
 - Standard monthly equity options expire on the third Friday of the month; if that Friday is an exchange holiday, they expire on the preceding business day.
@@ -81,6 +108,11 @@ The OCC symbol is `{{ sym }}`. Written with each space shown as a dot: `{{ vis(s
 
 The strike field holds five digits of dollars and three of decimals, so it can express strikes like $102.50: `{{ symHalf.slice(13) }}`.
 :::
+
+```figure flow
+{ caption: `The 21 characters of ${vis(sym)} in four fields: root (spaces shown as dots), expiration ${sym.slice(6, 12)} for ${md(expiryDate(30))}, C for call, and ${sym.slice(13)} for a $105 strike.`, alt: `The OCC symbol split into four boxes: root ${vis(sym.slice(0, 6))}, expiration ${sym.slice(6, 12)}, type ${sym.slice(12, 13)}, strike ${sym.slice(13)}.`, steps: segs.map(([a, b, name, sub]) => ({ label: vis(sym.slice(a, b)), sub: `${name}: ${sub}`, tone: name === 'Type' ? 'call' : 'ink' })), perRow: 4 }
+```
+
 
 A few more:
 

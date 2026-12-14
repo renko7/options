@@ -35,7 +35,17 @@ Take the ACME November 20 options, the November monthly series, which expire on 
 | Overnight | The OCC processes every exercise and assigns them at random. |
 | Monday, {{ mon }} | Holders and assigned writers see the stock positions. The stock trades created by Friday's exercises settle today, one business day later (T+1). |
 
+```figure flow
+{ caption: `Expiration Friday, ${fri}, in five stages. The 4:00 p.m. close decides what is in the money; holders can still change their minds until 5:30 p.m. at the latest; writers find out on ${mon}.`, alt: 'Flowchart of expiration: trading during the day, trading ends at 4:00 p.m., holders may override until 5:30 p.m., the OCC assigns overnight, positions appear and settle on Monday.', steps: [{ label: 'During the day', sub: 'expiring options trade' }, { label: '4:00 p.m.', sub: 'trading ends; the close decides in or out of the money', tone: 'accent' }, { label: '4:00 to 5:30 p.m.', sub: 'holders may override; stock trades after hours', tone: 'warn' }, { label: 'Overnight', sub: 'OCC assigns at random' }, { label: 'Monday', sub: 'stock positions appear; settle T+1' }], perRow: 5 }
+```
+
+
 The ACME November 27 weekly expires on {{ halfDay }}, the day after Thanksgiving, when the exchanges close at 1:00 p.m. The whole timetable moves up: trading ends at 1:00 p.m. and the final exercise deadline is 2:30 p.m.
+
+```figure ladder
+{ caption: 'The holder\'s decision window is 90 minutes after option trading ends either way, but on the day after Thanksgiving the whole window moves three hours earlier: 1:00 to 2:30 p.m. instead of 4:00 to 5:30 p.m.', alt: 'A time line from noon to 6 p.m. with two shaded windows: the half-day window from 1:00 to 2:30 p.m. and the normal window from 4:00 to 5:30 p.m.', min: 12, max: 18, fmt: 'num', points: [{ x: 13, label: '1:00 half-day close', tone: 'warn', hideValue: true }, { x: 14.5, label: '2:30', tone: 'warn', hideValue: true }, { x: 16, label: '4:00 normal close', tone: 'accent', hideValue: true }, { x: 17.5, label: '5:30', tone: 'accent', hideValue: true }], zones: [{ from: 13, to: 14.5, label: 'Half day: decide', tone: 'warn' }, { from: 16, to: 17.5, label: 'Normal day: decide', tone: 'accent' }] }
+```
+
 
 ## Exercise by exception
 
@@ -49,11 +59,21 @@ You do not have to do anything to exercise an in-the-money option at expiration.
 
 So the default outcome is easy to predict: in the money by a penny or more, it becomes stock; otherwise, nothing. The two dangers are the cases where the default is not what you want.
 
+```figure ladder
+{ caption: 'For an expiring 100 call, the default turns on one cent of the closing price: at $100.00 or below it expires, at $100.01 or above it becomes 100 shares. For a 100 put the zones swap.', alt: 'A price line from $99.95 to $100.05 with the 100 strike marked: below and at the strike the call expires, from one cent above it is exercised automatically.', min: 99.95, max: 100.05, fmt: 'usd', points: [{ x: 100, label: 'Strike', tone: 'ink' }, { x: 100.01, label: 'Auto-exercise from', tone: 'call' }], zones: [{ from: 99.95, to: 100.005, label: 'Call expires', tone: 'neutral' }, { from: 100.005, to: 100.05, label: 'Call exercised automatically', tone: 'call' }] }
+```
+
+
 :::example The penny-in-the-money long call
 You hold one ACME November 20 100 call and forget about it. ACME closes Friday at $100.01. The call is in the money by a penny, so it is exercised automatically: on Monday you own 100 ACME shares and owe {{ usd(pennyCost) }}.
 
 If that is not what you want, you had three better choices: sell the call before 4:00 p.m., submit a do-not-exercise instruction before your broker's cut-off, or make sure you have the cash or margin to own the shares. If you have neither the funds nor an instruction on file, many brokers will sell the call for you before the close, or exercise it and then liquidate the shares on Monday, at prices you do not control.
 :::
+
+```figure exchange
+{ caption: `One cent in the money at Friday's close is enough: with no instruction on file, the forgotten November 20 100 call turns into 100 shares and a ${usd(pennyCost, 0)} bill on ${mon}.`, alt: `Exchange diagram. Friday at $100.01 the call is exercised automatically; on Monday you pay ${usd(pennyCost, 0)} and receive 100 ACME shares from the assigned writer.`, left: 'You', right: 'Writer', rows: [{ label: 'Call', tone: 'call', stages: [{ title: 'Friday close $100.01', flows: [{ dir: 'right', label: 'auto-exercised', kind: 'option' }] }, { title: `Monday`, flows: [{ dir: 'right', label: `${usd(pennyCost, 0)} cash`, kind: 'cash' }, { dir: 'left', label: '100 ACME shares', kind: 'shares' }] }] }] }
+```
+
 
 ## After-hours moves
 
@@ -66,6 +86,15 @@ Before your broker's cut-off you submit an instruction to exercise. You sell 100
 
 Somewhere a writer of that put, who saw it expire out of the money at the close, wakes up on Monday long 100 shares bought at $100, in a stock now trading at $97.
 :::
+
+```figure line
+{ caption: 'Option trading stops at 4:00 p.m. with ACME at $100.10 and the 100 put out of the money. The 4:45 p.m. news drops ACME to $97 while the holder can still exercise until the 5:30 p.m. deadline; the writer can do nothing.', alt: 'ACME price against minutes from the 4 p.m. close: flat just above the $100 strike until the close, then falling to $97 after hours, before the 5:30 p.m. deadline.', x: { min: -60, max: 100, fmt: 'num0', label: 'Minutes after the 4:00 p.m. close' }, y: { fmt: 'usd', label: 'ACME price', min: 96, max: 101 }, series: [{ name: 'ACME price', tone: 'ink', points: [[-60, 100.1], [0, 100.1], [45, 97], [100, 97]] }, { name: 'Put strike $100', tone: 'put', dash: true, points: [[-60, 100], [100, 100]] }], marks: [{ x: 0, label: '4:00 options stop' }, { x: 45, label: '4:45 news' }, { x: 90, label: '5:30 deadline' }] }
+```
+
+```figure exchange
+{ caption: `The holder exercises after hours and sells 100 shares at $100; the writer who thought the put had expired buys them, and on Monday they are worth $97: ${usd(putAH, 0)} moves from writer to holder.`, alt: 'Exchange diagram. After hours: the put holder delivers 100 shares and the writer pays $10,000. Monday at $97: the writer is down $300.', left: 'Holder', right: 'Writer', rows: [{ label: 'Put', tone: 'put', stages: [{ title: 'Exercised after hours', flows: [{ dir: 'right', label: '100 ACME shares', kind: 'shares' }, { dir: 'left', label: '$10,000 cash', kind: 'cash' }] }, { title: 'Monday, ACME $97', flows: [], note: `writer down ${usd(putAH, 0)}` }] }] }
+```
+
 
 The holder's choice is free; the writer's risk is real. That asymmetry is the reason short options near the money should not be left to expire.
 
@@ -83,6 +112,11 @@ Suppose you do nothing and are assigned. If ACME opens Monday at $103, buying ba
 
 The clean solution is to buy the call back before 4:00 p.m. With ACME at the strike in the final minutes, the call's remaining value is a few cents; paying it removes the uncertainty.
 :::
+
+```figure compare
+{ caption: `Pinned at $100.03, you cannot know your Monday position, and each guess swings the result: assigned and ACME opens at $103, ${signedUsd(pinUp, 0)}; assigned and it opens at $97, ${signedUsd(pinDown, 0)}; covered with shares but not assigned, then $97, ${signedUsd(unwanted, 0)}. Buying the call back before 4:00 p.m. costs a few cents.`, alt: 'Three bars of Monday P&L for the pinned short call: a loss if assigned and ACME opens higher, a gain if assigned and it opens lower, and a loss if you covered but were not assigned and it opens lower.', series: [{ name: 'Monday P&L, per contract', tone: 'call' }], groups: [{ label: 'Assigned, opens $103', values: [pinUp] }, { label: 'Assigned, opens $97', values: [pinDown] }, { label: 'Not assigned, bought shares, $97', values: [unwanted] }] }
+```
+
 
 Market makers with large positions at a strike carry pin risk on thousands of contracts, which is why trading near heavily traded strikes can get busy in the final hour of expiration day.
 

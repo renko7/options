@@ -16,6 +16,10 @@ const drop3 = payoff.pnlAt(legs, 97, 0, env);
 const deepPut = bs.greeks({ S: 100, K: 160, T: 1, r: RATE, q: 0, sigma: 0.30, type: 'put' });
 const thetaPct2 = -row(2, 100).call.theta / row(2, 100).call.theo;
 const thetaPct121 = -row(121, 100).call.theta / row(121, 100).call.theo;
+const days30 = Array.from({ length: 30 }, (_, i) => i);
+const kG3 = Array.from({ length: 81 }, (_, i) => 85 + i * 0.375);
+const thK = (K, d) => bs.greeks({ S: 100, K, T: d / 365, r: RATE, q: ACME.q, sigma: smileIV(ACME, K, d / 365), type: 'call' }).theta;
+const wkTheta = c100.theta * 100;
 ```
 
 [[Theta]] is the change in an option's price when one day passes and nothing else changes: same stock price, same volatility, same rate. It is the Greek version of [[time decay]], which [Time value and decay](#core-04-time-value) introduced. Theta is negative for almost every option you own, because time value only shrinks, and positive for almost every option you have sold.
@@ -26,6 +30,11 @@ This Course, like most brokers, quotes theta in dollars per share per **calendar
 
 The two differ slightly because theta also contains carry. A call holder will pay the strike at expiration; as that payment gets closer its present value rises, so the call loses a little extra each day. A put holder will *receive* the strike, which works the other way and offsets part of the decay. Dividends push slightly in the opposite direction to rates. For short-dated options the carry part is small. For a deep in-the-money put it can win: a one-year 160-strike put on a stock with no dividend, with the stock at $100, has a *positive* theta of {{ usd(deepPut.theta, 4) }} as a European option, because the strike it will collect gets closer every day. (American puts that deep are usually exercised instead, see [Exercise, assignment and expiration](#core-07).)
 
+```figure compare
+{ caption: `Theta per contract per day. The December 100 call loses ${usd(-c100.theta * 100)} a day and the put a little less, ${usd(-p100.theta * 100)}, because carry works in the put's favour. For the deep in-the-money one-year European 160 put, carry wins outright: theta is ${signedUsd(deepPut.theta * 100)} a day.`, alt: 'Bar chart of theta per contract: the December 100 call and put both negative, the call slightly more so, and a one-year deep in-the-money European put slightly positive.', fmt: 'usd', axisFmt: 'usd0', series: [{ name: 'Theta per contract per day', tone: 'accent' }], groups: [{ label: 'December 100 call', values: [c100.theta * 100] }, { label: 'December 100 put', values: [p100.theta * 100] }, { label: '1-year 160 put (European)', values: [deepPut.theta * 100] }] }
+```
+
+
 :::example Selling five puts and waiting a week
 You sell 5 ACME December 100 puts at {{ usd(p100.theo) }} each. Your position theta is the per-share theta times −5 contracts times 100: {{ signedUsd(pg.theta) }} a day. That is what you expect to earn per day if ACME and its volatility do not move.
 
@@ -33,6 +42,11 @@ A week later ACME is still at $100 and nothing else has changed. The puts have 2
 
 The same position has a delta of {{ signed(pg.delta, 0) }} shares and a gamma of {{ num(pg.gamma, 1) }}. Theta is what you are paid for carrying that risk, not a separate gift.
 :::
+
+```figure line
+{ caption: `The five short puts with ACME parked at $100, day by day. The profit curve bends upward, ahead of the straight ${usd(pg.theta)}-a-day line: ${usd(wk)} after 7 days, then faster as expiration nears.`, alt: 'Line chart of the short put position P&L against days passed, curving upward above a dashed straight line of constant theta.', x: { min: 0, max: 30, fmt: 'num0', label: 'Days since the sale (ACME unchanged)' }, y: { fmt: 'usd0', label: 'P&L, five contracts', zero: true }, series: [{ name: 'Short 5 puts', tone: 'gain', points: days30.concat([30]).map((d) => [d, payoff.pnlAt(legs, 100, d, env)]) }, { name: `Today's theta × days`, tone: 'ink', dash: true, points: [[0, 0], [30, 30 * pg.theta]] }], dots: [{ x: 7, y: wk, label: `Day 7: ${signedUsd(wk, 0)}`, anchor: 'start', below: true }] }
+```
+
 
 ## Theta accelerates into expiration
 
@@ -44,11 +58,21 @@ Here are the at-the-money 100 call's price and theta at each expiration, from th
 
 The dollar decay per day rises steadily as expiration approaches, and the percentage rises much faster. With 121 days left the call loses {{ pct(thetaPct121, 1) }} of its value a day; with 2 days left it loses {{ pct(thetaPct2, 0) }} a day. This is the square-root-of-time curve from Module 4 measured one day at a time.
 
+```figure compare
+{ caption: `The at-the-money call's daily theta as a share of its price: ${pct(thetaPct121, 1)} a day with 121 days left, ${pct(-row(30, 100).call.theta / row(30, 100).call.theo, 1)} at 30 days, ${pct(thetaPct2, 0)} with 2 days left.`, alt: 'Bar chart of theta as a percentage of price for the at-the-money call at 121, 58, 30, 9 and 2 days, rising sharply at the end.', fmt: 'pct1', axisFmt: 'pct', series: [{ name: 'Daily decay as % of price', tone: 'loss' }], groups: dtes.map((d) => ({ label: `${d} days`, values: [-row(d, 100).call.theta / row(d, 100).call.theo] })) }
+```
+
+
 Away from the money the picture is different. Here is theta for an in-the-money, an at-the-money and an out-of-the-money call:
 
 | Days left | 90 call | 100 call | 110 call |
 |---|---|---|---|
 {{ dtes.map((d) => `| ${d} | ${usd(row(d, 90).call.theta, 4)} | ${usd(row(d, 100).call.theta, 4)} | ${usd(row(d, 110).call.theta, 4)} |`).join('\n') }}
+
+```figure line
+{ caption: `Theta across strikes at three expirations. With 30 days left it is a broad, shallow dip; with 2 days left it is a deep spike at the 100 strike (${usd(row(2, 100).call.theta)} a day), while the 90 and 110 calls barely decay at all.`, alt: 'Three curves of call theta against strike: a shallow dip at 30 days, deeper at 9 days, and a sharp narrow spike at the 100 strike at 2 days.', x: { min: 85, max: 115, fmt: 'strike', label: 'Strike (ACME at $100)' }, y: { fmt: 'usd', label: 'Theta per share per day' }, series: [{ name: '30 days', tone: 'call', points: kG3.map((k) => [k, thK(k, 30)]) }, { name: '9 days', tone: 's3', points: kG3.map((k) => [k, thK(k, 9)]) }, { name: '2 days', tone: 'loss', points: kG3.map((k) => [k, thK(k, 2)]) }] }
+```
+
 
 The at-the-money option's theta keeps climbing to the end. The in-the-money and out-of-the-money options' thetas peak and then *shrink*, because in the last days they have little time value left to lose: the 110 call is nearly worthless and the 90 call is nearly pure intrinsic value. So "theta accelerates near expiration" is true at the money and false away from it. The further an option is from the money, the earlier its theta peaks: weeks or even months before expiration.
 
@@ -65,6 +89,11 @@ Mostly, no, at least not for free. Traders know the weekend is coming, and optio
 - Many professional models measure time in **trading days**, or give weekend days and holidays a small weight, so the decay is spread across the trading days instead of landing on Monday.
 - Market makers lower their quoted volatility through Friday, which lowers prices the same way time decay would. By Friday's close, most of the weekend's decay is already in the price.
 
+```figure compare
+{ caption: `One week of decay on a December 100 call contract, ${usd(-wkTheta * 7)} in total, assigned two ways. A calendar-day model books three days of it on Monday; a trading-day model spreads the same total evenly, ${usd(-wkTheta * 7 / 5)} a session.`, alt: 'Grouped bar chart of daily decay from Tuesday to Monday: the calendar-day model has a large Monday bar, the trading-day model equal bars each day.', fmt: 'usd', axisFmt: 'usd0', series: [{ name: 'Calendar-day model', tone: 'muted' }, { name: 'Trading-day model', tone: 'accent' }], groups: ['Tue', 'Wed', 'Thu', 'Fri', 'Mon'].map((d) => ({ label: d, values: [d === 'Mon' ? -wkTheta * 3 : -wkTheta, -wkTheta * 7 / 5] })) }
+```
+
+
 So selling an option at Friday's close and buying it back on Monday's open does not, on average, capture three days of theta, and it leaves you exposed to weekend news with the market shut. The theta on your screen is a useful measure of daily cost. Expect the decay to show up spread across the week, not on a calendar.
 
 :::practice How professionals use theta
@@ -74,6 +103,11 @@ Traders look at the theta of their whole book each morning: it is the cost (or i
 :::warning Theta is not income
 A short option position with positive theta "earns" that amount only on days when nothing else happens. One ordinary move can cost a week of theta. The five short puts above collect {{ usd(pg.theta) }} a day; a sudden $3 drop in ACME would cost {{ usd(-drop3) }}, about {{ num(-drop3 / pg.theta, 0) }} days of theta.
 :::
+
+```figure compare
+{ caption: `The five short puts' daily income next to one ordinary move: ${signedUsd(pg.theta)} for a quiet day, ${signedUsd(drop3)} if ACME drops $3, about ${num(-drop3 / pg.theta, 0)} days of theta.`, alt: 'Bar chart: a small positive bar for one day of theta and a much larger negative bar for a $3 drop in ACME.', fmt: 'signed', axisFmt: 'usd0', series: [{ name: 'Short 5 December 100 puts', tone: 'accent' }], groups: [{ label: 'One quiet day', values: [pg.theta] }, { label: 'ACME drops $3', values: [drop3] }] }
+```
+
 
 :::key
 Theta is the change in an option's price per calendar day with everything else fixed: negative for long options, positive for short ones. At-the-money theta grows steadily into expiration and as a share of price it explodes; away-from-the-money theta peaks earlier, the earlier the further from the money. Weekend decay is mostly priced in before Monday, so it is not a free three days.

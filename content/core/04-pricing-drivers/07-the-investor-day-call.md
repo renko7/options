@@ -19,11 +19,19 @@ const janNow = Number(bs.price({ S: 103, K: 100, T: 44 / 365, r: RATE, q: ACME.q
 const janGain = (janNow - jan100) * 200;
 const holdExp = payoff.pnlAtExpiry(C, 103);
 const be = payoff.breakevens(C)[0];
+const jv = (S, d, v) => bs.price({ S, K: 100, T: d / 365, r: RATE, q: ACME.q, sigma: v, type: 'call' });
+const jv0 = jv(100, 58, 0.30), jv1 = jv(103, 58, 0.30), jv2 = jv(103, 44, 0.30);
+const attr = { entry: (jv0 - jan100) * 200, stock: (jv1 - jv0) * 200, time: (jv2 - jv1) * 200, vol: (janNow - jv2) * 200 };
 ```
 
 This Scenario Exercise uses every input from the Module: the stock price, time, volatility, and the link between calls and puts.
 
 One simplification: the January options contain ACME's earnings report on January 12, so in a real market their implied volatility would carry an event premium above the 30% used here ([Earnings and the volatility crush](#core-06-earnings-and-the-crush) explains it).
+
+```figure timeline
+{ caption: 'The calendar of the trade: you decide today, the investor day falls 13 days later, your second decision comes the day after it, and the December and January expirations sit on either side of the January 12 earnings report.', alt: 'Timeline from November 18 to January 15 with the investor day, the decision day, the December expiration, the earnings report and the January expiration marked.', start: TODAY, end: expiryDate(58), events: [{ date: TODAY, label: 'Decision 1' }, { date: '2026-12-01', label: 'Investor day', tone: 's4' }, { date: '2026-12-02', label: 'Decision 2', tone: 'accent' }, { date: expiryDate(30), label: 'December expiry', tone: 'call' }, { date: ACME_EARNINGS, label: 'Earnings', tone: 'warn' }, { date: expiryDate(58), label: 'January expiry', tone: 'call' }] }
+```
+
 
 ```scenario
 setup: >-
@@ -77,6 +85,11 @@ steps:
           The catalyst is behind you, so this is a new trade without the reason that justified the first one. It doubles your exposure to time decay and to a further fall in volatility, and takes your total risk above the $1,000 you set.
 wrap: >-
   You were right about direction and still made little, because an option's price has six inputs and three of them moved: the stock rose, two weeks passed and implied volatility fell once the event was behind it. Choosing a longer expiration protected you against the timing, because time value decays slowly far from expiration and fast near it. Put-call parity showed that "cheap" call-plus-short-put structures are really stock, with stock's risk. Next, [The Greeks in practice](#core-05) gives each of these effects a number you can read off a screen before you trade.
+
+```
+
+```figure compare
+{ withTool: true, caption: `Where the January calls' result came from, for the pair: ACME's $3 rise added ${usd(attr.stock, 0)}, but 14 days of decay took ${usd(-attr.time, 0)} and the 3-point volatility drop ${usd(-attr.vol, 0)}; buying at the ask cost another ${usd(-attr.entry, 0)}. Net: ${signedUsd(janGain, 0)}.`, alt: 'Bar chart attributing the P&L of two January 100 calls: a large gain from the stock, losses from time decay, the volatility drop and the entry price, and a small net gain.', fmt: 'signed', axisFmt: 'usd0', series: [{ name: 'Two January 100 calls, Nov 18 to Dec 2', tone: 'call' }], groups: [{ label: 'Paid the ask', values: [attr.entry] }, { label: 'ACME +$3', values: [attr.stock] }, { label: '14 days pass', values: [attr.time] }, { label: 'Vol 30% → 27%', values: [attr.vol] }, { label: 'Net', values: [janGain] }] }
 ```
 
 ```tool position-builder

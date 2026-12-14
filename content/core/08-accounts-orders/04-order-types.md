@@ -17,6 +17,9 @@ const saved = (c100.ask - c100.mid) * 100 * n;
 const step = Number((c100.mid + 0.05).toFixed(2));
 const credit = row(95).put.bid - row(90).put.ask;
 const target = Math.floor((credit / 2) * 100) / 100;
+// Figures
+const overPct = (o) => (o.ask - o.mid) / o.mid;
+const width = 5;
 ```
 
 When you trade stock in a large company, the bid and ask are usually a penny apart and a market order costs you almost nothing extra. Options are different. Each stock has hundreds of option series, liquidity is spread across them, and the quotes are wider, sometimes much wider. The order type you choose decides how much of that spread you pay. This Lesson covers the basic order types and how professionals use them on options.
@@ -32,6 +35,11 @@ Further from the money it gets worse. The December 120 call is quoted {{ usd(c12
 
 Deep in-the-money options can have spreads of a dollar or more. The ACME November 20 70 call, two days from expiration, is quoted {{ usd(c70.bid) }} bid, {{ usd(c70.ask) }} ask. A market buy pays {{ usd(overMid70) }} per contract more than the mid.
 :::
+
+```figure compare
+{ caption: `What a market buy pays above the mid, as a share of the option's value: ${pct(overPct(c100), 1)} for the December 100 call, ${pct(overPct(c120), 1)} for the far December 120 call. The deep November 70 call looks cheap at ${pct(overPct(c70), 1)}, but that is ${usd(overMid70, 0)} per contract.`, alt: 'Bars of the percentage paid above the mid by a market buy: small for the at-the-money December 100 call and the deep in-the-money November 70 call, very large for the December 120 call.', fmt: 'pct1', axisFmt: 'pct', series: [{ name: 'Market buy, above mid', tone: 'loss' }], groups: [{ label: 'Dec 100 call', values: [overPct(c100)] }, { label: 'Dec 120 call', values: [overPct(c120)] }, { label: 'Nov 20 70 call', values: [overPct(c70)] }] }
+```
+
 
 The displayed quote is also only valid for its displayed size and only at that instant. In a fast market, at the open, around news, or in thin series, quotes move or widen while your order travels, and a market order accepts whatever it meets. Some brokers convert option market orders into limit orders with a protective price band, but you should not rely on that.
 
@@ -55,11 +63,21 @@ You want to buy {{ int(n) }} ACME December 100 calls, quoted {{ usd(c100.bid) }}
 If the first order fills at the mid, you have saved {{ usd(saved) }} against a market order on {{ int(n) }} contracts. Market makers often fill orders at or near the mid in liquid series, because the quoted spread is the most they want to earn, not the least.
 :::
 
+```figure ladder
+{ caption: `Working the order inside the December 100 call's quote: start at the ${usd(c100.mid)} mid, step to ${usd(step)}, and stop at the ${usd(c100.ask)} ask. A fill at the mid saves ${usd(saved, 0)} on ${int(n)} contracts.`, alt: 'A price line from the bid to the ask of the December 100 call with the mid, the second limit price and the ask marked, and the zone where the order is worked shaded.', min: c100.bid - 0.05, max: c100.ask + 0.05, fmt: 'usd', points: [{ x: c100.bid, label: 'Bid', tone: 'muted' }, { x: c100.mid, label: '1. Mid', tone: 'accent' }, { x: step, label: '2.', tone: 'accent' }, { x: c100.ask, label: 'Ask: your limit', tone: 'call' }], zones: [{ from: c100.mid, to: c100.ask, label: 'Where you work the order', tone: 'accent' }] }
+```
+
+
 A partial fill is normal: you might buy 6 of 10 at your price. Decide whether you want the rest at a worse price or are content with 6. If the underlying moves while you wait, re-think the price; the mid you started from has moved too.
 
 :::rule Minimum price increments for options (as of 2026)
 Exchanges set the price increments in which options can be quoted. Option classes in the Penny Interval Program quote in $0.01 increments below $3.00 and $0.05 at $3.00 and above, and a few of the most active ETF classes quote in $0.01 at every price. Classes outside the program quote in $0.05 below $3.00 and $0.10 at $3.00 and above. Your limit price must respect the increment or the order is rejected or rounded.
 :::
+
+```figure line
+{ caption: 'Price increments step up at $3.00. In the Penny Interval Program a limit can be set in $0.01 steps below $3.00 and $0.05 above; outside it, $0.05 below and $0.10 above.', alt: 'Two step lines of the minimum price increment against the option price: the Penny Program at one cent then five cents, other classes at five cents then ten cents, both stepping up at $3.00.', x: { min: 0, max: 6, fmt: 'usd', label: 'Option price' }, y: { fmt: 'usd', label: 'Minimum increment', min: 0, max: 0.12 }, series: [{ name: 'Penny Interval Program', tone: 'call', points: [[0, 0.01], [2.999, 0.01], [3, 0.05], [6, 0.05]] }, { name: 'Other classes', tone: 's3', dash: true, points: [[0, 0.05], [2.999, 0.05], [3, 0.10], [6, 0.10]] }], marks: [{ x: 3, label: '$3.00' }] }
+```
+
 
 ## Stop and stop-limit orders
 
@@ -75,9 +93,19 @@ Stops are popular on stock to cap a loss. On options they are much less reliable
 You own an ACME December 100 call bought at {{ usd(c100.mid) }} and place a sell stop at $2.50. One morning at the open, with ACME unchanged, the quote briefly shows $2.40 bid, $3.80 ask while market makers update their quotes. If your broker triggers sell stops on the bid, the stop fires and sells at $2.40, more than a dollar below the option's fair value, and the quote returns to normal a minute later.
 :::
 
+```figure line
+{ caption: `The stop fires on a quote, not on a change in value. ACME is unchanged and the call is worth about ${usd(c100.mid)}, but for a minute at the open the bid drops to $2.40, under the $2.50 stop, and the call is sold there.`, alt: 'The December 100 call bid and ask over the first minutes of trading: the bid dips briefly below the $2.50 stop level at the open and recovers, with the stop fill marked.', x: { min: -3, max: 6, fmt: 'num0', label: 'Minutes from the open' }, y: { fmt: 'usd', label: 'Option quote', min: 2, max: 4.2 }, series: [{ name: 'Ask', tone: 's3', points: [[-3, c100.ask], [0, c100.ask], [0.2, 3.8], [1.2, 3.8], [1.6, c100.ask], [6, c100.ask]] }, { name: 'Bid', tone: 'call', points: [[-3, c100.bid], [0, c100.bid], [0.2, 2.4], [1.2, 2.4], [1.6, c100.bid], [6, c100.bid]] }, { name: 'Sell stop $2.50', tone: 'loss', dash: true, points: [[-3, 2.5], [6, 2.5]] }], dots: [{ x: 0.2, y: 2.4, label: 'Stop sells at $2.40', tone: 'loss', below: true, anchor: 'start' }] }
+```
+
+
 :::practice How professionals set exits on options
 Traders usually base exits on the *underlying*, not the option's quote: "close the call if ACME trades below $96". Many brokers offer conditional orders that send an option order when the stock reaches a price; otherwise traders set an alert and act manually with a limit order. Either way the trigger is the stock's price, which is liquid and hard to push around, and the execution is a limit order.
 :::
+
+```figure flow
+{ caption: 'The professional version of a stop: the trigger is the stock, which is liquid and hard to push around, and the exit is a limit order on the option.', alt: 'Flowchart: ACME trades below $96, which triggers a conditional order or an alert, which sends a limit order to sell the call.', steps: [{ label: 'ACME trades below $96', sub: 'the trigger is the stock', tone: 'accent' }, { label: 'Conditional order or alert' }, { label: 'Limit order to sell the call', sub: 'price you choose', tone: 'call' }], edges: ['triggers', 'sends'], perRow: 3 }
+```
+
 
 ## Time in force: day and good-til-canceled
 
@@ -86,7 +114,17 @@ Every order also has a duration.
 - A **day order** expires at the end of today's session if not filled. This is the default at most brokers.
 - A [[good-til-canceled order]] (GTC) stays working across days until it fills, you cancel it, or the broker's maximum duration passes (brokers set limits such as 60, 90 or 180 days). It also ends when the option expires.
 
+```figure timeline
+{ caption: `A day order placed on ${longDate(TODAY)} dies at that day's close. A GTC order on a December option keeps working until it fills, you cancel it, or the option expires on ${longDate(expiryDate(30))}, unless the broker's maximum duration ends it first.`, alt: 'Timeline from today to the December expiration: a day order ends today; a good-til-canceled order spans the whole period up to expiration.', start: TODAY, end: expiryDate(30), events: [{ date: TODAY, label: 'Day order ends at the close', tone: 'muted' }, { date: expiryDate(30), label: 'Option expires: GTC ends', tone: 'call' }], spans: [{ from: TODAY, to: expiryDate(30), label: 'GTC order keeps working' }] }
+```
+
+
 GTC orders are useful for profit targets: after selling the December 95/90 put spread for {{ usd(credit) }}, you might leave a GTC order to buy it back at {{ usd(target) }}, about half the credit. But they are easy to forget. A GTC buy order placed weeks ago can fill after news has changed the situation completely. Review open orders regularly, and especially after any earnings announcement or large move. Most options trade only during the regular session; orders entered outside it wait for the open.
+
+```figure ladder
+{ caption: `A GTC profit target on the 95/90 put spread sold for ${usd(credit)}: buying it back at ${usd(target)} keeps ${usd((credit - target) * 100, 0)} of the ${usd(credit * 100, 0)} credit. The spread can cost up to its $5.00 width to buy back.`, alt: 'A price line for buying back the put spread from $0 to its $5 width, with the GTC target and the original credit marked; below the credit the buyback is a profit, above it a loss.', min: -0.6, max: width, fmt: 'usd', points: [{ x: target, label: 'GTC target', tone: 'gain' }, { x: credit, label: 'Credit received', tone: 'ink' }], zones: [{ from: 0, to: credit, label: 'Profit', tone: 'gain' }, { from: credit, to: width, label: 'Loss', tone: 'loss' }] }
+```
+
 
 Use the chain below to compare spreads across strikes: the at-the-money options have the tightest quotes in dollars, and the far out-of-the-money ones have the widest relative to their value.
 

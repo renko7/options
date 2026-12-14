@@ -17,6 +17,8 @@ const loss2 = 2 * (p95later - p95bid) * 100;
 const eqLater = startEq - loss2;
 const req2later = 2 * 100 * Math.max(p95later + 0.2 * 90, p95later + 9.5);
 const call = req2later - eqLater;
+// Figures
+const worst2 = 2 * (95 - p95bid) * 100;
 ```
 
 Your broker's screen shows a number called [[buying power]]. New option traders often treat it as "how much I can trade". It is more specific than that, and it behaves differently for options than for stock. This Lesson explains what the number means, how a margin call arises when a position moves against you, and the rules on day trading, which changed in 2026.
@@ -40,7 +42,17 @@ Now you sell two naked ACME December 95 puts at {{ usd(p95bid) }}. Each requires
 The order ticket's preview shows this before you send. Brokers' exact calculations differ (house requirements, how premium is credited), so treat the ticket's number as the real one.
 :::
 
+```figure compare
+{ caption: `The same ${usd(cash, 0)} of cash buys ${usd(stockBP, 0)} of stock but only ${usd(cash, 0)} of options; selling two naked December 95 puts then uses about ${usd(cash - optBPafter, 0)}, leaving ${usd(optBPafter, 0)}.`, alt: 'Three bars: stock buying power, option buying power, and option buying power after selling two puts.', fmt: 'usd0', series: [{ name: 'Buying power', tone: 'accent' }], groups: [{ label: 'Stock', values: [stockBP] }, { label: 'Options', values: [cash] }, { label: 'Options, after two short puts', values: [optBPafter] }] }
+```
+
+
 The danger is reading buying power as safety. Option buying power after the two puts is still about {{ usd(optBPafter) }}, so the ticket would let you sell several more. The number tells you what the broker will *permit* today, not what you can *afford to lose*. Sizing is covered in [Managing trades](#core-12).
+
+```figure compare
+{ caption: `Buying power is permission, not safety. After the two puts the ticket still shows about ${usd(optBPafter, 0)} available, but if ACME went to zero the puts would cost ${usd(worst2, 0)}, nearly twice the ${usd(cash, 0)} in the account.`, alt: 'Three bars: the account equity, the buying power left after two short puts, and the much larger worst-case loss on the puts.', fmt: 'usd0', series: [{ name: 'Two naked December 95 puts', tone: 'put' }], groups: [{ label: 'Account equity', values: [cash] }, { label: 'Buying power left', values: [optBPafter] }, { label: 'Worst-case loss', values: [worst2] }] }
+```
+
 
 ## How a margin call happens
 
@@ -59,6 +71,11 @@ Start with {{ usd(startEq) }} of equity and two naked ACME December 95 puts sold
 You can deposit cash, close one or both puts, or let the broker close positions for you. Closing the puts at {{ usd(p95later) }} locks in the {{ usd(loss2) }} loss. If ACME keeps falling before you act, the shortfall grows; if the broker acts first, it chooses what to sell and at what price.
 :::
 
+```figure compare
+{ caption: `How the call arises: equity falls from ${usd(startEq, 0)} to ${usd(eqLater, 0)} while the requirement rises from ${usd(req1 * 2, 0)} to ${usd(req2later, 0)}, a shortfall of ${usd(call, 0)}.`, alt: 'Grouped bars of equity and requirement when the puts are sold and after ACME falls to $90; equity drops below the rising requirement.', fmt: 'usd0', series: [{ name: 'Equity', tone: 'accent' }, { name: 'Requirement', tone: 'warn' }], groups: [{ label: 'When sold, ACME $100', values: [startEq, req1 * 2] }, { label: 'ACME $90', values: [eqLater, req2later] }] }
+```
+
+
 The position builder shows the two puts. Move ACME down and Days passed forward and watch the loss grow; the margin requirement grows alongside it.
 
 ```tool position-builder
@@ -73,6 +90,11 @@ Brokers liquidate when your account is under water, which is when the stock has 
 
 A day trade is opening and closing the same position on the same day in a margin account: buying an ACME call at 10:00 and selling it at 14:00, for example. For more than twenty years US margin accounts were governed by the pattern-day-trader rule. In 2026 FINRA replaced it, but brokers are allowed to phase in the new rule, so you may still meet the old one.
 
+```figure timeline
+{ caption: `The changeover: approved April 14, 2026 and effective June 4, 2026, with brokers free to phase it in until October 20, 2027. On the Course's today, ${longDate(TODAY)}, your broker may be on either rule.`, alt: 'Timeline from April 2026 to October 2027: SEC approval, the effective date, today, and the end of the phase-in, with the phase-in period bracketed.', start: '2026-04-01', end: '2027-11-15', events: [{ date: '2026-04-14', label: 'SEC approves' }, { date: '2026-06-04', label: 'Effective', tone: 'accent' }, { date: '2027-10-20', label: 'Phase-in ends', tone: 'call' }, { date: TODAY, label: 'Course today', tone: 'warn' }], spans: [{ from: '2026-06-04', to: '2027-10-20', label: 'Old or new rule, depending on the broker' }] }
+```
+
+
 :::rule The pattern-day-trader rule and its replacement (as of 2026)
 **The old rule (FINRA Rule 4210 day-trading provisions).** A customer who made four or more day trades within five business days in a margin account (where those were more than 6% of the account's trades in the period) was designated a [[pattern day trader]]. A pattern day trader needed at least $25,000 of equity in the account on any day they day traded; below that, day trading was blocked until equity was restored, and unmet day-trading margin calls led to restrictions.
 
@@ -85,6 +107,11 @@ A day trade is opening and closing the same position on the same day in a margin
 
 **Timing.** The amendments took effect on June 4, 2026, but brokers may phase in implementation until October 20, 2027. Until your broker switches over, it may still apply the old pattern-day-trader rule. Ask your broker which regime applies to your account, and check its own house rules, which can be stricter than either.
 :::
+
+```figure flow
+{ caption: 'Under the new rule an intraday deficit is a debt to be met promptly, not a strike against a day-trade count. Only a practice of leaving deficits unmet past the fifth business day brings the 90-day freeze.', alt: 'Flowchart: a trade creates an intraday margin deficit; you meet it promptly by deposit or by reducing positions; if you habitually leave deficits unmet past day five, the account is frozen for 90 days against new shorts and borrowing.', steps: [{ label: 'Trade creates a deficit', sub: 'required margin above equity, even briefly' }, { label: 'Meet it promptly', sub: 'deposit, or trades that add cushion', tone: 'accent' }, { label: 'Habitually unmet past day 5', sub: 'small deficits excepted', tone: 'warn' }, { label: '90-day freeze', sub: 'no new shorts or borrowing; closing allowed', tone: 'loss' }], edges: ['', 'if not', ''] }
+```
+
 
 Two consequences matter for option traders:
 

@@ -46,11 +46,21 @@ On {{ longDate(TODAY) }} you buy {{ int(nPut) }} ACME January 95 puts at {{ usd(
 You have a short-term capital loss of **{{ usd(expLoss) }}**, dated {{ longDate(expiryDate(58)) }}, so it belongs on your **2027** return, even though you paid the premium in 2026. If you want the loss in 2026, you have to sell the puts no later than December 31 (the trade date is what counts), for whatever small amount they still fetch.
 :::
 
+```figure timeline
+{ caption: `The puts are paid for in 2026 but expire on ${longDate(expiryDate(58))}, so the ${usd(expLoss)} loss lands in 2027. To take it in 2026, sell by the December 31 trade date.`, alt: 'Timeline from November 18, 2026 to January 15, 2027, split into the 2026 and 2027 tax years: buy the puts, the last trade date of 2026, and the expiration that dates the loss in 2027.', start: TODAY, end: expiryDate(58), events: [{ date: TODAY, label: 'Buy the puts', tone: 'put' }, { date: '2026-12-31', label: 'Last day to sell for a 2026 loss', tone: 'warn' }, { date: expiryDate(58), label: 'Expire: loss dated here', tone: 'loss' }], spans: [{ from: TODAY, to: '2026-12-31', label: '2026 tax year' }, { from: '2027-01-01', to: expiryDate(58), label: '2027' }] }
+```
+
+
 ## Exercising a call
 
 :::rule Exercising a call (as of 2026)
 If you exercise a call, add its cost to the basis of the stock you buy. Exercise itself produces no gain or loss. Your holding period for the stock begins the day after you exercise; the time you held the call does not count.
 :::
+
+```figure exchange
+{ caption: `Exercising a call moves the premium into the stock: using the example below, the ${usd(callAsk * 100)} premium and the $9,500 strike together make a basis of ${usd(callBasis)} a share. Nothing is taxed at exercise.`, alt: 'Exchange diagram between you and the call writer: first you pay the premium and receive the call; then on exercise you pay the strike and receive 100 shares.', left: 'You', right: 'Writer', rows: [{ stages: [{ title: 'Buy the call', flows: [{ dir: 'right', label: `Premium ${usd(callAsk * 100, 0)}`, kind: 'cash' }, { dir: 'left', label: 'January 95 call', kind: 'option' }] }, { title: 'Exercise', flows: [{ dir: 'right', label: 'Strike $9,500', kind: 'cash' }, { dir: 'left', label: '100 shares', kind: 'shares' }] }] }] }
+```
+
 
 :::example Exercise versus sale
 On {{ longDate(TODAY) }} you buy one ACME January 95 call at {{ usd(callAsk) }}. At January expiration ACME is at $110. You have two choices.
@@ -59,6 +69,11 @@ On {{ longDate(TODAY) }} you buy one ACME January 95 call at {{ usd(callAsk) }}.
 
 **Exercise it.** You pay $9,500 for 100 shares. Your basis in the shares is $95 + {{ usd(callAsk) }} = **{{ usd(callBasis) }}** a share. No tax arises on exercise. The shares' holding period starts the day after the exercise. If you sell them two months later at ${{ int(stockSale) }}, the gain is ({{ usd(stockSale) }} − {{ usd(callBasis) }}) × 100 = {{ usd(gainStock) }}, short-term, because you held the *shares* for two months.
 :::
+
+```figure compare
+{ caption: `The two choices with ACME at $110. Selling the call books ${usd(gainIfSold)} in 2027. Exercising books nothing then; selling the shares later at $${int(stockSale)} gives ${usd(gainStock)}, also short-term, because the shares' own holding period starts after exercise.`, alt: 'Two bars: the short-term gain from selling the call, and the short-term gain from exercising and later selling the shares.', fmt: 'usd0', series: [{ name: 'Short-term gain', tone: 'accent' }], groups: [{ label: 'Sell the call at $15', values: [gainIfSold] }, { label: `Exercise, sell shares at $${int(stockSale)}`, values: [gainStock] }] }
+```
+
 
 Two things follow. Exercising defers the tax result until you sell the stock, which can move it into a later year. And it does not let you carry the option's holding period over: a LEAPS call held 18 months and then exercised gives you shares with a brand-new holding period. If you want a long-term result from a profitable LEAPS, sell the LEAPS itself after more than a year.
 
@@ -82,11 +97,21 @@ Amount realized: $95 − {{ usd(putAsk) }} = {{ usd(amtRealized) }} a share. Gai
 The put's cost did not become a separate short-term loss; it reduced a long-term gain.
 :::
 
+```figure stack
+{ caption: `Where the $95 a share from exercising the put goes for tax: ${usd(oldBasis)} recovers the old basis, ${usd(putAsk)} is the put's cost (it reduces the amount realized), and the remaining ${usd(amtRealized - oldBasis)} is the long-term gain.`, alt: 'One stacked bar of the $95 strike split into the original basis, the long-term gain and the put’s cost.', labelWidth: 120, bars: [{ label: 'Strike received', parts: [{ label: 'Basis', value: oldBasis, tone: 'muted' }, { label: 'Gain', value: amtRealized - oldBasis, tone: 'accent' }, { label: 'Put cost', value: putAsk, tone: 'put' }], total: '$95.00' }] }
+```
+
+
 That example works cleanly because the shares had been held for more than a year before the put was bought. Buying a put on stock you have held for a year or less is different: the tax law treats it much like a short sale, and it can wipe out the holding period you had built up. The [straddles Lesson](#core-14-straddles) covers that rule and its exception for puts bought the same day as the stock.
 
 :::warning Automatic exercise has tax consequences too
 An in-the-money option is usually exercised automatically at expiration (see [Exercise, assignment and expiration](#core-07)). For a long call that means you now own shares, with a basis that includes the premium and a new holding period, and possibly a margin balance. If you meant to take a gain on the option, sell it before expiration.
 :::
+
+```figure flow
+{ caption: 'What automatic exercise does to a long call you meant to sell: you end up holding shares, with the premium in their basis, a new holding period and possibly a margin balance.', alt: 'Flowchart: call in the money at expiration; exercised automatically; you own 100 shares with basis of strike plus premium; new holding period and possible margin debit.', steps: [{ label: 'Call in the money at expiry' }, { label: 'Exercised automatically', tone: 'warn' }, { label: 'You own 100 shares', sub: 'basis = strike + premium' }, { label: 'New holding period', sub: 'maybe a margin balance' }], perRow: 4 }
+```
+
 
 :::key
 For an option you buy, the premium is basis. Selling it gives a capital gain or loss by the option's holding period; expiring gives a capital loss on the expiration date, in that year. Exercise is not a taxable event: a call's premium is added to the stock's basis and the stock gets a new holding period, and a put's premium reduces the amount realized on the stock you sell.

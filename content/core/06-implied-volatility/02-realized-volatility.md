@@ -20,6 +20,10 @@ const iv = row.call.iv;
 const edge = 0.5 * -g.gamma * 100 * 100 * (iv * iv - rv * rv) / 365;
 const gap = 8;
 const gapLoss = 0.5 * -g.gamma * gap * gap - g.theta;
+const within = rets.filter((x) => Math.abs(x - mean) <= dailySd).length;
+const edgeAt = (s) => 0.5 * -g.gamma * 100 * 100 * (iv * iv - s * s) / 365;
+const rvG = Array.from({ length: 41 }, (_, i) => 0.10 + i * 0.01);
+const cum = Array.from({ length: 31 }, (_, d) => d < 20 ? d * edge : d * edge - gapLoss - edge);
 ```
 
 Implied volatility is what the market charges. [[Realized volatility]] is what the stock actually delivers: the volatility you measure, after the fact, from its price moves. An option trader's long-run result depends on the gap between the two. This Lesson shows how to compute realized volatility, how it compares with implied volatility on average, and why the comparison favours option sellers most of the time and punishes them some of the time.
@@ -50,6 +54,15 @@ Here are ACME's closing prices over the last 21 trading days, ending today at $1
 So over the last month ACME has moved like a stock with {{ pct(rv, 1) }} volatility. Its options are priced at {{ pct(iv, 0) }}.
 :::
 
+```figure line
+{ caption: `ACME's last 21 closes: a wander between ${usd(Math.min(...closes))} and ${usd(Math.max(...closes))} that starts and ends at $100. Measured day to day, those swings come to ${pct(rv, 1)} realized volatility, against ${pct(iv, 0)} implied.`, alt: 'Line chart of ACME closing prices over 21 trading days, moving between about $97 and $103 and ending at $100.', x: { min: 0, max: 20, fmt: 'num0', label: 'Trading day' }, y: { fmt: 'usd', label: 'ACME close' }, series: [{ name: 'ACME close', tone: 's4', points: closes.map((c, i) => [i, c]) }] }
+```
+
+```figure line
+{ caption: `The 20 daily returns behind that number. The dashed lines are one daily standard deviation, ${pct(dailySd, 2)}, either side of the average; ${int(within)} of the 20 days fall inside them.`, alt: 'Dot-and-line chart of 20 daily returns around zero, with dashed lines one standard deviation above and below.', x: { min: 1, max: 20, fmt: 'num0', label: 'Trading day' }, y: { fmt: 'pct1', label: 'Daily log return', zero: true }, series: [{ name: 'Daily return', tone: 's4', points: rets.map((r, i) => [i + 1, r]) }, { name: '+1 SD', tone: 'muted', dash: true, points: [[1, mean + dailySd], [20, mean + dailySd]] }, { name: '−1 SD', tone: 'muted', dash: true, points: [[1, mean - dailySd], [20, mean - dailySd]] }], dots: rets.map((r, i) => ({ x: i + 1, y: r, tone: 's4' })) }
+```
+
+
 :::note Choices that change the number
 Realized volatility is a measurement, and the way you measure changes it.
 
@@ -64,6 +77,11 @@ Realized volatility is also called historical volatility, and broker platforms o
 ## Implied versus realized: the volatility risk premium
 
 If implied volatility were a fair forecast, it would be too high about half the time and too low about half the time. Decades of data on US index options say otherwise. Implied volatility has been, on average, a few points *above* the realized volatility that followed, most of the time. The gap is called the **volatility risk premium**.
+
+```figure ladder
+{ caption: `ACME today, in volatility terms: options priced at ${pct(iv, 0)}, the last month delivered ${pct(rv, 1)}. The gap is what an option seller is being paid, if the next month looks like the last one.`, alt: 'Volatility ladder with realized volatility below implied volatility, the gap shaded as the premium.', min: 0.15, max: 0.40, fmt: 'pct1', points: [{ x: rv, label: 'Realized, last month', tone: 's4' }, { x: iv, label: 'Implied', tone: 'ink' }], zones: [{ from: rv, to: iv, label: 'Volatility premium', tone: 'gain' }] }
+```
+
 
 It exists for the same reason insurance premiums exceed the average claim. Investors want protection against crashes and pay for it, mostly by buying index puts. Whoever sells that protection takes on a risk that is small most days and enormous on a few, and demands to be paid for it. The premium is larger for index options than for single stocks, and it is not guaranteed: in a crash, realized volatility can exceed the implied volatility sold weeks earlier many times over.
 
@@ -85,6 +103,11 @@ Substitute both:
 The option holder makes money on average when realized volatility exceeds implied volatility; the seller (whose \(\Gamma\) is negative) when it falls short. The edge depends on the difference of the *squares* of the volatilities, and it is scaled by the position's gamma.
 :::
 
+```figure line
+{ caption: `The hedged seller's expected daily edge on 10 short December straddles, against the realized volatility ACME delivers. Zero at ${pct(iv, 0)}; about ${signedUsd(edge, 0)} a day at ${pct(rv, 1)}; and because the edge depends on squares, it falls away faster above ${pct(iv, 0)} than it rises below.`, alt: 'Downward-curving line of the short straddle daily edge against realized volatility, positive below 30% and increasingly negative above it.', x: { min: 0.10, max: 0.50, fmt: 'pct', label: 'Realized volatility' }, y: { fmt: 'usd0', label: 'Seller edge per day', zero: true }, series: [{ name: 'Daily edge', tone: 'accent', points: rvG.map((s) => [s, edgeAt(s)]) }], marks: [{ x: iv, label: `Implied ${pct(iv, 0)}` }], dots: [{ x: rv, y: edge, label: `${pct(rv, 1)}: ${signedUsd(edge, 0)}`, anchor: 'start', below: false }] }
+```
+
+
 :::example Selling the premium, and paying for it
 You sell 10 ACME December 100 straddles at {{ pct(iv, 0) }} implied volatility and delta-hedge them daily. The position's gamma is {{ num(g.gamma, 1) }} shares per $1 and its theta is {{ signedUsd(g.theta) }} a day.
 
@@ -98,6 +121,11 @@ That is about {{ usd(edge) }} a day in the seller's favour.
 
 This is the shape of selling volatility: many small gains and occasional large losses. Over a long record it has paid on average, and the average hides the days that decide whether a seller survives.
 :::
+
+```figure line
+{ caption: `The pattern in one picture, using the example's numbers: about ${usd(edge, 0)} of edge a day for 19 days adds up to ${usd(19 * edge, 0)}, and one ${usd(gap, 0)} gap on day 20 costs ${usd(gapLoss, 0)}.`, alt: 'Line of cumulative P&L for the hedged short straddles rising slowly for 19 days, then dropping sharply below zero on the gap day.', x: { min: 0, max: 30, fmt: 'num0', label: 'Day' }, y: { fmt: 'usd0', label: 'Cumulative P&L', zero: true, min: -2600 }, series: [{ name: 'Hedged short straddles', tone: 'accent', points: cum.map((v, d) => [d, v]) }], dots: [{ x: 19, y: 19 * edge, label: `Day 19: ${signedUsd(19 * edge, 0)}`, anchor: 'end', below: false }, { x: 20, y: cum[20], label: `Gap day: ${signedUsd(cum[20], 0)}`, anchor: 'start', below: true }] }
+```
+
 
 The simulator below delta-hedges a short option along a simulated price path. Set the realized volatility below the implied and run several paths: the short position usually makes money. Set it above, or keep running until a path with a big jump appears, and watch how quickly the gains reverse.
 

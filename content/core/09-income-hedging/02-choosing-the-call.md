@@ -39,6 +39,13 @@ const exAfter = { S: exS - D, K: 105, T: left / 365 - tDiv, r: RATE, q: 0, sigma
 const exPut = bs.price({ ...exAfter, type: 'put' });
 const exCarry = 105 * (1 - Math.exp(-RATE * (left / 365 - tDiv)));
 const exExtr = exPut + exCarry;
+const gr = (a, b, st = 0.5) => Array.from({ length: Math.round((b - a) / st) + 1 }, (_, i) => a + i * st);
+const ccLegs = (k) => [{ kind: 'stock', qty: 100, price: 100 }, { kind: 'call', qty: -1, strike: k, premium: at(dec, k).bid }];
+const legLine = (legs, a, b) => gr(a, b).map((x) => [x, payoff.pnlAtExpiry(legs, x)]);
+const callDelta = (k, d) => bs.greeks({ S: 100, K: k, T: d / 365, r: RATE, q: ACME.q, sigma: smileIV(ACME, k, d / 365), type: 'call' }).delta;
+const kAtDelta = (target, d) => { let k = 100; while (callDelta(k, d) > target && k < 150) k += 0.05; return k; };
+const k35 = kAtDelta(0.35, 30), k20 = kAtDelta(0.20, 30);
+const exDayBefore = '2026-12-09';
 ```
 
 The [previous Lesson](#core-09-covered-call) fixed the strike at 105 and the expiration at December. In practice those are the two decisions that make or break a covered call, and professionals make them with the Greeks rather than by feel.
@@ -63,11 +70,26 @@ The pattern is the whole trade-off:
 - The **110** call pays very little. You keep most of the upside, but the premium barely cushions a decline.
 :::
 
+```figure line
+{ caption: `Three covered calls on the same 100 shares. The 100 call pays the most but caps the profit at ${usd(R[100].s.maxProfit)} from $100 up; the 105 caps at ${usd(R[105].s.maxProfit)}; the 110 keeps $10 of upside, capping at ${usd(R[110].s.maxProfit)}, and its line barely sits above the shares'.`, alt: 'Three covered-call P&L lines on 100 ACME shares, with short calls at 100, 105 and 110: each rises with the stock and goes flat at its strike; the lower the strike, the higher the line below it and the lower the cap.', x: { min: 85, max: 120, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Short 100 call', tone: 'call', points: legLine(ccLegs(100), 85, 120) }, { name: 'Short 105 call', tone: 'accent', points: legLine(ccLegs(105), 85, 120) }, { name: 'Short 110 call', tone: 's4', points: legLine(ccLegs(110), 85, 120) }], dots: [{ x: 100, y: R[100].s.maxProfit, label: `Cap ${usd(R[100].s.maxProfit, 0)}`, tone: 'call', below: false, anchor: 'end' }, { x: 105, y: R[105].s.maxProfit, label: `Cap ${usd(R[105].s.maxProfit, 0)}`, tone: 'accent', below: false, anchor: 'end' }, { x: 110, y: R[110].s.maxProfit, label: `Cap ${usd(R[110].s.maxProfit, 0)}`, tone: 's4', below: false, anchor: 'end' }] }
+```
+
+
 There is no free choice among these. A lower strike means more income now and more upside surrendered; a higher strike means less income and more stock-like behavior. What you are really choosing is how much of the stock you want to keep owning: the position delta of each covered call is 100 shares minus 100 times the call's delta.
+
+```figure stack
+{ caption: `How much stock each covered call leaves you owning. Selling the 100 call hands away ${num(100 * R[100].c.delta, 0)} of your 100 shares of delta; the 105 hands away ${num(100 * R[105].c.delta, 0)}; the 110 only ${num(100 * R[110].c.delta, 0)}.`, alt: 'Three bars of 100 shares each, split into the delta you keep and the delta the short call takes away, for the 100, 105 and 110 calls.', fmt: 'num0', labelWidth: 150, bars: [100, 105, 110].map((k) => ({ label: `Short ${k} call`, parts: [{ label: 'Kept', value: 100 - 100 * R[k].c.delta, tone: 'accent' }, { label: 'Sold', value: 100 * R[k].c.delta, tone: 'muted' }], total: '100 shares' })) }
+```
+
 
 :::practice How writers usually choose
 Many systematic covered-call writers sell calls around 0.20 to 0.35 delta, 30 to 45 days out. That keeps the chance of assignment modest and leaves room for the stock to rise, while still collecting meaningful premium. Writers who are happy to sell the shares, or who expect the stock to stall, sell closer to the money. Writers who want to keep the shares at almost any cost sell far out of the money, or do not write calls at all. Always check the [[open interest]] and the [[bid-ask spread]] before choosing: a strike with a wide market costs you on the way in and again on the way out.
 :::
+
+```figure ladder
+{ caption: `Where the common 0.20 to 0.35 delta range falls in the December chain: from about ${usd(k35)} to ${usd(k20)}. The 105 call sits inside it; the 110 call is below 0.20 delta.`, alt: 'Price ladder from $95 to $120 showing ACME at $100, the 105 and 110 strikes, and a shaded zone for 0.20 to 0.35 delta calls between about $104 and $108, around the 105 strike.', min: 95, max: 120, points: [{ x: 100, label: 'ACME', tone: 'ink' }, { x: 105, label: 'Strike', tone: 'call' }, { x: 110, label: 'Strike', tone: 'call' }], zones: [{ from: k35, to: k20, label: '0.35 to 0.20 delta', tone: 'call' }] }
+```
+
 
 ## Choosing the expiration
 
@@ -80,6 +102,11 @@ Time value does not drain evenly. An at-the-money or slightly out-of-the-money o
 | March | {{ int(tenors[2].d) }} | {{ usd(tenors[2].atm) }} | {{ usd(tenors[2].atmDay, 3) }} | {{ usd(tenors[2].bid) }} | {{ usd(tenors[2].perDay, 3) }} | {{ num(tenors[2].delta, 2) }} |
 
 The at-the-money call shows the pattern clearly: the shorter the call, the more it earns per day. Out-of-the-money calls show it less, because their decay is spread more evenly over their life. Shorter calls earn more per day, but you have to trade more often, pay more spreads and commissions, and you face a fresh decision every month. Longer calls lock in more total premium today, but the same 105 strike now has a higher delta, so you give up more of the stock's behavior, and you are committed for longer if ACME rallies. Monthly expirations 30 to 60 days out are the usual compromise.
+
+```figure compare
+{ caption: `Premium earned per day, per contract. The at-the-money call earns ${usd(tenors[0].atmDay * 100)} a day in December against ${usd(tenors[2].atmDay * 100)} in March; the 105 call shows the same pattern, less steeply.`, alt: 'Grouped bars of premium per day per contract for the 100 and 105 calls in December, January and March; the December bars are tallest.', series: [{ name: '100 call', tone: 'call' }, { name: '105 call', tone: 's4' }], groups: tenors.map((t, i) => ({ label: `${['December', 'January', 'March'][i]} (${t.d} days)`, values: [t.atmDay * 100, t.perDay * 100] })), fmt: 'usd', axisFmt: 'usd0' }
+```
+
 
 ## The buy-write
 
@@ -96,6 +123,11 @@ Because you paid {{ usd(net) }}, returns are measured on that amount:
 
 These figures leave out the $0.50 dividend that goes ex on {{ longDate(ACME_EX_DIVIDEND) }}, inside the January expiration: if you have not been assigned early, you also collect {{ usd(ACME.dividend * 100) }} per 100 shares.
 :::
+
+```figure exchange
+{ caption: `The buy-write as one trade with the market: you pay a net ${usd(net * 100)} and end up long the shares and short the call. If ACME is above $105 in January, the shares go out at $105 for ${usd(105 * 100, 0)}, a profit of ${usd(bws.maxProfit)}.`, alt: `Exchange between you and the market. Today: you pay a net ${usd(net * 100)}, receive 100 shares, and deliver the January 105 call. If called: you deliver the shares and receive ${usd(105 * 100, 0)}.`, left: 'You', right: 'Market', rows: [{ stages: [{ title: 'Today: one buy-write order', flows: [{ dir: 'right', label: `net ${usd(net * 100, 0)}`, kind: 'cash' }, { dir: 'left', label: '100 ACME shares', kind: 'shares' }, { dir: 'right', label: 'short Jan 105 call', kind: 'option' }] }, { title: 'If ACME > $105 in January', flows: [{ dir: 'right', label: '100 ACME shares', kind: 'shares' }, { dir: 'left', label: `${usd(105 * 100, 0)} cash`, kind: 'cash' }] }] }] }
+```
+
 
 The net price is what matters. If the buy-write fills at {{ usd(net) }}, it makes no difference whether you think of it as "bought the stock at $100 and sold the call at {{ usd(jc.bid) }}" or "bought the stock at $99 and sold the call at {{ usd(jc.bid - 1) }}". Brokers report the legs separately, but your risk is set by the net.
 
@@ -117,11 +149,21 @@ A holder who keeps the call loses about $0.50 of value when the stock drops by t
 If you are assigned, you find out on Thursday morning: your shares were sold at $105 under Wednesday's exercise. You keep the premium and the $500 gain to the strike, which is your full max profit, just earlier than planned. You do not receive the dividend, because you no longer own the shares on the ex-date.
 :::
 
+```figure stack
+{ caption: `The holder's choice the day before the ex-date. Exercising collects the ${usd(D)} dividend; keeping the call keeps only the time value it will have after the ex-date, the put ${usd(exPut, 3)} plus ${usd(exCarry, 3)} of interest, ${usd(exExtr, 3)} in all. The dividend wins, so expect assignment.`, alt: `Two bars: exercise and collect the dividend, ${usd(D)}; keep the call, about ${usd(exExtr, 3)} made of the 105 put and interest on the strike.`, fmt: 'usd', labelWidth: 170, bars: [{ label: 'Exercise: dividend', parts: [{ label: 'Dividend', value: D, tone: 'accent' }] }, { label: 'Keep: value after ex', parts: [{ label: '105 put', value: exPut, tone: 'put' }, { label: 'Interest', value: exCarry, tone: 's4' }], total: usd(exExtr, 3) }] }
+```
+
+
 For a covered call, early assignment is rarely a financial disaster: it hands you the return if called, early. It matters when you did not want to sell the shares (perhaps they carry a large taxable gain, see [US taxes](#core-14)), or when you were counting on the dividend. If you want to keep the shares, buy back the call before the ex-date. The danger is larger for short calls inside spreads, covered in [Directional spreads](#core-10).
 
 :::rule Exercise and dividends (as of 2026)
 US stock trades settle one business day after the trade (T+1), so the ex-dividend date and the record date are normally the same day. To receive a dividend you must own the shares before the ex-date; a call holder must therefore exercise no later than the business day before it. The OCC assigns exercise notices to clearing firms at random, and each broker allocates them among its customers by a random or first-in, first-out method disclosed to customers. You learn of an assignment the next morning.
 :::
+
+```figure timeline
+{ caption: `The dates in the example. The holder exercises on ${longDate(exDayBefore)}, the business day before the ex-date; you learn of the assignment on the morning of ${longDate(ACME_EX_DIVIDEND)}, already without the shares and the dividend, eight days before the December expiration.`, alt: 'Timeline from December 8 to December 18: exercise on December 9, ex-dividend date and assignment notice on December 10, expiration on December 18.', start: '2026-12-08', end: expiryDate(30), events: [{ date: exDayBefore, label: 'Holder exercises', tone: 'call' }, { date: ACME_EX_DIVIDEND, label: 'Ex-date: you learn of assignment', tone: 'warn' }, { date: expiryDate(30), label: 'December expiration', tone: 'ink' }], spans: [{ from: ACME_EX_DIVIDEND, to: expiryDate(30), label: 'Call would have had 8 days left' }] }
+```
+
 
 :::key
 Choose the strike by delta: the call's delta is roughly the chance of being called away, and 100 shares minus 100 × that delta is how much stock you still effectively own. Shorter expirations earn more per day but need more trading. A deep in-the-money short call is likely to be exercised the day before the ex-date when the dividend is larger than the same-strike put plus the interest on the strike; if in doubt, expect assignment.

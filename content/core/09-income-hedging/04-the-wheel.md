@@ -22,6 +22,14 @@ const calledAt85 = prem1 * 100 + c85.bid * 100 + (85 - 95) * 100;
 const holdAt95 = prem1 * 100 + c95.bid * 100;
 // rally path
 const rally = 115;
+const gr = (a, b, st = 0.5) => Array.from({ length: Math.round((b - a) / st) + 1 }, (_, i) => a + i * st);
+const legLine = (legs, a, b) => gr(a, b).map((x) => [x, payoff.pnlAtExpiry(legs, x)]);
+const stock100 = [{ kind: 'stock', qty: 100, price: 100 }];
+const cyc = (k, c) => [{ kind: 'stock', qty: 100, price: 95 }, { kind: 'call', qty: -1, strike: k, premium: c.bid }];
+const cycLine = (legs) => gr(70, 105).map((x) => [x, payoff.pnlAtExpiry(legs, x) + prem1 * 100]);
+const quiet = Array.from({ length: 12 }, (_, m) => [m, m * prem1 * 100]);
+const months = quiet.concat([[12, 11 * prem1 * 100 + stockLoss80]]);
+const rallyLbl = usd(rally, 0);
 ```
 
 [[The wheel]] is one of the most popular option strategies among individual traders. It is easy to describe, it produces income most months, and it can be presented as "getting paid to buy stocks you like, then getting paid to sell them." All of that is true. What the description leaves out is the shape of the risk, and this Lesson is about that.
@@ -32,7 +40,17 @@ const rally = 115;
 2. **If assigned**, you now own 100 shares at the strike. Start selling [covered calls](#core-09-covered-call) against them, usually at or above your cost.
 3. **If the shares are called away**, you are back to cash. Go to step 1.
 
+```figure flow
+{ caption: 'The wheel as a loop. Every box collects a premium or follows from one, and the only exit leads back to the start: put, shares, calls, cash, put again.', alt: 'Flow: sell a cash-secured put; if assigned, own 100 shares; sell covered calls; if called away, back to cash; repeat.', steps: [{ label: 'Sell a cash-secured put', sub: 'premium in', tone: 'put' }, { label: 'Own 100 shares at the strike', sub: 'if assigned', tone: 'ink' }, { label: 'Sell covered calls', sub: 'premium in', tone: 'call' }, { label: 'Back to cash', sub: 'if called away; start again', tone: 'accent' }], edges: ['assigned', 'then', 'called'], perRow: 4 }
+```
+
+
 Each step collects a premium. Because the previous two Lessons showed that a cash-secured put and a covered call on the same strike are the same position, you can see what the wheel really is: **a short put that you keep re-selling**, sometimes written as a put and sometimes as stock plus a call. At every moment you have positive [[theta]], negative [[vega]] and negative [[gamma]]. You are [[short premium]]: paid for time passing quietly, hurt by large moves and rising volatility.
+
+```figure exchange
+{ caption: `What changes hands through one full turn, using this Lesson's strike. You collect a premium at each stage; the shares come in at $95 (${usd(95 * 100, 0)}) and go out at whatever call strike you sold.`, alt: 'Exchange diagram, two rows. Put phase: premium in; if assigned, 100 shares in and $9,500 out. Call phase: premium in; if called, shares out and the strike price in.', left: 'You', right: 'Buyer', rows: [{ label: 'Put', tone: 'put', stages: [{ title: 'Sell the option', flows: [{ dir: 'left', label: `premium ${usd(prem1 * 100, 0)}`, kind: 'cash' }] }, { title: 'If assigned / if called', flows: [{ dir: 'left', label: '100 ACME shares', kind: 'shares' }, { dir: 'right', label: `${usd(95 * 100, 0)} cash`, kind: 'cash' }] }] }, { label: 'Call', tone: 'call', stages: [{ flows: [{ dir: 'left', label: 'call premium', kind: 'cash' }] }, { flows: [{ dir: 'right', label: '100 ACME shares', kind: 'shares' }, { dir: 'left', label: 'strike × 100', kind: 'cash' }] }] }] }
+```
+
 
 ## Three paths for the same first trade
 
@@ -46,6 +64,11 @@ ACME is at $100. You sell the December 95 put at {{ usd(prem1) }} and set aside 
 **Path C: ACME falls to $80.** You are assigned and own 100 shares at $95, an effective price of {{ usd(eff) }}. Your shares are worth $8,000, so you are down {{ usd(-stockLoss80) }}. A buyer of the stock at $100 is down $2,000. The lower entry price and the premium together saved you {{ usd(stockLoss80 + 2000) }} of that; the rest of the fall is yours.
 :::
 
+```figure line
+{ caption: `Month one's three paths on the short 95 put, against 100 shares bought at $100. Quiet ($98) and rally (${rallyLbl}) both earn ${usd(prem1 * 100)}; the fall to $80 loses ${usd(-stockLoss80)}, only ${usd(stockLoss80 + 2000)} better than the shares.`, alt: 'Two P&L lines: the short 95 put, flat above $95 and falling below, and 100 shares, a straight line; dots mark the quiet, rally and crash outcomes on the put line.', x: { min: 65, max: 120, fmt: 'strike', label: 'ACME price at December expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Wheel, month one (short 95 put)', tone: 'put', points: legLine(csp, 65, 120) }, { name: '100 shares bought at $100', tone: 'ink', dash: true, points: legLine(stock100, 65, 120) }], dots: [{ x: 98, y: prem1 * 100, label: `A, $98: ${signedUsd(prem1 * 100, 0)}`, tone: 'gain', below: false, anchor: 'end' }, { x: rally, y: prem1 * 100, label: `B, ${rallyLbl}: ${signedUsd(prem1 * 100, 0)}`, tone: 'gain', below: true, anchor: 'end' }, { x: 80, y: stockLoss80, label: `C, $80: ${signedUsd(stockLoss80, 0)}`, tone: 'loss', below: false, anchor: 'end' }] }
+```
+
+
 Path C is where the wheel's reputation is made or lost. You now have to sell covered calls on a stock trading $15 below your strike. Here is what the next month's calls pay with ACME at $80:
 
 | Call sold (30 days) | Delta | Bid | If called away, total result of the cycle |
@@ -56,11 +79,21 @@ Path C is where the wheel's reputation is made or lost. You now have to sell cov
 
 The call at your strike pays almost nothing, because it is far out of the money. A call close to the current price pays something, but if ACME recovers to $85 you are called away and lock in a loss. Many wheel traders follow a rule never to sell a call below their cost, and end up holding a falling stock while collecting a few cents a month. The strategy has quietly become "own the stock", with its full downside and a cap on the recovery.
 
+```figure line
+{ caption: `Result of the whole cycle (both premiums included) after assignment at $95, by where ACME ends next month. Selling the 85 call caps the cycle at ${signedUsd(calledAt85)} however far ACME recovers; selling the 95 call keeps the road back to ${signedUsd(holdAt95)}, but pays only ${usd(c95.bid * 100)}.`, alt: 'Three lines of total cycle P&L from $70 to $105: no call, short 85 call (capped at a loss above $85) and short 95 call (capped at a small gain above $95).', x: { min: 70, max: 105, fmt: 'strike', label: 'ACME price at the next expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Short 85 call', tone: 'call', points: cycLine(cyc(85, c85)) }, { name: 'Short 95 call', tone: 'accent', points: cycLine(cyc(95, c95)) }, { name: 'No call', tone: 'ink', dash: true, points: cycLine([{ kind: 'stock', qty: 100, price: 95 }]) }], marks: [{ x: 80, label: 'ACME now $80' }], dots: [{ x: 95, y: calledAt85, label: `Called at $85: ${signedUsd(calledAt85, 0)}`, tone: 'loss', below: true, anchor: 'middle' }] }
+```
+
+
 In a real sell-off, implied volatility usually rises, so these calls would pay somewhat more than the table shows. That is not a gift either: higher implied volatility means the market expects bigger moves, in both directions.
 
 :::warning What a sharp decline does to the wheel
 A wheel trader can collect premium for many months in a row, then give back a year of income in one fall. The premiums are small and capped; the loss in a crash is close to the stock's. The strategy's long record of winning months says nothing about the size of the losing ones.
 :::
+
+```figure line
+{ caption: `An illustration with this Lesson's numbers: eleven quiet months at ${usd(prem1 * 100)} each build up ${usd(11 * prem1 * 100)}; one month like Path C takes ${usd(-stockLoss80)} of it back, leaving ${usd(11 * prem1 * 100 + stockLoss80)}.`, alt: 'Cumulative P&L rising steadily for eleven months, then dropping sharply in month twelve.', x: { min: 0, max: 12, fmt: 'num0', label: 'Month' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Cumulative wheel P&L', tone: 'put', points: months }], dots: [{ x: 11, y: 11 * prem1 * 100, label: `After 11 months: ${usd(11 * prem1 * 100, 0)}`, tone: 'gain', below: false, anchor: 'end' }, { x: 12, y: 11 * prem1 * 100 + stockLoss80, label: `Month 12, ACME to $80: ${usd(11 * prem1 * 100 + stockLoss80, 0)}`, tone: 'loss', below: true, anchor: 'end' }] }
+```
+
 
 ## Why the shape is what it is
 
@@ -73,6 +106,11 @@ Line the three paths up against a plain stock position:
 | Crash ($80), still holding | {{ signedUsd(stockLoss80) }} | {{ signedUsd(-2000) }} |
 
 The wheel wins small in quiet markets, gives up most of the upside in rallies, and keeps most of the downside in crashes. That is the payoff of a short put, repeated. Over time it does well when the stock moves less than the options' implied volatility predicted, and badly when the stock moves more. It is a bet on low realized volatility, not a bet on the stock going up.
+
+```figure compare
+{ caption: `The table as bars. The wheel's three outcomes sit in a narrow band, from ${signedUsd(prem1 * 100)} to ${signedUsd(stockLoss80)}; the stock's run from ${signedUsd(-2000)} to ${signedUsd((rally - 100) * 100)}. The wheel gives up almost all of the rally and keeps most of the crash.`, alt: 'Grouped bars for quiet, rally and crash paths: the wheel earns a small premium in the first two and loses heavily in the crash; the stock loses a little, gains a lot, and loses more.', series: [{ name: 'Wheel', tone: 'put' }, { name: 'Stock bought at $100', tone: 'ink' }], groups: [{ label: 'Quiet ($98)', values: [prem1 * 100, -200] }, { label: `Rally (${rallyLbl})`, values: [prem1 * 100, (rally - 100) * 100] }, { label: 'Crash ($80)', values: [stockLoss80, -2000] }], fmt: 'signed' }
+```
+
 
 None of this makes the wheel a bad strategy. Selling options has historically earned a premium, because implied volatility has tended to exceed the volatility that followed, and because many buyers pay up for protection. The point is to run it knowing what you are short.
 

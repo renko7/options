@@ -34,6 +34,11 @@ const expiry = longDate(expiryDate(58));
 const wins = 15, losses = 5, avgWin = 62, avgLoss = 210;
 const expectancy = (wins * avgWin - losses * avgLoss) / (wins + losses);
 const winRate = wins / (wins + losses);
+// figures
+const env = { r: RATE, q: ACME.q };
+const px = Array.from({ length: 61 }, (_, i) => 85 + i * 0.5);
+const beWin = avgLoss / (avgWin + avgLoss);
+const expAt = (w) => w * avgWin - (1 - w) * avgLoss;
 ```
 
 A stock trade can survive vague thinking. You buy, the stock drifts, you sell when it feels right, and the cost of the vagueness is usually small. An option trade cannot. It has an expiration date, it loses or gains value from time and volatility as well as price, and some structures can lose several times what they collect. The decisions that matter most (how big, when to take the profit, when to admit the trade is wrong) have to be made before you enter, while you are calm, because the market will ask for them at the moment you least want to answer.
@@ -53,6 +58,11 @@ A trading plan for one position is short. It fits on an index card, and it answe
 
 The sixth part is the one beginners skip, and it is the most useful. A loss limit tells you when the trade hurts; an invalidation tells you when the trade no longer makes sense. They are often different prices, and the invalidation usually comes first.
 
+```figure ladder
+{ caption: `In the ACME plan below, the thesis is dead at a close under $95, while the spread is still above its ${usd(be)} break-even. The full ${usd(maxLoss1)} loss per spread only arrives below $90.`, alt: 'Price ladder for the ACME bull put spread: maximum loss below $90, break-even between $90 and $95, invalidation at $95, ACME at $100.', min: 88, max: 101, points: [{ x: 90, label: '', tone: 'loss' }, { x: be, label: 'Break-even', tone: 'ink' }, { x: 95, label: 'Invalidation', tone: 'warn' }, { x: 100, label: 'ACME', tone: 'muted' }], zones: [{ to: 90, label: 'Full loss', tone: 'loss' }, { from: 90, to: 95, label: 'Thesis dead: exit', tone: 'warn' }, { from: 95, label: 'Thesis holds', tone: 'gain' }] }
+```
+
+
 :::example A plan for an ACME bull put spread
 ACME is at $100. Today is {{ longDate(TODAY) }}. You think ACME will hold above $95 through the January expiration ({{ expiry }}, 58 days away), because $95 has held through two sell-offs and implied volatility is a little above what the stock has been realizing.
 
@@ -70,7 +80,17 @@ ACME is at $100. Today is {{ longDate(TODAY) }}. You think ACME will hold above 
 **What would prove you wrong.** A daily close below $95.
 :::
 
+```figure timeline
+{ caption: `The plan's calendar: the position is opened ${longDate(TODAY).replace(', 2026', '')} and must be closed by the earnings report on ${earningsDate.replace(', 2027', '')}, three days before the January spreads expire.`, alt: 'Timeline from November 18, 2026 to January 15, 2027: sell the spreads, the earnings report on January 12 as the last day to hold, expiration on January 15.', start: TODAY, end: expiryDate(58), events: [{ date: TODAY, label: `Sell ${int(n)} spreads`, tone: 'accent' }, { date: '2027-01-12', label: 'Earnings: close by here', tone: 'warn' }, { date: expiryDate(58), label: 'Expiration', tone: 'muted' }], spans: [{ from: TODAY, to: '2027-01-12', label: 'Holding window' }] }
+```
+
+
 Over the following weeks the plan does its job in either direction. If ACME has risen to $104 after {{ int(upDay) }} days, the position shows a profit of about {{ usd(up) }}. That is short of the target, and the plan says to keep waiting, which removes the temptation to grab a small gain because it feels good. If instead ACME closes at $94.50 after {{ int(downDay) }} days, the position is down only about {{ usd(-down) }}, far from the {{ usd(maxLoss1 * n) }} maximum, but the thesis has failed. The plan says close. Without a plan, a loss that small feels like a reason to wait.
+
+```figure line
+{ withTool: true, caption: `Both outcomes from the plan, against the target. At $104 on day ${int(upDay)} the spreads show ${signedUsd(up, 0)}, short of the ${usd(target, 0)} target, so you wait; at $94.50 on day ${int(downDay)} they show only ${signedUsd(down, 0)}, but the thesis has failed, so you close.`, alt: 'P&L of two bull put spreads against ACME price on day 9, day 16 and at expiration, with a flat line at the profit target and dots at the two outcomes.', x: { min: 85, max: 110, fmt: 'strike', label: 'ACME price' }, y: { fmt: 'usd0', zero: true }, series: [{ name: `Day ${int(downDay)}`, tone: 'put', points: px.filter((s) => s <= 110).map((s) => [s, payoff.pnlAt(legsN, s, downDay, env)]) }, { name: `Day ${int(upDay)}`, tone: 'call', points: px.filter((s) => s <= 110).map((s) => [s, payoff.pnlAt(legsN, s, upDay, env)]) }, { name: 'At expiration', tone: 'muted', dash: true, points: px.filter((s) => s <= 110).map((s) => [s, payoff.pnlAtExpiry(legsN, s)]) }, { name: 'Profit target', tone: 'gain', dash: true, points: [[85, target], [110, target]] }], marks: [{ x: 95, label: 'Invalidation $95' }], dots: [{ x: 104, y: up, label: `Day ${int(upDay)}: wait`, tone: 'call', below: true }, { x: 94.5, y: down, label: `Day ${int(downDay)}: close`, tone: 'put', below: true, anchor: 'start' }] }
+```
+
 
 ```tool position-builder
 { title: 'Two ACME January 95/90 bull put spreads', legs: legsN, range: [80, 115], daysPassed: 9 }
@@ -103,6 +123,11 @@ A plan is a prediction. A journal records whether the prediction, and your handl
 
 The most important column is the last. Separate three different things that all show up as "a loss": a bad plan (the thesis or structure was poor), bad execution (you broke your own plan or paid too much to get in and out), and plain variance (a good plan that lost this time). Only the first two are mistakes. Changing your method after a loss that was pure variance is how traders talk themselves out of good strategies.
 
+```figure flow
+{ caption: 'Sorting a loss in the journal: only a broken plan or a plan that ignored a known risk is a mistake. A sound, followed plan that lost is variance, and the method stays.', alt: 'Flowchart: a losing trade; did you follow the plan (if not, an execution mistake); did the plan cover the known risks (if not, a planning mistake); otherwise variance, keep the method.', steps: [{ label: 'A losing trade' }, { label: 'Followed the plan?', sub: 'no: execution mistake', tone: 'warn' }, { label: 'Plan covered known risks?', sub: 'no: planning mistake', tone: 'warn' }, { label: 'Variance', sub: 'keep the method', tone: 'accent' }], edges: ['', 'yes', 'yes'], perRow: 4 }
+```
+
+
 ## Reviewing a batch of trades
 
 Single trades tell you little. Review in batches, every 20 or 30 trades or every quarter, and look at the numbers that matter:
@@ -119,6 +144,11 @@ The expectancy is the total P&L divided by the number of trades: ({{ int(wins) }
 
 A strategy that wins three times out of four is losing money. The review then shows where: if the five losers include trades where you ignored the invalidation and waited for a recovery, the fix is discipline, not a new strategy.
 :::
+
+```figure line
+{ caption: `With wins of ${usd(avgWin, 0)} and losses of ${usd(avgLoss, 0)}, the strategy needs a ${pct(beWin, 0)} win rate just to break even. At ${pct(winRate, 0)} it loses ${usd(-expectancy)} a trade.`, alt: 'Expectancy per trade rising with the win rate, crossing zero near 77%, with a dot at 75% below zero.', x: { min: 0.5, max: 1, fmt: 'pct', label: 'Win rate' }, y: { fmt: 'usd0', zero: true, label: 'Expectancy per trade' }, series: [{ name: 'Expectancy', tone: 'accent', points: [[0.5, expAt(0.5)], [1, expAt(1)]] }], dots: [{ x: winRate, y: expectancy, label: `Your ${pct(winRate, 0)}: ${usd(expectancy)}`, tone: 'loss', below: true, anchor: 'start' }, { x: beWin, y: 0, label: `Break-even ${pct(beWin, 0)}`, tone: 'ink', below: false, anchor: 'end' }] }
+```
+
 
 A high win rate and a positive expectancy are different things. [Taking profits](#core-12-profit-targets) makes that distinction exact.
 

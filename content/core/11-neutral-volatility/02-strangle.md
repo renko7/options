@@ -31,6 +31,9 @@ const lsg = mk(95, 105, 1);
 const ssg = mk(95, 105, -1);
 const ssg90 = mk(90, 110, -1);
 const sstr = mk(100, 100, -1);
+const gr = (a, b, st = 0.5) => Array.from({ length: Math.round((b - a) / st) + 1 }, (_, i) => a + i * st);
+const legLine = (legs, a, b) => gr(a, b).map((x) => [x, payoff.pnlAtExpiry(legs, x)]);
+const up5 = { ...env, ivShift: 0.05 };
 ```
 
 A [[straddle]] buys or sells the at-the-money options, the most expensive ones on the chain. A [[strangle]] uses out-of-the-money options instead: a put below the stock price and a call above it, same expiration. It is cheaper to buy, brings in less when sold, and needs a bigger move to matter.
@@ -46,6 +49,11 @@ At expiration:
 - **Above $105**: the call pays. Break-even {{ usd(lsg.s.breakevens[1]) }}; at $115 you make {{ usd(payoff.pnlAtExpiry(lsg.legs, 115)) }}.
 - **Below $95**: the put pays. Break-even {{ usd(lsg.s.breakevens[0]) }}; at $85 you make {{ usd(payoff.pnlAtExpiry(lsg.legs, 85)) }}.
 :::
+
+```figure payoff
+{ caption: `The long 95/105 strangle: a flat loss of ${usd(-lsg.s.maxLoss)} anywhere from $95 to $105, profits beyond ${usd(lsg.s.breakevens[0])} and ${usd(lsg.s.breakevens[1])}, ${signedUsd(payoff.pnlAtExpiry(lsg.legs, 85))} at $85 and ${signedUsd(payoff.pnlAtExpiry(lsg.legs, 115))} at $115.`, alt: 'P&L of the long strangle at expiration: a flat-bottomed U with a floor from $95 to $105 and rising lines on each side.', legs: lsg.legs, range: [80, 120], spot: false, breakevens: false, dots: [{ x: 85, y: payoff.pnlAtExpiry(lsg.legs, 85), label: `$85: ${signedUsd(payoff.pnlAtExpiry(lsg.legs, 85), 0)}`, tone: 'gain', below: false, anchor: 'start' }, { x: 100, y: lsg.s.maxLoss, label: `$95 to $105: ${signedUsd(lsg.s.maxLoss, 0)}`, tone: 'loss', below: true, anchor: 'middle' }, { x: 115, y: payoff.pnlAtExpiry(lsg.legs, 115), label: `$115: ${signedUsd(payoff.pnlAtExpiry(lsg.legs, 115), 0)}`, tone: 'gain', below: false, anchor: 'end' }] }
+```
+
 
 ## Straddle or strangle?
 
@@ -64,11 +72,21 @@ The two structures make the same kind of bet. Here they are side by side, both l
 
 The strangle costs less than half as much, so it loses less when nothing happens. But it needs a larger move to pay at all, it wins less often, and on a moderate move such as $112 the straddle makes more. Per dollar of premium the strangle has more gamma and vega, and more theta too: it loses {{ pct(-lsg.g.theta / (lsg.fill * 100), 1) }} of its price a day to time decay at the start, against {{ pct(-lstr.g.theta / (lstr.fill * 100), 1) }} for the straddle.
 
+```figure line
+{ caption: `Straddle and strangle at expiration. The strangle loses less in the middle (${usd(-lsg.s.maxLoss)} against ${usd(-lstr.s.maxLoss)}) but starts paying later, so on a moderate move to $112 the straddle shows ${signedUsd(payoff.pnlAtExpiry(lstr.legs, 112))} and the strangle ${signedUsd(payoff.pnlAtExpiry(lsg.legs, 112))}.`, alt: 'Two P&L lines: the 100 straddle, a V, and the 95/105 strangle, a flat-bottomed U sitting above the V in the middle and below it on the wings.', x: { min: 80, max: 120, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Long 100 straddle', tone: 'accent', points: legLine(lstr.legs, 80, 120) }, { name: 'Long 95/105 strangle', tone: 'call', points: legLine(lsg.legs, 80, 120) }], dots: [{ x: 112, y: payoff.pnlAtExpiry(lstr.legs, 112), label: `Straddle ${signedUsd(payoff.pnlAtExpiry(lstr.legs, 112), 0)}`, tone: 'accent', below: false, anchor: 'end' }, { x: 112, y: payoff.pnlAtExpiry(lsg.legs, 112), label: `Strangle ${signedUsd(payoff.pnlAtExpiry(lsg.legs, 112), 0)}`, tone: 'call', below: true, anchor: 'start' }] }
+```
+
+
 As a rule: a straddle fits a view that the stock will move a fair amount; a strangle fits a view that a large move is possible and you want to pay less for being wrong. Strangle buyers are buying a cheaper lottery ticket on a big move.
 
 ## The long strangle before expiration
 
 Because both options start out of the money, the long strangle's value is all time value, and it is very sensitive to time and to implied volatility. Ten days in, with ACME unchanged, it shows {{ usd(payoff.pnlAt(lsg.legs, 100, 10, env)) }}, already a large share of its {{ usd(lsg.fill * 100) }} cost. A quick move helps far more than a slow one: a jump to $110 in ten days shows {{ usd(payoff.pnlAt(lsg.legs, 110, 10, env)) }}, and the same jump with implied volatility 5 points higher shows {{ usd(payoff.pnlAt(lsg.legs, 110, 10, { ...env, ivShift: 0.05 })) }}. If ACME drifts to $110 only on expiration day, the strangle makes {{ usd(payoff.pnlAtExpiry(lsg.legs, 110)) }}.
+
+```figure compare
+{ caption: `Speed matters more than distance. Unchanged after ten days the strangle shows ${signedUsd(payoff.pnlAt(lsg.legs, 100, 10, env))}; a jump to $110 in ten days shows ${signedUsd(payoff.pnlAt(lsg.legs, 110, 10, env))}, or ${signedUsd(payoff.pnlAt(lsg.legs, 110, 10, up5))} with implied volatility 5 points higher; the same $110 reached only at expiration, ${signedUsd(payoff.pnlAtExpiry(lsg.legs, 110))}.`, alt: 'Four bars of long strangle P&L: unchanged after ten days is a loss, a fast jump to $110 is a gain, larger with higher volatility, and a slow drift to $110 is a smaller gain.', series: [{ name: 'Long 95/105 strangle', tone: 'call' }], groups: [{ label: 'Day 10, $100', values: [payoff.pnlAt(lsg.legs, 100, 10, env)] }, { label: 'Day 10, $110', values: [payoff.pnlAt(lsg.legs, 110, 10, env)] }, { label: 'Day 10, $110, IV +5', values: [payoff.pnlAt(lsg.legs, 110, 10, up5)] }, { label: 'Expiry, $110', values: [payoff.pnlAtExpiry(lsg.legs, 110)] }], fmt: 'signed' }
+```
+
 
 So a strangle buyer is really betting on a fast move, ideally one that also lifts implied volatility, such as a takeover rumor or a market shock. Buying strangles before scheduled events has the same problem as buying straddles: the event is already in the price, and implied volatility falls once it has passed.
 
@@ -88,7 +106,17 @@ Position Greeks at entry: delta {{ signed(ssg.g.delta, 1) }} shares, gamma {{ si
 
 Compared with the [short straddle](#core-11-straddle), which brings in {{ usd(sstr.fill * 100) }}, the short strangle collects less but keeps its full credit across a $10 range instead of at a single price. The tail is the same shape: beyond the break-evens, it loses as fast as a naked option, because that is what each leg is.
 
+```figure line
+{ caption: `Short strangle against short straddle. The straddle collects more (${usd(sstr.fill * 100)} against ${usd(ssg.fill * 100)}) but keeps it all only at $100; the strangle keeps its ${usd(ssg.s.maxProfit)} anywhere from $95 to $105. Past the break-evens both fall at the same rate: ${signedUsd(payoff.pnlAtExpiry(ssg.legs, 85))} for the strangle at $85, ${signedUsd(payoff.pnlAtExpiry(ssg.legs, 120))} at $120.`, alt: 'Two P&L lines: the short straddle, an inverted V peaking at $100, and the short strangle, a flat-topped plateau between $95 and $105; both fall steeply outside.', x: { min: 80, max: 125, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Short 95/105 strangle', tone: 'put', points: legLine(ssg.legs, 80, 125) }, { name: 'Short 100 straddle', tone: 'accent', dash: true, points: legLine(sstr.legs, 80, 125) }], dots: [{ x: 85, y: payoff.pnlAtExpiry(ssg.legs, 85), label: `$85: ${signedUsd(payoff.pnlAtExpiry(ssg.legs, 85), 0)}`, tone: 'loss', below: true, anchor: 'start' }, { x: 120, y: payoff.pnlAtExpiry(ssg.legs, 120), label: `$120: ${signedUsd(payoff.pnlAtExpiry(ssg.legs, 120), 0)}`, tone: 'loss', below: true, anchor: 'end' }] }
+```
+
+
 Before expiration, the short strangle earns its theta slowly and loses quickly on a move or a rise in implied volatility. Ten days in, with ACME unchanged, it shows {{ usd(payoff.pnlAt(ssg.legs, 100, 10, env)) }}. If ACME has jumped to $108 instead, it shows {{ usd(payoff.pnlAt(ssg.legs, 108, 10, env)) }}, and with implied volatility 5 points higher, {{ usd(payoff.pnlAt(ssg.legs, 108, 10, { ...env, ivShift: 0.05 })) }}.
+
+```figure compare
+{ caption: `The short strangle ten days in. Quiet, it has earned ${signedUsd(payoff.pnlAt(ssg.legs, 100, 10, env))}; a jump to $108 turns that into ${signedUsd(payoff.pnlAt(ssg.legs, 108, 10, env))}, and ${signedUsd(payoff.pnlAt(ssg.legs, 108, 10, up5))} if implied volatility rises 5 points too.`, alt: 'Three bars: a small gain with ACME unchanged, a loss after a jump to $108, and a larger loss with higher volatility.', series: [{ name: 'Short 95/105 strangle', tone: 'put' }], groups: [{ label: 'Day 10, $100', values: [payoff.pnlAt(ssg.legs, 100, 10, env)] }, { label: 'Day 10, $108', values: [payoff.pnlAt(ssg.legs, 108, 10, env)] }, { label: 'Day 10, $108, IV +5', values: [payoff.pnlAt(ssg.legs, 108, 10, up5)] }], fmt: 'signed' }
+```
+
 
 :::rule Margin for short strangles (as of 2026)
 Both legs of a short strangle are naked. As with the short straddle, the standard minimum is the naked requirement on the side with the larger requirement plus the premium of the other side, and it rises as the stock moves toward either strike. Short strangles need the highest options approval level at most brokers and a margin account; they are not allowed in IRAs.
@@ -97,6 +125,11 @@ Both legs of a short strangle are naked. As with the short straddle, the standar
 :::practice How premium sellers choose strangle strikes
 Professional premium sellers usually choose strikes by delta rather than by dollar distance. A common choice is roughly the 16-delta put and call, about one standard deviation away, or tighter (25 to 30 delta, like the 95/105 here) for more credit and less room. Wider strikes, such as the 90/110 strangle for {{ usd(ssg90.fill) }}, win more often and collect much less. They also size the position by its loss in a large move, not by its credit, and usually close or adjust it well before expiration. Management is covered in [Managing trades](#core-12).
 :::
+
+```figure line
+{ caption: `Wider strikes trade credit for room. The 90/110 strangle collects ${usd(ssg90.fill * 100)} and keeps it across $20, winning about ${pct(ssg90.pProfit, 0)} of the time at the market's odds; the 95/105 collects ${usd(ssg.fill * 100)} across $10 and wins about ${pct(ssg.pProfit, 0)}.`, alt: 'Two short-strangle P&L lines: 95/105 with a higher, narrower plateau and 90/110 with a lower, wider one.', x: { min: 80, max: 120, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Short 95/105 strangle', tone: 'put', points: legLine(ssg.legs, 80, 120) }, { name: 'Short 90/110 strangle', tone: 's4', points: legLine(ssg90.legs, 80, 120) }] }
+```
+
 
 :::warning The tails are real
 A short strangle on a stock that gaps 20% on news loses many months of credits in one day. Single stocks gap on earnings, takeovers, lawsuits and regulatory news. Traders who sell strangles systematically tend to avoid earnings dates, keep each position small, or switch to the defined-risk version, the [iron condor](#core-11-iron-condor).

@@ -31,15 +31,30 @@ const pastList = past.map((x) => (x > 0 ? '+' : '−') + pct(Math.abs(x), 1)).jo
 const account = 40000;
 const budget = 0.01 * account;
 const nIC = Math.floor(budget / -icS.maxLoss);
+// figures
+const varNormal = ivAfter * ivAfter / (ivE * ivE), varEvent = 1 - varNormal;
+const mv = straddle / 100;
+const xsE = Array.from({ length: 61 }, (_, i) => 85 + i * 0.5);
+const nByCredit = Math.floor(budget / icCredit);
 ```
 
 An [[earnings announcement]] is the one large, scheduled piece of news in a stock's quarter. The stock often gaps, up or down, by more than it moves in a normal week, and everyone knows the date in advance. Options prices reflect that, and the way they reflect it creates a pattern that catches almost every beginner once: you can be right about the direction and still lose.
 
 In this Module, ACME reports after the close on Tuesday, {{ longDate('2027-01-12') }}. The January options expire three days later, on Friday the 15th.
 
+```figure timeline
+{ caption: `The event window: ACME reports after the close on ${longDate('2027-01-12').replace(', 2027', '')}, implied volatility collapses by the next morning, and the January options expire two days after that.`, alt: 'Timeline from January 11 to January 15, 2027: the earnings report after the close on the 12th, the morning after on the 13th, and January expiration on the 15th.', start: '2027-01-11', end: expiryDate(58), events: [{ date: '2027-01-12', label: 'Report after the close', tone: 'warn' }, { date: '2027-01-13', label: 'Morning after: vol crush', tone: 'accent' }, { date: expiryDate(58), label: 'January expiration', tone: 'muted' }], spans: [{ from: '2027-01-12', to: expiryDate(58), label: '3 days left at the report' }] }
+```
+
+
 ## What the options are pricing
 
 In a normal week, ACME's at-the-money options trade near 30% [[implied volatility]]. On the afternoon of the announcement, suppose ACME is at $100 and the January options, with 3 days left, trade at {{ pct(ivE, 0) }}. Nothing is wrong with the prices. Three days of ordinary 30% volatility plus one day carrying a large jump average out to a high annualized number.
+
+```figure stack
+{ caption: `Why ${pct(ivE, 0)} is not a mistake: of the variance priced into the 3-day January options, only ${pct(varNormal, 0)} is ordinary ${pct(ivAfter, 0)} volatility. The other ${pct(varEvent, 0)} is the one-day earnings jump.`, alt: 'One stacked bar of the variance priced into the January options: a small part from ordinary volatility and a large part from the earnings event.', fmt: 'pct', labelWidth: 150, bars: [{ label: 'Priced variance', parts: [{ label: 'Ordinary days', value: varNormal, tone: 'muted' }, { label: 'Earnings jump', value: varEvent, tone: 'warn' }], total: '' }] }
+```
+
 
 :::example Reading the expected move
 The January 100 call costs {{ usd(c100) }} and the January 100 put costs {{ usd(p100) }}. The at-the-money straddle costs **{{ usd(straddle) }}**, about {{ pct(straddle / 100) }} of the stock price.
@@ -51,7 +66,17 @@ Traders read the straddle price as the market's [[expected move]] for the announ
 Both numbers say the same thing: the options are priced for a move of about 5%.
 :::
 
+```figure ladder
+{ caption: `The straddle's ${usd(straddle)} price marks out the expected move: from ${usd(100 - straddle)} to ${usd(100 + straddle)} by Friday, about ${pct(mv)} either way.`, alt: 'Price ladder with ACME at $100 in the middle and the expected move marked on either side, outside which a straddle buyer profits.', min: 90, max: 110, points: [{ x: 100 - straddle, label: 'Down', tone: 'put' }, { x: 100, label: 'ACME', tone: 'muted' }, { x: 100 + straddle, label: 'Up', tone: 'call' }], zones: [{ to: 100 - straddle, label: 'Bigger than priced', tone: 'warn' }, { from: 100 - straddle, to: 100 + straddle, label: 'Expected move', tone: 'neutral' }, { from: 100 + straddle, label: 'Bigger than priced', tone: 'warn' }] }
+```
+
+
 The useful comparison is with what ACME has actually done. Its last eight earnings moves were {{ pastList }}. The average size was {{ pct(avgAbs) }}, smaller than the {{ pct(straddle / 100) }} the straddle implies, but {{ int(bigger) }} of the eight were larger. That is the typical shape: options usually price earnings a little above the average move, because the occasional large gap is what sellers must be paid for. Eight observations are a small sample, and the next announcement can be the biggest yet.
+
+```figure line
+{ caption: `ACME's last eight earnings moves against the ${pct(mv)} the straddle implies (dashed). The average size was ${pct(avgAbs)}, but ${int(bigger)} of the eight landed outside the band.`, alt: 'Dots for eight past earnings moves plotted against report number, between two dashed horizontal lines at plus and minus the implied move; three dots fall outside the lines.', x: { min: 0.5, max: 8.5, fmt: 'int', label: 'Past report (oldest first)' }, height: 320, y: { fmt: 'pct', zero: true, min: -0.1, max: 0.1, label: 'Earnings move' }, series: [{ name: 'Implied move, up', tone: 'muted', dash: true, points: [[0.5, mv], [8.5, mv]] }, { name: 'Implied move, down', tone: 'muted', dash: true, points: [[0.5, -mv], [8.5, -mv]] }], dots: past.map((x, i) => ({ x: i + 1, y: x, label: (x > 0 ? '+' : '−') + pct(Math.abs(x), 1), tone: Math.abs(x) > mv ? 'warn' : 'accent', below: Math.abs(x) < 0.025 ? x < 0 : Math.abs(x) > mv ? x < 0 : x > 0 })) }
+```
+
 
 ## Volatility crush: why direction is not enough
 
@@ -67,6 +92,11 @@ On Wednesday morning implied volatility is back at {{ pct(ivAfter, 0) }}, with 2
 The straddle buyer needed a move of more than about 5% to make money. A 4% move, a large one by ACME's normal standards, still lost {{ usd(-after(longStraddle, 104)) }}, because the move was smaller than what had been paid for. The iron condor seller made money on any move inside the short strikes and lost on the larger moves, up to a defined maximum of {{ usd(-icS.maxLoss) }}.
 :::
 
+```figure line
+{ withTool: true, caption: `The morning after, both trades against the opening price. The straddle needs more than about 5%: at $104 it still shows ${signedUsd(after(longStraddle, 104))}. The iron condor wins inside its short strikes (${signedUsd(after(ic, 104))} at $104) and loses at most ${usd(-icS.maxLoss)}.`, alt: 'Two P&L curves against ACME’s opening price after earnings: the long straddle, a V losing in the middle, and the short iron condor, a plateau of profit between the short strikes.', x: { min: 85, max: 115, fmt: 'strike', label: 'ACME opens at (volatility crushed to 30%)' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Long straddle', tone: 'call', points: xsE.map((S) => [S, after(longStraddle, S)]) }, { name: 'Short iron condor', tone: 'put', points: xsE.map((S) => [S, after(ic, S)]) }], height: 300, dots: [{ x: 104, y: after(longStraddle, 104), label: '+4%', tone: 'call', below: true, anchor: 'start' }] }
+```
+
+
 ```tool position-builder
 { title: 'Long the ACME January 100 straddle into earnings', legs: longStraddle, range: [85, 115], daysPassed: 1, ivShift: crush }
 ```
@@ -74,6 +104,11 @@ The straddle buyer needed a move of more than about 5% to make money. A 4% move,
 The dashed line shows the position the morning after, with implied volatility already crushed. Drag the volatility shift back to zero to see what the same price move would have been worth without the crush: that difference is the event premium the buyer paid.
 
 The same arithmetic applies to directional trades. Buy the January 105 call for {{ usd(c105) }} before the announcement because you expect good news. ACME rises 4% to $104. The next morning the call is worth about {{ usd(c105After) }}: you were right, and you lost. A long option bought just before earnings is a bet that the move will be bigger than the market expects, not just in your direction.
+
+```figure compare
+{ caption: `Right on direction, wrong on size: the January 105 call cost ${usd(c105 * 100)} per contract before the report and is worth about ${usd(c105After * 100)} the morning after ACME rises 4%.`, alt: 'Two bars: the call’s price before the report and its lower value the morning after a 4 percent rise.', fmt: 'usd0', series: [{ name: 'January 105 call', tone: 'call' }], groups: [{ label: 'Paid before the report', values: [c105 * 100] }, { label: 'Worth after a 4% rise', values: [c105After * 100] }] }
+```
+
 
 :::warning Earnings inside a position you did not plan for it
 The most common earnings loss is not a deliberate earnings trade. It is a 30- or 60-day credit spread or [[covered call]] whose expiration happens to fall after the report, opened without checking the calendar. That is why the [trading plan](#core-12-trading-plan) in this Module closes the January put spreads before the 12th. Check the earnings date for every underlying before you open a position, and write down whether the plan holds through it.
@@ -94,6 +129,11 @@ An earnings trade lasts a day or two, but its max loss is as large as a two-mont
 :::example Sizing the iron condor
 The January iron condor above risks {{ usd(-icS.maxLoss) }} per contract. Treating the earnings gap as a stress event and allowing 1% of a {{ usd(account, 0) }} account, {{ usd(budget, 0) }}, the plan allows {{ int(nIC) }} iron condor{{ nIC === 1 ? '' : 's' }}. A trader who sized it by the {{ usd(icCredit) }} credit, or by the probability of profit, would trade many more and lose many times that amount on the first large gap.
 :::
+
+```figure compare
+{ caption: `Worst case on the first large gap: sized by max loss, ${int(nIC)} condor${nIC === 1 ? '' : 's'} lose${nIC === 1 ? 's' : ''} ${usd(-icS.maxLoss * nIC, 0)}; sized by dividing the same ${usd(budget, 0)} by the credit, ${int(nByCredit)} condors lose ${usd(-icS.maxLoss * nByCredit, 0)}, ${pct(-icS.maxLoss * nByCredit / account, 0)} of the account.`, alt: 'Two bars of the maximum loss: small for the position sized by max loss, many times larger for the position sized by credit.', fmt: 'signed', series: [{ name: 'Max loss', tone: 'loss' }], groups: [{ label: `By max loss: ${int(nIC)}`, values: [icS.maxLoss * nIC] }, { label: `By credit: ${int(nByCredit)}`, values: [icS.maxLoss * nByCredit] }] }
+```
+
 
 :::practice What professionals do around earnings
 They keep a calendar of every report on every underlying they hold. They compare the implied move with the stock's own history of moves and with similar companies. They trade the event with defined risk and small size, close or hedge positions they do not want exposed, and record each earnings trade separately in the journal, because earnings results are noisy and only a long record shows whether there is an edge.

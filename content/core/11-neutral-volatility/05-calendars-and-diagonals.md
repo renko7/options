@@ -42,9 +42,18 @@ const pmG = payoff.positionGreeks([
 ], 100, 0, env);
 const ccDelta = 100 - 100 * D(105).call.delta;
 const prices = [85, 90, 95, 100, 105, 110, 115];
+const gr = (a, b, st = 0.5) => Array.from({ length: Math.round((b - a) / st) + 1 }, (_, i) => a + i * st);
+const cv = (dteLeft, iv) => bs.price({ S: 100, K: 100, T: Math.max(dteLeft, 0.0001) / 365, r: RATE, q: ACME.q, sigma: iv, type: 'call' });
+const decV = (d) => cv(30 - d, D(100).call.iv), janV = (d) => cv(58 - d, J(100).call.iv);
+const ccCost = (100 - D(105).call.bid) * 100;
 ```
 
 Every spread so far has used one expiration. A [[calendar spread]] uses two: it sells a near-term option and buys a longer-dated option at the same strike. Because the two legs decay at different speeds and respond differently to implied volatility, a calendar has a profile no single-expiration trade can produce: it earns time decay *and* gains when implied volatility rises.
+
+```figure timeline
+{ caption: `Two expirations, one trade. The short December call expires on ${longDate(front)}; the long January call lives 28 days longer, to ${longDate(back)}, and its life spans ACME's earnings report on ${longDate(ACME_EARNINGS)}.`, alt: 'Timeline from November 18, 2026 to January 15, 2027: today, December expiration of the short call, ACME earnings on January 12, January expiration of the long call 28 days after the December one.', start: TODAY, end: back, events: [{ date: TODAY, label: 'Open the calendar', tone: 'ink' }, { date: front, label: 'Short Dec call expires', tone: 'put' }, { date: ACME_EARNINGS, label: 'Earnings', tone: 'warn' }, { date: back, label: 'Long Jan call expires', tone: 'call' }] }
+```
+
 
 ## The call calendar
 
@@ -62,6 +71,11 @@ The trade is judged at the front expiration, {{ longDate(front) }}. On that day 
 - **Break-evens at the front expiration**, with implied volatility unchanged: about {{ usd(be[0]) }} and {{ usd(be[1]) }}.
 :::
 
+```figure line
+{ caption: `The calendar on December expiration day under three volatility outcomes. With implied volatility unchanged it peaks near ${usd(at30(cal, 100))} at $100 and breaks even near ${usd(be[0])} and ${usd(be[1])}; 5 points higher lifts the whole tent to ${usd(at30(cal, 100, 0.05))} at the peak, 5 points lower drops it to ${usd(at30(cal, 100, -0.05))}.`, alt: 'Three rounded tent-shaped P&L curves on December expiration day, for implied volatility up 5 points, unchanged, and down 5 points; all peak at $100.', x: { min: 82, max: 118, fmt: 'strike', label: `ACME price on ${longDate(front)}` }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'IV +5', tone: 'call', points: gr(82, 118).map((S) => [S, at30(cal, S, 0.05)]) }, { name: 'IV unchanged', tone: 'accent', points: gr(82, 118).map((S) => [S, at30(cal, S)]) }, { name: 'IV −5', tone: 'put', points: gr(82, 118).map((S) => [S, at30(cal, S, -0.05)]) }] }
+```
+
+
 The shape is a rounded tent, like a butterfly's, but it is not fixed: it depends on what the January call is worth on that day, and that depends on implied volatility. There is no exact max profit or break-even until the long option is closed, which is why calendars are always analyzed with a model rather than a payoff formula. The builder below does exactly that: drag "Days passed" to 30 and move the volatility shift.
 
 ## The Greeks: positive theta and positive vega
@@ -72,15 +86,30 @@ At entry, with ACME at $100, the calendar has delta {{ signed(G(0).delta, 1) }} 
 - **Vega is positive** because the longer option has more vega than the shorter one. A rise in implied volatility helps; a fall hurts, as the table's last two columns show.
 - **Gamma is negative**: a large move in either direction hurts.
 
+```figure line
+{ caption: `Why theta is positive: with ACME held at $100, the December call you sold falls from ${usd(decV(0))} to zero over 30 days, while the January call you own only falls from ${usd(janV(0))} to ${usd(janV(30))}. The gap between them, the calendar's value, widens from ${usd(janV(0) - decV(0))} to ${usd(janV(30))}.`, alt: 'Value of the December and January 100 calls against days passed with ACME at $100: the December call drops to zero at day 30, the January call declines more slowly.', x: { min: 0, max: 30, fmt: 'num0', label: 'Days since opening' }, y: { fmt: 'usd', label: 'Option value per share', zero: true }, series: [{ name: 'January 100 call (long)', tone: 'call', points: gr(0, 30).map((d) => [d, janV(d)]) }, { name: 'December 100 call (short)', tone: 'put', points: gr(0, 30).map((d) => [d, decV(d)]) }], dots: [{ x: 30, y: janV(30), label: `Jan call ${usd(janV(30))}`, tone: 'call', below: false, anchor: 'end' }, { x: 30, y: 0, label: 'Dec call $0', tone: 'put', below: true, anchor: 'end' }] }
+```
+
+
 | Days passed | Theta ($/day) | Vega ($/vol pt) | Gamma |
 |---|---|---|---|
 {{ [0, 10, 20, 25, 29].map((d) => `| ${d} | ${signedUsd(G(d).theta)} | ${signedUsd(G(d).vega)} | ${signed(G(d).gamma, 2)} |`).join('\n') }}
 
 All three grow as the front month runs down: in the last week the calendar becomes a large bet that ACME sits near $100, plus a growing bet that implied volatility holds up. That combination, short gamma but long vega, is the calendar's signature. It is a bet that the stock stays put while the market keeps *expecting* movement.
 
+```figure line
+{ caption: `The calendar's Greeks as the front month runs down, ACME at $100: theta grows from ${signedUsd(G(0).theta)} to ${signedUsd(G(29).theta)} a day and vega from ${signedUsd(G(0).vega)} to ${signedUsd(G(29).vega)} per vol point, most of it in the last week.`, alt: 'Two rising curves against days passed: the calendar theta and vega, both small at first and climbing steeply near day 30.', x: { min: 0, max: 29, fmt: 'num0', label: 'Days since opening' }, y: { fmt: 'usd', zero: true, label: 'Dollars' }, series: [{ name: 'Theta ($ per day)', tone: 'accent', points: gr(0, 29).map((d) => [d, G(d).theta]) }, { name: 'Vega ($ per vol point)', tone: 'call', points: gr(0, 29).map((d) => [d, G(d).vega]) }] }
+```
+
+
 ## Term structure and events
 
 A calendar buys one expiration's implied volatility and sells another's. In the ACME chain the January 100 call trades at {{ pct(J(100).call.iv, 1) }} implied volatility and the December at {{ pct(D(100).call.iv, 1) }}: you are buying the slightly richer month. The shape of the [[term structure]] matters to every calendar.
+
+```figure line
+{ caption: `ACME's at-the-money term structure: the 100 strike trades at ${pct(D(100).call.iv, 1)} in December and ${pct(J(100).call.iv, 1)} in January. The calendar sells the first and buys the second.`, alt: 'At-the-money implied volatility against days to expiration for ACME, with the December and January points marked.', x: { min: 0, max: 150, fmt: 'num0', label: 'Days to expiration' }, y: { fmt: 'pct1', label: 'ATM implied volatility' }, series: [{ name: 'ACME 100 strike', tone: 'accent', points: gr(5, 150, 1).map((d) => [d, smileIV(ACME, 100, d / 365)]) }], dots: [{ x: 30, y: D(100).call.iv, label: `Dec (sell) ${pct(D(100).call.iv, 1)}`, tone: 'put', below: true, anchor: 'start' }, { x: 58, y: J(100).call.iv, label: `Jan (buy) ${pct(J(100).call.iv, 1)}`, tone: 'call', below: false, anchor: 'end' }] }
+```
+
 
 Events change that shape. ACME reports earnings on {{ longDate(ACME_EARNINGS) }}, inside the January expiration but after December's. In a real market, January options would carry extra implied volatility for that event, making this calendar more expensive. The trade then wins if January's implied volatility stays high until you close it, and loses badly if you hold the January call through the announcement and the [[volatility crush]] arrives. Calendar traders who buy an event month usually plan to exit before the event.
 
@@ -104,7 +133,17 @@ On {{ longDate(front) }}, with implied volatility unchanged:
 The diagonal is mildly bullish: it does best if ACME rises to the short strike, $105, by December expiration, and it still has a long January call afterward, which can be kept, sold, or written against again.
 :::
 
+```figure line
+{ caption: `Diagonal against calendar on December expiration day, implied volatility unchanged. Moving the short call up to 105 shifts the peak from $100 to about $105: the diagonal shows ${usd(at30(dg, 105))} there against the calendar's ${usd(at30(cal, 105))}.`, alt: 'Two P&L curves on December expiration day: the calendar peaking at $100 and the diagonal peaking near $105.', x: { min: 85, max: 120, fmt: 'strike', label: `ACME price on ${longDate(front)}` }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Dec 105 / Jan 100 diagonal', tone: 'call', points: gr(85, 120).map((S) => [S, at30(dg, S)]) }, { name: 'Dec/Jan 100 calendar', tone: 'accent', dash: true, points: gr(85, 120).map((S) => [S, at30(cal, S)]) }], dots: [{ x: 105, y: at30(dg, 105), label: `Diagonal ${usd(at30(dg, 105), 0)}`, tone: 'call', below: false, anchor: 'start' }] }
+```
+
+
 The best-known diagonal replaces the shares in a [covered call](#core-09-covered-call) with a deep in-the-money long-dated call, sometimes called a "poor man's covered call". For example, buy the March 85 call and sell the December 105 call, for a debit of about {{ usd(pmFill) }}, {{ usd(pmFill * 100) }}, instead of the $10,000 that 100 shares cost. Its delta is {{ num(pmG.delta, 0) }} shares against the covered call's {{ num(ccDelta, 0) }}, because even a deep in-the-money call does not move fully with the stock; it behaves like a smaller covered call. The trade-offs: no dividends, the long call's own time decay and vega, the risk that a large rally leaves the short call deep in the money (and exposed to early assignment before the ex-dividend date) while the long call has lost its time value, and the fact that a cheaper position makes it easy to take on far more exposure than 100 shares.
+
+```figure compare
+{ caption: `Capital for the two ways to write the December 105 call: about ${usd(pmFill * 100)} for the March 85 call version against ${usd(ccCost)} for 100 shares less the call premium. The cheaper one carries ${num(pmG.delta, 0)} shares of delta against ${num(ccDelta, 0)}.`, alt: 'Two bars of capital: a small one for the poor man\'s covered call and a much larger one for the covered call on 100 shares.', series: [{ name: 'Capital', tone: 'accent' }], groups: [{ label: "Long Mar 85 call, short Dec 105", values: [pmFill * 100] }, { label: '100 shares, short Dec 105', values: [ccCost] }], fmt: 'usd0' }
+```
+
 
 :::practice How traders run calendars
 Calendars are usually opened 30 to 60 days before the front expiration, at or near the strike where the trader expects the stock to be, preferably when the back month's implied volatility looks cheap. Most are closed on or before the front expiration rather than held on as an outright long option. If the stock moves away, traders either close the trade or roll the short option to a new strike, turning the calendar into a diagonal.

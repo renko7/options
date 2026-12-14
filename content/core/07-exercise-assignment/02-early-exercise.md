@@ -41,6 +41,12 @@ const interest120 = 12000 * (Math.exp(RATE * T37) - 1);
 const T58 = 58 / 365;
 const pNov = binomial.price({ S: 100, K: 120, T: T58, r: RATE, q: 0, sigma: smileIV(ACME, 120, T58), type: 'put', american: true, steps: 800, dividends: [{ t: 21.5 / 365, amount: D }] }).price;
 const interestToEx = 12000 * (Math.exp(RATE * 21.5 / 365) - 1);
+// Figures
+const extrAfterK = (K, dte) => { const T = dte / 365 - tDiv; return bs.price({ S: 100 - D, K, T, r: RATE, q: 0, sigma: smileIV(ACME, K, dte / 365), type: 'put' }) + K * (1 - Math.exp(-RATE * T)); };
+const kGrid = Array.from({ length: 31 }, (_, i) => 70 + i);
+const rGrid = Array.from({ length: 13 }, (_, i) => i * 0.005);
+const putExtr = (r, american) => (american ? binomial.price({ S: 100, K: 120, T: T37, r, q: 0, sigma: sig120, type: 'put', american: true, steps: 400 }).price : bs.price({ S: 100, K: 120, T: T37, r, q: 0, sigma: sig120, type: 'put' })) - 20;
+const exDayBefore = expiryDate(21);
 ```
 
 An American option gives you the right to exercise any day. Owning a right is never bad, but using it early almost always is. This Lesson shows why, and then the two exceptions every options trader has to know: calls just before a dividend, and deep in-the-money puts when interest rates are high.
@@ -58,11 +64,21 @@ ACME is at $100. You hold the December 95 call, which is bid at {{ usd(c95q.bid)
 Selling is better by {{ usd(sellGain95 * 100) }}, the extrinsic value still in the bid. If you want to own the stock, you can sell the call and buy 100 shares in the market for the same result as exercising, and keep that {{ usd(sellGain95 * 100) }}.
 :::
 
+```figure stack
+{ caption: `Selling the December 95 call brings both parts of its price, ${usd(c95q.bid * 100, 0)}; exercising brings only the ${usd(500, 0)} of intrinsic value and hands the ${usd(sellGain95 * 100, 0)} of extrinsic value back to the market.`, alt: 'Two horizontal bars. Sell the call: intrinsic plus extrinsic value. Exercise: intrinsic value only.', fmt: 'usd0', bars: [{ label: 'Sell the call', parts: [{ label: 'Intrinsic', value: 500, tone: 'call' }, { label: 'Extrinsic', value: sellGain95 * 100, tone: 's3' }] }, { label: 'Exercise', parts: [{ label: 'Intrinsic', value: 500, tone: 'call' }] }] }
+```
+
+
 The same logic says you should not exercise a call because you are bullish (you keep the upside by holding the call, with less money at risk) or a put because you are bearish. Exercise makes sense only when the extrinsic value you give up is smaller than something you gain by exercising. There are two such gains: a dividend, and interest.
 
 ## Exception 1: calls just before an ex-dividend date
 
 A company pays its dividend to whoever owns the shares on the record date. The [[ex-dividend date]] is the first day the stock trades *without* the right to that dividend, and on that morning the stock price drops by roughly the dividend amount. A call holder does not receive the dividend; only shareholders do. To be a shareholder in time, the call holder must exercise no later than the business day before the ex-dividend date.
+
+```figure timeline
+{ caption: `To collect ACME's ${usd(D)} dividend a call holder must exercise by ${longDate(exDayBefore)}; the exercise settles on ${exDate}, the ex-date and record date, the morning ACME opens about ${usd(D)} lower.`, alt: 'Timeline of a few days in December: the last day to exercise for the dividend, then the ex-dividend and record date when the exercise settles and the stock drops by about the dividend.', start: expiryDate(19), end: expiryDate(23), events: [{ date: exDayBefore, label: 'Last day to exercise', tone: 'call' }, { date: ACME_EX_DIVIDEND, label: `Ex-date: ACME drops ~${usd(D)}`, tone: 'put' }, { date: ACME_EX_DIVIDEND, label: 'Exercise settles: on record' }] }
+```
+
 
 So the holder of a deep in-the-money call faces a trade-off the day before the ex-date:
 
@@ -94,7 +110,17 @@ Exercising is worth {{ usd((c80.ex - c80.hold) * 100) }} more per contract. A bi
 The **December 90 call** is different. With only {{ int(30 - 21) }} days to the December 18 expiration, its put and the interest on its strike add up to just {{ usd(d90.extrAfter, 3) }} after the ex-date, so the same strike that should be held in January should be exercised in December.
 :::
 
+```figure stack
+{ caption: `What each call keeps after the ex-date (the put plus interest on the strike) against the ${usd(D)} dividend: the January 80 keeps ${usd(c80.extrAfter, 2)} and the December 90 ${usd(d90.extrAfter, 2)}, so both should be exercised; the January 90 keeps ${usd(c90.extrAfter, 2)} and should be held.`, alt: 'Horizontal bars: the dividend, then the extrinsic value left after the ex-date for the January 80, January 90 and December 90 calls, each split into put value and interest on the strike.', fmt: 'usd', labelWidth: 120, bars: [{ label: 'Dividend', parts: [{ label: 'Dividend', value: D, tone: 'accent' }] }, { label: 'January 80', parts: [{ label: 'Put', value: c80.putAfter, tone: 'put' }, { label: 'Interest', value: c80.carry, tone: 's4' }] }, { label: 'January 90', parts: [{ label: 'Put', value: c90.putAfter, tone: 'put' }, { label: 'Interest', value: c90.carry, tone: 's4' }] }, { label: 'December 90', parts: [{ label: 'Put', value: d90.putAfter, tone: 'put' }, { label: 'Interest', value: d90.carry, tone: 's4' }] }] }
+```
+
+
 Note the direction: the deeper in the money and the closer to expiration, the smaller the put and the interest, and the more likely the dividend wins. Calls near the money almost never qualify.
+
+```figure line
+{ caption: `A call's extrinsic value after the ex-date shrinks the deeper in the money it is and the closer to expiration. Below the ${usd(D)} dividend line, exercising the day before wins; the December curve crosses it at a higher strike than the January curve.`, alt: 'Extrinsic value left after the ex-date against strike, for January and December calls, with a flat line at the 50-cent dividend; the December curve sits lower and crosses the dividend line at a higher strike.', x: { min: 70, max: 98, fmt: 'strike', label: 'Call strike (ACME at $100)' }, y: { fmt: 'usd', label: 'Extrinsic after ex-date', min: -0.2, max: 1.6 }, series: [{ name: 'January calls', tone: 'call', points: kGrid.map((k) => [k, extrAfterK(k, janDte)]) }, { name: 'December calls', tone: 's3', points: kGrid.map((k) => [k, extrAfterK(k, 30 - 21)]) }, { name: 'Dividend', tone: 'ink', dash: true, points: [[70, D], [98, D]] }], dots: [{ x: 80, y: c80.extrAfter, label: 'Jan 80: exercise', tone: 'call', below: true, anchor: 'end' }, { x: 90, y: c90.extrAfter, label: 'Jan 90: hold', tone: 'call', below: false, anchor: 'end' }, { x: 90, y: d90.extrAfter, label: 'Dec 90: exercise', tone: 's3', below: true, anchor: 'start' }] }
+```
+
 
 :::rule Dividend timing under T+1 settlement (as of 2026)
 Since US stocks moved to T+1 settlement on May 28, 2024, the ex-dividend date is normally the same day as the record date. To own the shares on the record date, a call holder must exercise no later than the business day before the ex-dividend date; the exercise settles the next day. Brokers' exercise cut-offs on that day can be earlier than their expiration-day cut-offs, so ask yours in advance. Companies announce dividend dates; exchanges and data vendors publish the ex-date.
@@ -114,7 +140,17 @@ It is Thursday, {{ exDate }}. ACME went ex-dividend this morning and is at $100;
 If rates were 1% instead, the same tree values the put at {{ usd(p1, 3) }}, above its intrinsic value, and the holder should wait. Higher rates make early put exercise more common.
 :::
 
+```figure line
+{ caption: `The January 120 put's value above its $20 intrinsic, per contract, as the interest rate changes. At 1% the American put is worth ${usd((p1 - 20) * 100, 0)} more than intrinsic, so wait; at 4% it is worth exactly intrinsic, so exercise, while the European put sits ${usd((20 - p4eu) * 100, 0)} below.`, alt: 'Value above intrinsic for the American and European January 120 puts against the interest rate from 0% to 6%: the American curve falls to zero and stays there, the European curve keeps falling below zero.', x: { min: 0, max: 0.06, fmt: 'pct1', label: 'Interest rate' }, y: { fmt: 'signed', label: 'Value above intrinsic', zero: true }, series: [{ name: 'American (can exercise)', tone: 'put', points: rGrid.map((r) => [r, putExtr(r, true) * 100]) }, { name: 'European', tone: 's3', dash: true, points: rGrid.map((r) => [r, putExtr(r, false) * 100]) }], dots: [{ x: 0.01, y: (p1 - 20) * 100, label: '1%: wait', tone: 'put', below: false, anchor: 'start' }, { x: RATE, y: (p4 - 20) * 100, label: '4%: exercise', tone: 'put', below: false, anchor: 'start' }] }
+```
+
+
 Dividends push the other way for puts. On the ex-date the stock drops by the dividend, which helps the put, so a put holder usually waits until after the ex-date before exercising. That is why the example is set on {{ exDate }}. Back on {{ longDate(TODAY) }}, with ACME also at $100, waiting for the ex-date was worth {{ usd(D * 100) }} per contract from the dividend drop, more than the {{ usd(interestToEx) }} of interest that exercising three weeks early would have earned; a tree that includes the dividend values the same put at {{ usd(pNov, 3) }} that day, above its intrinsic value, so the holder should wait.
+
+```figure compare
+{ caption: `On ${longDate(TODAY)}, waiting for the ex-date was worth ${usd(D * 100, 0)} per contract from the dividend drop, against only ${usd(interestToEx, 0)} of interest from exercising the January 120 put three weeks early.`, alt: 'Two bars: the dividend drop gained by waiting, and the much smaller interest earned by exercising early.', fmt: 'usd', axisFmt: 'usd0', series: [{ name: 'January 120 put, per contract', tone: 'put' }], groups: [{ label: 'Wait: dividend drop', values: [D * 100] }, { label: 'Exercise now: interest to Dec 10', values: [interestToEx] }] }
+```
+
 
 Try it in the pricer below, which values European options (the dividend yield is set to zero because no dividend remains before January's expiration). With the rate at 4% the January 120 put's extrinsic value is negative: the European put is worth less than intrinsic, which is exactly when an American holder would exercise instead. Drag the interest rate down and watch extrinsic value turn positive, roughly the point at which waiting becomes worth more.
 
@@ -125,6 +161,11 @@ Try it in the pricer below, which values European options (the dividend yield is
 ## Selling below intrinsic value
 
 One more case looks like an exercise decision but is really about quotes. Deep in-the-money options often trade with bids *below* intrinsic value, because market makers who buy them must hedge by trading stock and want paying for it. The ACME December 80 call is bid at {{ usd(c80q.bid) }}, below its $20.00 intrinsic value. A holder who wants out may do better by exercising and selling the shares, or by selling stock short against the call and exercising, than by hitting that bid. That needs the cash or margin to carry the stock for a day, and the stock trade has its own bid-ask cost; work out both before deciding.
+
+```figure stack
+{ caption: `The December 80 call is bid at ${usd(c80q.bid)}, ${usd((20 - c80q.bid) * 100, 0)} per contract below the ${usd(2000, 0)} intrinsic value that exercising and selling the shares at $100 would capture, before the stock's own bid-ask cost.`, alt: 'Two bars: the intrinsic value captured by exercising the December 80 call, and the bid, which falls short of it by a small gap.', fmt: 'usd0', labelWidth: 170, bars: [{ label: 'Exercise, sell shares', parts: [{ label: 'Intrinsic', value: 2000, tone: 'call' }] }, { label: 'Sell the call at the bid', parts: [{ label: 'Bid', value: c80q.bid * 100, tone: 'call' }, { label: 'Below intrinsic', value: (20 - c80q.bid) * 100, tone: 'loss' }], total: usd(c80q.bid * 100, 0) }] }
+```
+
 
 :::practice What professional desks do
 Desks run an early-exercise check every day before each ex-dividend date: for every in-the-money call they hold, compare the dividend with the call's extrinsic value after the ex-date, and exercise the ones where the dividend wins. They run the same check on deep in-the-money puts against interest. Writers run it from the other side, to predict which of their short options will be assigned.

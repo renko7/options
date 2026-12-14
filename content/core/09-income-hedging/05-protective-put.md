@@ -17,9 +17,22 @@ const s = payoff.summary(pp);
 const g = payoff.positionGreeks(pp, 100, 0, env);
 const ann = (d, k) => put(d, k).ask / 100 * 365 / d;
 const crash = 85;
+const gr = (a, b, st = 0.5) => Array.from({ length: Math.round((b - a) / st) + 1 }, (_, i) => a + i * st);
+const legLine = (legs, a, b) => gr(a, b).map((x) => [x, payoff.pnlAtExpiry(legs, x)]);
+const putLeg = [pp[1]];
+const c95 = chains[30].rows.find((r) => r.strike === 95).call;
+const lc95 = [{ kind: 'call', qty: 1, strike: 95, premium: c95.ask }];
+const d10stock = payoff.pnlAt(stock, crash, 10, env);
+const d10pp = payoff.pnlAt(pp, crash, 10, env);
+const d10ppV = payoff.pnlAt(pp, crash, 10, { ...env, ivShift: 0.10 });
 ```
 
 A stock position has no floor. If you own 100 ACME at $100, a bad quarter, a lawsuit or a market panic can take any amount off it, and a stop-loss order only sells at whatever price the market offers once it is triggered, which after an overnight gap may be far below your stop. A [[protective put]] gives you a floor that does not depend on the market being orderly: the right to sell at the strike, whatever happens.
+
+```figure compare
+{ caption: `If ACME gaps overnight from $100 to $80, a stop-loss at $95 sells near $80 and loses ${usd(2000)}; the 95 put still sells at $95, for a loss of ${usd(-payoff.pnlAtExpiry(pp, 80))} including its premium. A gap to $70 widens the gap between them.`, alt: 'Grouped bars: after a gap to $80 and to $70, the stop-loss loses $2,000 and $3,000; the protective put loses the same smaller amount in both.', series: [{ name: 'Stop-loss at $95', tone: 'ink' }, { name: 'Shares + 95 put', tone: 'put' }], groups: [{ label: 'Gap to $80', values: [-2000, payoff.pnlAtExpiry(pp, 80)] }, { label: 'Gap to $70', values: [-3000, payoff.pnlAtExpiry(pp, 70)] }], fmt: 'signed' }
+```
+
 
 ## The position
 
@@ -35,9 +48,24 @@ At expiration on {{ longDate(exp) }}:
 - **ACME at $120.** The shares gained $2,000; after the premium you keep {{ usd(payoff.pnlAtExpiry(pp, 120)) }}. Your upside is unlimited, starting from the break-even of {{ usd(s.breakevens[0]) }}.
 :::
 
+```figure line
+{ caption: `The shares (dashed) and the put (orange) add up to the green line. Below $95 the put makes back every dollar the shares lose, so the total stops at ${usd(s.maxLoss)}; at $100 you are down the premium; at $120 you keep ${signedUsd(payoff.pnlAtExpiry(pp, 120))}.`, alt: 'Three lines: 100 shares, a long December 95 put, and their sum, flat below $95 and rising above.', x: { min: 75, max: 130, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Protective put', tone: 'accent', points: legLine(pp, 75, 130) }, { name: '100 shares', tone: 'ink', dash: true, points: legLine(stock, 75, 130) }, { name: 'Long 95 put', tone: 'put', points: legLine(putLeg, 75, 130) }], dots: [{ x: 80, y: payoff.pnlAtExpiry(pp, 80), label: `$80: ${signedUsd(payoff.pnlAtExpiry(pp, 80), 0)}`, tone: 'loss', below: false, anchor: 'start' }, { x: 100, y: payoff.pnlAtExpiry(pp, 100), label: `$100: ${signedUsd(payoff.pnlAtExpiry(pp, 100), 0)}`, tone: 'loss', below: true, anchor: 'start' }, { x: 120, y: payoff.pnlAtExpiry(pp, 120), label: `$120: ${signedUsd(payoff.pnlAtExpiry(pp, 120), 0)}`, tone: 'gain', below: true, anchor: 'start' }] }
+```
+
+
 The language of insurance fits well. The premium is the insurance premium. The distance from the stock price to the strike, $5 here, is the deductible: the loss you absorb before the policy pays. The expiration is the policy term.
 
+```figure ladder
+{ caption: `The insurance terms on one line: the first $5 of a fall, from $100 to the $95 strike, is your deductible; below $95 the put pays for every dollar. The ${usd(cost)} premium moves the break-even up to ${usd(s.breakevens[0])}.`, alt: 'Price ladder from $85 to $110: insured zone below $95, deductible between $95 and $100, ACME at $100 and the break-even just above it.', min: 85, max: 110, fmt: 'usd', points: [{ x: 95, label: 'Strike', tone: 'put' }, { x: 100, label: 'ACME', tone: 'ink' }, { x: s.breakevens[0], label: 'Break-even', tone: 'accent' }], zones: [{ to: 95, label: 'Put pays', tone: 'gain' }, { from: 95, to: 100, label: 'Deductible $5', tone: 'loss' }] }
+```
+
+
 By [[put-call parity]], stock plus a put has the same payoff as a call plus cash. A protective put is a long call in disguise, with limited loss and unlimited gain, and its position Greeks show it: delta {{ num(g.delta, 0) }} shares instead of 100, positive gamma ({{ signed(g.gamma, 2) }} shares per $1), negative theta ({{ signedUsd(g.theta) }} a day) and positive vega ({{ signedUsd(g.vega) }} per vol point). You are now [[long premium]].
+
+```figure line
+{ caption: `Stock plus the 95 put and the 95 call bought alone are the same shape: flat below $95, rising above. The call line sits ${usd(payoff.pnlAtExpiry(pp, 120) - payoff.pnlAtExpiry(lc95, 120))} lower at every price: interest, the dividend and the bid-ask spreads, which parity accounts for.`, alt: 'Two nearly identical hockey-stick lines: the protective put and a long December 95 call.', x: { min: 80, max: 120, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: '100 shares + long 95 put', tone: 'accent', points: legLine(pp, 80, 120) }, { name: 'Long 95 call', tone: 'call', dash: true, points: legLine(lc95, 80, 120) }], marks: [{ x: 95, label: 'Strike $95' }] }
+```
+
 
 ## What insurance costs per year
 
@@ -57,6 +85,11 @@ Two patterns stand out.
 
 1. **Near the money, longer protection is cheaper per year.** The time value of an at-the-money option grows roughly with the square root of time, so four months of protection costs much less than four times one month. Rolling one-month 95 puts all year would cost about {{ pct(ann(30, 95), 0) }} of the position, more than most stocks return in a year; buying four-month 95 puts costs about {{ pct(ann(121, 95), 0) }}. Far from the money the pattern fades or reverses: a 10% fall within one month is unlikely, so the one-month 90 put is very cheap, while over four months that fall is much more plausible and the 90 put costs {{ pct(ann(121, 90), 1) }} a year against {{ pct(ann(30, 90), 1) }}.
 2. **A bigger deductible is much cheaper.** The 90 put costs a fraction of the at-the-money put. Out-of-the-money puts protect against disasters, not against ordinary bad months.
+
+```figure line
+{ caption: `Annualized cost of protection by expiration. The 100 and 95 puts get cheaper per year the longer they run (${pct(ann(30, 95), 1)} to ${pct(ann(121, 95), 1)} for the 95); the 90 put goes the other way, ${pct(ann(30, 90), 1)} to ${pct(ann(121, 90), 1)}.`, alt: 'Three lines of annualized put cost against days to expiration for the 90, 95 and 100 strikes: the 100 and 95 fall with longer expirations, the 90 rises.', x: { min: 20, max: 130, fmt: 'num0', label: 'Days to expiration' }, y: { fmt: 'pct', label: 'Cost per year', zero: true }, series: [{ name: '100 put', tone: 'put', points: tenorList.map((d) => [d, ann(d, 100)]) }, { name: '95 put', tone: 'accent', points: tenorList.map((d) => [d, ann(d, 95)]) }, { name: '90 put', tone: 's4', points: tenorList.map((d) => [d, ann(d, 90)]) }], dots: tenorList.map((d) => ({ x: d, y: ann(d, 95), tone: 'accent' })) }
+```
+
 
 :::warning Permanent insurance is a losing trade
 Buying puts on everything, all the time, at these prices would consume most of a stock portfolio's expected return. Out-of-the-money puts also carry the higher implied volatility of the [[volatility skew]], so you pay extra for exactly the protection people want most. Insurance makes sense for a specific risk, a specific period or a position you cannot afford to lose, not as a habit.
@@ -78,7 +111,17 @@ They rarely buy outright puts and hold them. Common alternatives: buy a put and 
 
 A protective put pays off before expiration as well. If ACME falls to ${{ int(crash) }} ten days after you buy the put, the position shows {{ usd(payoff.pnlAt(pp, crash, 10, env)) }} against {{ usd(payoff.pnlAt(stock, crash, 10, env)) }} for the shares alone. If implied volatility jumps 10 points in the sell-off, as it often does, the put is worth more and the position shows {{ usd(payoff.pnlAt(pp, crash, 10, { ...env, ivShift: 0.10 })) }}. The put can be sold, the shares kept, and new protection bought at a lower strike.
 
+```figure compare
+{ caption: `Ten days in with ACME at $${crash}: the shares alone show ${signedUsd(d10stock)}, the protected position ${signedUsd(d10pp)}, and ${signedUsd(d10ppV)} if implied volatility has jumped 10 points.`, alt: 'Three bars of P&L ten days after a fall to $85: shares alone lose most, the protective put loses less, and less still with higher implied volatility.', series: [{ name: 'Shares alone', tone: 'ink' }, { name: 'Shares + put', tone: 'put' }, { name: 'Shares + put, IV +10', tone: 's4' }], groups: [{ label: `ACME $${crash}, day 10`, values: [d10stock, d10pp, d10ppV] }], fmt: 'signed' }
+```
+
+
 The failure mode is a slow drift down that never reaches the strike. If ACME ends December at $96, the put expires worthless and you lose {{ usd(-payoff.pnlAtExpiry(pp, 96)) }}: {{ usd(400) }} on the stock and the whole premium. Protection pays only below the strike.
+
+```figure stack
+{ caption: `The loss at $96 is almost the maximum loss. Ending at $96 costs $400 on the shares plus the ${usd(cost * 100)} premium, ${usd(-payoff.pnlAtExpiry(pp, 96))}; a crash to $80 costs only ${usd(payoff.pnlAtExpiry(pp, 96) - payoff.pnlAtExpiry(pp, 80))} more.`, alt: 'Two bars of loss: at $96, a $400 stock loss plus the premium; at $80, a $500 stock loss to the strike plus the premium.', fmt: 'usd0', labelWidth: 140, bars: [{ label: 'ACME ends at $96', parts: [{ label: 'Shares', value: 400, tone: 'ink' }, { label: 'Premium', value: cost * 100, tone: 'put' }] }, { label: 'ACME ends at $80', parts: [{ label: 'Shares to $95', value: 500, tone: 'ink' }, { label: 'Premium', value: cost * 100, tone: 'put' }] }] }
+```
+
 
 Long puts carry no assignment risk; only option writers can be assigned. If you hold the put to expiration and it is in the money, it is exercised automatically and your shares are sold at the strike, unless you instruct your broker otherwise.
 

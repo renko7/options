@@ -21,6 +21,9 @@ const decay = [30, 20, 10, 5, 2, 1].map((d) => ({ d, v: Number(bs.price({ S, K: 
 const decayRows = decay.map((x) => `| ${x.d} | ${usd(x.v)} |`).join('\n') + '\n| 0 (expiration) | $0.00 |';
 const lost10 = decay[0].v - decay[2].v;
 const last10 = decay[2].v;
+const g = (a, b, st = 0.5) => Array.from({ length: Math.round((b - a) / st) + 1 }, (_, i) => a + i * st);
+const c100at = (d) => (d <= 0 ? 0 : bs.price({ S, K: 100, T: d / 365, r: RATE, q: ACME.q, sigma: sig100, type: 'call' }));
+const ks = [80, 85, 90, 95, 100, 105, 110, 115, 120];
 ```
 
 An option's premium answers one question: what is this right worth today? It helps to break that answer into two pieces. One piece is value you could collect immediately, by exercising. The other is everything else: the price of the time left and the chance that the stock moves in your favor before it runs out. Traders split every premium this way without thinking, and so should you.
@@ -32,6 +35,11 @@ An option's premium answers one question: what is this right worth today? It hel
 \[ \text{call intrinsic} = \max(S - K,\ 0) \qquad \text{put intrinsic} = \max(K - S,\ 0) \]
 
 where \(S\) is the stock price and \(K\) is the strike. Intrinsic value can never be negative, because you are never forced to exercise.
+
+```figure line
+{ caption: 'Intrinsic value of a $100-strike call and put against the stock price. Each is zero on its out-of-the-money side and grows $1 for every $1 in the money: at $110 the call is worth $10, at $90 the put is.', alt: 'Two hockey-stick lines: call intrinsic value zero up to $100 then rising; put intrinsic value falling to zero at $100 and flat above.', x: { min: 80, max: 120, fmt: 'strike', label: 'ACME price' }, y: { fmt: 'usd0', label: 'Intrinsic value per share', zero: true }, series: [{ name: '100 call', tone: 'call', points: g(80, 120).map((x) => [x, Math.max(x - 100, 0)]) }, { name: '100 put', tone: 'put', points: g(80, 120).map((x) => [x, Math.max(100 - x, 0)]) }], marks: [{ x: 100, label: 'Strike' }], dots: [{ x: 110, y: 10, label: 'Call $10', tone: 'call', anchor: 'end', below: false }, { x: 90, y: 10, label: 'Put $10', tone: 'put', anchor: 'start', below: false }] }
+```
+
 
 [[Extrinsic value]] is the rest of the premium:
 
@@ -53,6 +61,11 @@ The December 105 put has a midpoint of {{ m(p105) }}.
 Per contract, the 95 call buyer pays {{ usd(intr(95, 'call') * 100) }} for value that already exists and {{ usd(ext(95, 'call') * 100) }} for time.
 :::
 
+```figure stack
+{ caption: `Both options are $5 in the money, so both carry ${usd(intr(95, 'call'))} of intrinsic value. The rest is time: ${m(ext(95, 'call'))} on the 95 call and ${m(ext(105, 'put'))} on the 105 put.`, alt: `Two stacked bars. December 95 call: intrinsic ${usd(intr(95, 'call'))} plus extrinsic ${m(ext(95, 'call'))}. December 105 put: intrinsic ${usd(intr(105, 'put'))} plus extrinsic ${m(ext(105, 'put'))}.`, fmt: 'usd', bars: [{ label: 'December 95 call', total: m(c95), parts: [{ label: 'Intrinsic', value: intr(95, 'call'), tone: 's4' }, { label: 'Extrinsic', value: ext(95, 'call'), tone: 'accent' }] }, { label: 'December 105 put', total: m(p105), parts: [{ label: 'Intrinsic', value: intr(105, 'put'), tone: 's4' }, { label: 'Extrinsic', value: ext(105, 'put'), tone: 'accent' }] }] }
+```
+
+
 ## The pattern across strikes
 
 Here is the same split for the December calls and puts around the money, using midpoints (a midpoint can fall on a half cent, so some are shown to three decimals):
@@ -61,6 +74,11 @@ Here is the same split for the December calls and puts around the money, using m
 |---|---|---|---|---|---|---|
 {{ tbl }}
 
+```figure stack
+{ caption: `The December calls split into their two pieces. Intrinsic value grows by $5 with each lower strike, while extrinsic value is largest at 100 (${m(ext(100, 'call'))}) and thins out on both sides, to ${m(ext(85, 'call'))} at 85 and ${m(ext(110, 'call'))} at 110.`, alt: 'Stacked bars for the December 85 to 110 calls, each split into intrinsic and extrinsic value. Intrinsic shrinks to zero at 100; extrinsic is largest at 100.', fmt: 'usd', labelWidth: 90, bars: [85, 90, 95, 100, 105, 110].map((K) => ({ label: `${K} call`, total: m(row(K).call.mid), parts: [{ label: 'Intrinsic', value: intr(K, 'call'), tone: 's4' }, { label: 'Extrinsic', value: ext(K, 'call'), tone: 'accent' }] })) }
+```
+
+
 Three things stand out.
 
 1. **Extrinsic value peaks at the money.** The 100 call and 100 put are pure extrinsic value, {{ m(row(100).call.mid) }} and {{ m(row(100).put.mid) }}. Moving away from the money in either direction, extrinsic value shrinks.
@@ -68,6 +86,11 @@ Three things stand out.
 3. **Far out-of-the-money options are all extrinsic, but there is not much of it.** The 85 put costs {{ m(row(85).put.mid) }}: every cent is a bet on a large move.
 
 Why does the ATM strike carry the most time value? Because it is where the outcome is least settled. A deep ITM call will almost certainly finish in the money, so there is little uncertainty left to pay for. A far OTM call will almost certainly finish worthless. At the money, a small move either way decides everything, and that uncertainty is exactly what extrinsic value prices.
+
+```figure line
+{ caption: `Extrinsic value across strikes peaks at the money for calls and puts alike: ${m(ext(100, 'call'))} for the 100 call and ${m(ext(100, 'put'))} for the 100 put, falling away toward the strikes where the outcome is nearly settled.`, alt: 'Two hump-shaped lines of extrinsic value against strike from $80 to $120, both peaking at the $100 strike.', x: { min: 80, max: 120, fmt: 'strike', label: 'Strike (ACME at $100)' }, y: { fmt: 'usd0', label: 'Extrinsic value per share', zero: true }, series: [{ name: 'Calls', tone: 'call', points: ks.map((K) => [K, ext(K, 'call')]) }, { name: 'Puts', tone: 'put', dash: true, points: ks.map((K) => [K, ext(K, 'put')]) }], dots: [{ x: 100, y: ext(100, 'call'), label: `ATM ${m(ext(100, 'call'))}`, tone: 'call', below: false, anchor: 'start' }] }
+```
+
 
 ## Extrinsic value runs out
 
@@ -82,6 +105,11 @@ Suppose ACME sits at exactly $100 until expiration, with nothing else changing. 
 
 Over the first 20 days the call loses {{ usd(lost10) }} of its {{ usd(decay[0].v) }}. It loses the remaining {{ usd(last10) }} in the last 10. The holder of an option is paying this decay every day; the writer is collecting it. [The Greeks in practice](#core-05) measures it precisely as theta.
 :::
+
+```figure line
+{ caption: `The December 100 call with ACME pinned at $100. Its value slides slowly at first, from ${usd(decay[0].v)} to ${usd(last10)} over 20 days, then drops the last ${usd(last10)} in the final 10.`, alt: 'Curve of the December 100 call value against days left, from 30 on the left to 0 on the right, falling slowly and then steeply near expiration.', x: { min: 30, max: 0, fmt: 'num0', label: 'Days left to expiration' }, y: { fmt: 'usd0', label: 'Call value per share', zero: true }, series: [{ name: '100 call, ACME at $100', tone: 'call', points: g(0, 30, 0.25).map((d) => [d, c100at(d)]) }], dots: [{ x: 30, y: decay[0].v, label: `30 days ${usd(decay[0].v)}`, tone: 'call', anchor: 'start', below: false }, { x: 10, y: decay[2].v, label: `10 days ${usd(last10)}`, tone: 'call', anchor: 'end', below: true }, { x: 0, y: 0, label: 'Expiration $0', tone: 'call', anchor: 'end', below: false }] }
+```
+
 
 The chart below plots the price of the 100 call against the stock price for three expirations. The longest-dated curve sits highest: more time means more extrinsic value. As expiration approaches, the curve sinks toward the "hockey stick" of intrinsic value, flat at zero below $100 and rising dollar for dollar above it.
 
@@ -102,11 +130,21 @@ You own the December 90 call and want out. ACME is $100.
 Selling is better by {{ usd((c90.bid - intr(90, 'call')) * 100) }}, even though you sell at the bid rather than the midpoint. Exercising would also need $9,000 of cash or margin for the moment you own the shares, and two transactions instead of one.
 :::
 
+```figure stack
+{ caption: `Exercising the 90 call collects only its ${usd(intr(90, 'call') * 100, 0)} of intrinsic value. Selling it at the bid collects that plus ${usd((c90.bid - intr(90, 'call')) * 100)} of extrinsic value, ${usd(c90.bid * 100)} in all.`, alt: `Two bars per contract. Exercise: intrinsic ${usd(intr(90, 'call') * 100, 0)} only. Sell to close: the same intrinsic plus extrinsic ${usd((c90.bid - intr(90, 'call')) * 100)}.`, fmt: 'usd', labelWidth: 120, bars: [{ label: 'Exercise', parts: [{ label: 'Intrinsic', value: intr(90, 'call') * 100, tone: 's4' }] }, { label: 'Sell to close', parts: [{ label: 'Intrinsic', value: intr(90, 'call') * 100, tone: 's4' }, { label: 'Extrinsic', value: (c90.bid - intr(90, 'call')) * 100, tone: 'accent' }] }] }
+```
+
+
 There are narrow exceptions, such as exercising a call just before a large dividend when its extrinsic value is smaller than the dividend. [Exercise, assignment and expiration](#core-07) covers them. As a default, an option holder who wants out sells the option.
 
 :::practice How traders read a premium
 A professional looking at a quote separates the two pieces instantly. Intrinsic value is not really a bet: it is stock exposure paid for in advance. Extrinsic value is the bet. When comparing two options, traders compare their extrinsic value, because that is the part that disappears if the stock does nothing.
 :::
+
+```figure compare
+{ caption: `Per contract: if ACME is still $100 at expiration, the 90 call is worth its ${usd(intr(90, 'call') * 100, 0)} of intrinsic value and the 100 call nothing. Each loses exactly its extrinsic value, ${usd(ext(90, 'call') * 100)} and ${usd(row(100).call.mid * 100)}.`, alt: 'Paired bars for the December 90 and 100 calls, per contract: premium today next to value at expiration with ACME unchanged at $100.', fmt: 'usd', axisFmt: 'usd0', series: [{ name: 'Mid price today', tone: 'call' }, { name: 'Worth at expiration if ACME stays $100', tone: 's4' }], groups: [{ label: '90 call', values: [row(90).call.mid * 100, intr(90, 'call') * 100] }, { label: '100 call', values: [row(100).call.mid * 100, 0] }] }
+```
+
 
 :::key
 Premium = intrinsic value + extrinsic value. Intrinsic value is what exercising today would be worth; extrinsic value is what you pay for the time left and the uncertainty, it is largest at the money, and it falls to zero at expiration. Selling an option captures both pieces; exercising it throws the extrinsic part away.

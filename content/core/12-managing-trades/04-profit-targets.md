@@ -54,6 +54,11 @@ const fair = rules.map(([name, rl]) => ({ name, ...run(0.30, rl) }));
 const edge = rules.map(([name, rl]) => ({ name, ...run(0.25, rl) }));
 const simRow = (x) => `| ${x.name} | ${pct(x.pop, 0)} | ${usd(x.avgW)} | ${usd(x.avgL)} | ${signedUsd(x.ev)} | ${num(x.days, 0)} |`;
 const beWin = (x) => -x.avgL / (x.avgW - x.avgL);
+// figures
+const decayPts = Array.from({ length: 58 }, (_, d) => [d, at(d)]).concat([[58, payoff.pnlAtExpiry(legs, 100)]]);
+const be = payoff.breakevens(legs)[0];
+const popModel = 1 - bs.probITM({ S: 100, K: be, T: 58 / 365, r: RATE, q: ACME.q, sigma: r95.iv, type: 'put' });
+const shortName = ['Hold', '50% target', '50% + stop'];
 ```
 
 A [[credit spread]] reaches its [[max profit]] only at expiration, and only if the underlying finishes beyond the short strike. Well before that, a large part of the credit has usually been earned, while most of the risk is still there. When to take that profit is the question this Lesson answers, and the honest answer depends on a distinction beginners almost always blur: the difference between how often a trade wins and how much it makes.
@@ -67,7 +72,17 @@ Go back to the ACME January 95/90 bull put spread from [the trading plan](#core-
 {{ decayDays.map(decayRow).join('\n') }}
 | 58 | 0 | {{ usd(payoff.pnlAtExpiry(legs, 100)) }} | 100% |
 
+```figure line
+{ caption: `With ACME pinned at $100, the spread earns its credit slowly at first and fastest at the end: ${pct(at(15) / maxP, 0)} of the ${usd(maxP)} max profit after 15 days, half after ${int(first50)}, all of it only at expiration.`, alt: 'Curve of the spread’s P&L against days passed with ACME unchanged, rising slowly and then steeply to the max profit at day 58, with a dashed line at half the max profit.', x: { min: 0, max: 58, fmt: 'int', label: 'Days passed (ACME at $100)' }, y: { fmt: 'usd0', zero: true, min: 0 }, series: [{ name: 'P&L', tone: 'accent', points: decayPts }, { name: 'Half of max profit', tone: 'muted', dash: true, points: [[0, maxP / 2], [58, maxP / 2]] }], dots: [{ x: first50, y: at(first50), label: `Day ${int(first50)}: 50%`, tone: 'ink', below: false, anchor: 'end' }] }
+```
+
+
 With ACME unchanged, the spread crosses half its max profit after {{ int(first50) }} days. At that point, holding to expiration can add at most another {{ usd(remainGain) }}, while the position can still lose {{ usd(remainLoss) }} from here if ACME falls through $90. That lopsided remainder is the argument for a [[profit target]].
+
+```figure stack
+{ withTool: true, caption: `At day ${int(first50)}, what is left on the table against what is still at risk: at most ${usd(remainGain)} more to gain, and up to ${usd(remainLoss)} to lose if ACME falls through $90.`, alt: 'Two bars: a short bar for the profit still available and a long bar for the loss still possible.', labelWidth: 140, bars: [{ label: 'Still to gain', parts: [{ label: '', value: remainGain, tone: 'gain' }], total: '' }, { label: 'Still at risk', parts: [{ label: '', value: remainLoss, tone: 'loss' }], total: '' }] }
+```
+
 
 ```tool position-builder
 { title: 'ACME January 95/90 bull put spread', legs, range: [82, 112], daysPassed: 30 }
@@ -115,11 +130,26 @@ Taking profits at 50% raised the probability of profit from {{ pct(fair[0].pop, 
 All three rules now make money, but not equally. Holding to expiration earned {{ signedUsd(edge[0].ev) }} per trade over {{ num(edge[0].days, 0) }} days; the 50% target earned {{ signedUsd(edge[1].ev) }} per trade over about {{ num(edge[1].days, 0) }} days. In this test the target gave up most of the edge: even per day held, it earned {{ usd(edge[1].ev / edge[1].days) }} against {{ usd(edge[0].ev / edge[0].days) }} for holding. What it bought was a higher win rate and fewer days exposed to gaps near expiration.
 :::
 
+```figure compare
+{ caption: `Expected value per trade by exit rule. At a fair price every rule lands near zero; with the seller's edge, holding earns ${signedUsd(edge[0].ev)} and the 50% target ${signedUsd(edge[1].ev)}.`, alt: 'Grouped bars of expected value per trade for three exit rules, in the fair world near zero and in the edge world positive, highest for holding to expiration.', fmt: 'signed', series: [{ name: 'Fair price (30% realized)', tone: 'muted' }, { name: 'Seller’s edge (25% realized)', tone: 'accent' }], groups: fair.map((x, i) => ({ label: shortName[i], values: [x.ev, edge[i].ev] })) }
+```
+
+
 Two lessons come out of this. First, a high POP is not evidence of a good strategy; it is often the result of taking small wins and leaving large losses alone. With the 50% rule's average win of {{ usd(edge[1].avgW) }} and average loss of {{ usd(edge[1].avgL) }}, the trade needs to win {{ pct(beWin(edge[1]), 0) }} of the time just to break even; it won {{ pct(edge[1].pop, 0) }}, which is why its profit per trade was thin. Second, the edge lives in the entry price. Selling premium that is rich, or buying it when it is cheap, is where money is made; exit rules decide how much of that edge you keep and how bumpy the ride is.
+
+```figure compare
+{ caption: `In the edge world, the win rate each rule achieved against the win rate its own average win and loss require. The 50% target won ${pct(edge[1].pop, 0)} of the time but needed ${pct(beWin(edge[1]), 0)}, a thin margin.`, alt: 'Grouped bars for three exit rules comparing the break-even win rate with the achieved win rate.', fmt: 'pct', axisFmt: 'pct', series: [{ name: 'Needed to break even', tone: 'muted' }, { name: 'Achieved', tone: 'accent' }], groups: edge.map((x, i) => ({ label: shortName[i], values: [beWin(x), x.pop] })) }
+```
+
 
 :::warning The broker's "probability of profit" is a model number
 Many platforms show a POP next to every order. It comes from the option prices themselves, treated as if they were a forecast. A short spread will always show a high POP because it profits in a wide range of outcomes; that number says nothing about whether the premium you collected is enough to pay for the losses.
 :::
+
+```figure ladder
+{ caption: `Why the POP is high by construction: the spread profits anywhere above ${usd(be)}, so ACME can fall ${usd(100 - be)} and it still wins, and option prices put the odds of that at about ${pct(popModel, 0)}. Whether the losses below are paid for is a separate question.`, alt: 'Price ladder for the 95/90 put spread: max loss below $90, partial loss up to the break-even, profit above it including ACME at $100.', min: 85, max: 106, points: [{ x: 90, label: 'Long put', tone: 'put' }, { x: be, label: 'Break-even', tone: 'ink' }, { x: 100, label: 'ACME', tone: 'muted' }], zones: [{ to: 90, label: 'Max loss', tone: 'loss' }, { from: 90, to: be, label: 'Loss', tone: 'warn' }, { from: be, label: 'Profit', tone: 'gain' }] }
+```
+
 
 ## Choosing a target
 

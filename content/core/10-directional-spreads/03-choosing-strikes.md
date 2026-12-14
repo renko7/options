@@ -31,6 +31,12 @@ const S = Object.fromEntries(rows.map((x) => [`${x.a}/${x.b}`, x]));
 const decS = S['100/105'];
 const janS = spread(jan, 100, 105, 58);
 const p105 = pAbove(105);
+const gr = (a, b, st = 0.5) => Array.from({ length: Math.round((b - a) / st) + 1 }, (_, i) => a + i * st);
+const legLine = (legs, a, b) => gr(a, b).map((x) => [x, payoff.pnlAtExpiry(legs, x)]);
+const byP = rows.slice().sort((u, v) => u.pProfit - v.pProfit);
+const scale = (legs, n) => legs.map((l) => ({ ...l, qty: l.qty * n }));
+const two110 = scale(S['100/110'].legs, 2), three105 = scale(S['100/105'].legs, 3);
+const decAt105 = payoff.pnlAt(decS.legs, 105, 30, env), janAt105 = payoff.pnlAt(janS.legs, 105, 30, env);
 ```
 
 A vertical spread has three settings: which strikes, how far apart, and which expiration. Each one changes what the trade pays, how likely it is to pay, and how it behaves along the way. There is no combination that is better on every count; the skill is matching the settings to your view.
@@ -49,9 +55,20 @@ Read across the rows. The out-of-the-money 105/110 spread offers almost {{ num(S
 The last column is the point. At the market's own odds, every spread's expected P&L is a few dollars below zero: the slippage from the mid, and nothing else.
 :::
 
+```figure line
+{ caption: `The five spreads on one curve: the more often a spread makes money, the less it pays for the risk. The 105/110 pays ${num(S['105/110'].ratio, 1)} to 1 and wins ${pct(S['105/110'].pProfit, 0)} of the time; the 95/100 pays ${num(S['95/100'].ratio, 2)} to 1 and wins ${pct(S['95/100'].pProfit, 0)}.`, alt: 'A falling curve of reward-to-risk against chance of profit, through five dots for the December call spreads from 105/110 at the top left to 95/100 at the bottom right.', x: { min: 0.1, max: 0.8, fmt: 'pct', label: 'Chance of any profit (market odds)' }, y: { fmt: 'num', label: 'Reward : risk', zero: true }, series: [{ name: 'December call spreads', tone: 'accent', points: byP.map((x) => [x.pProfit, x.ratio]) }], dots: byP.map((x, i) => ({ x: x.pProfit, y: x.ratio, label: `${x.a}/${x.b}`, tone: 'call', below: i === 2 || i === 4, anchor: i === 2 || i === 4 ? 'end' : 'start' })) }
+```
+
+
 This is not a coincidence. A spread's price is, roughly, the width times the chance of finishing above the strikes, plus a share of the width for finishing between them. The market prices the trade so that high payoffs come with low probabilities. A trade that "wins 70% of the time" and a trade that "pays 4 to 1" are both fairly priced bets; neither is an edge.
 
+```figure compare
+{ caption: `Expected P&L of each spread at the market's own odds, per spread: every bar sits a few dollars below zero, from ${signedUsd(Math.min(...rows.map((x) => x.ev)))} to ${signedUsd(Math.max(...rows.map((x) => x.ev)))}. That is the cost of filling a little worse than the mid.`, alt: 'Five small negative bars, one per December call spread, all within a few dollars of zero.', series: [{ name: 'Expected P&L at market odds', tone: 'accent' }], groups: rows.map((x) => ({ label: `${x.a}/${x.b}`, values: [x.ev] })), fmt: 'signed', axisFmt: 'usd0' }
+```
+
+
 So where does a spread make money? Only where your view differs from the market's. If you have a reason to believe ACME will be above $105 at December expiration with a probability well above the market's {{ pct(p105, 0) }}, the 100/105 spread, which pays {{ usd(decS.s.maxProfit) }} against {{ usd(-decS.s.maxLoss) }}, has a positive expected value *at your odds*. Choose the strikes that pay most where you think the market is most wrong.
+
 
 :::warning Probability of profit is not a reason to trade
 Platforms show "probability of profit" prominently, and high numbers feel safe. A spread with a high probability of profit simply has a small win and a large loss. Without a view that differs from the market's, a higher probability is bought with a worse payoff, one for one, minus costs.
@@ -64,6 +81,11 @@ Platforms show "probability of profit" prominently, and high numbers feel safe. 
 - **Both strikes out of the money for a cheap, low-probability bet** (105/110): a lottery ticket with a cap.
 - **Both strikes in the money for a high-probability, low-payoff trade** (95/100): equivalent, by the previous Lesson, to selling the out-of-the-money 95/100 put spread.
 
+```figure line
+{ caption: `Short strike at your target: at $105 the 100/105 spread has already reached its ${usd(S['100/105'].s.maxProfit)} maximum, while the 100/110 shows ${usd(payoff.pnlAtExpiry(S['100/110'].legs, 105))} with half its width unused.`, alt: 'Two call-spread payoffs: 100/105, flat from $105 up, and 100/110, still rising at $105 and flat from $110.', x: { min: 95, max: 115, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: '100/105', tone: 'accent', points: legLine(S['100/105'].legs, 95, 115) }, { name: '100/110', tone: 'call', points: legLine(S['100/110'].legs, 95, 115) }], marks: [{ x: 105, label: 'Target $105' }], dots: [{ x: 105, y: payoff.pnlAtExpiry(S['100/105'].legs, 105), label: `${usd(payoff.pnlAtExpiry(S['100/105'].legs, 105), 0)}`, tone: 'accent', below: false, anchor: 'end' }, { x: 105, y: payoff.pnlAtExpiry(S['100/110'].legs, 105), label: `${usd(payoff.pnlAtExpiry(S['100/110'].legs, 105), 0)}`, tone: 'call', below: true, anchor: 'start' }] }
+```
+
+
 ## How wide
 
 Width scales everything. Wider spreads cost more, risk more, and behave more like the outright long option; narrower ones behave more like an all-or-nothing bet on one price.
@@ -74,6 +96,11 @@ Width scales everything. Wider spreads cost more, risk more, and behave more lik
 | 100/110 | {{ usd(-S['100/110'].s.maxLoss) }} | {{ num(S['100/110'].g.delta, 1) }} shares | {{ signedUsd(S['100/110'].g.theta) }}/day | {{ signedUsd(S['100/110'].g.vega) }} |
 
 Two practical points. First, narrow spreads have more legs per dollar at risk, so commissions and the bid-ask spread take a larger share of the profit. Second, choose the width from the loss you can accept on the trade: two 100/110 spreads risk {{ usd(-2 * S['100/110'].s.maxLoss) }} and three 100/105 spreads risk {{ usd(-3 * S['100/105'].s.maxLoss) }}: the same loss, but different bets on where ACME ends up. See [Managing trades](#core-12) for sizing.
+
+```figure line
+{ caption: `Same money at risk, different bets: two 100/110 spreads (risking ${usd(-2 * S['100/110'].s.maxLoss)}) pay most if ACME runs to $110; three 100/105 spreads (risking ${usd(-3 * S['100/105'].s.maxLoss)}) pay more at $105 and stop there.`, alt: 'Two payoff lines with nearly the same maximum loss: three 100/105 spreads rise faster and cap at $105, two 100/110 spreads rise more slowly and cap at $110.', x: { min: 95, max: 115, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Three 100/105 spreads', tone: 'accent', points: legLine(three105, 95, 115) }, { name: 'Two 100/110 spreads', tone: 'call', points: legLine(two110, 95, 115) }], dots: [{ x: 105, y: payoff.pnlAtExpiry(three105, 105), label: `$105: ${signedUsd(payoff.pnlAtExpiry(three105, 105), 0)}`, tone: 'accent', below: false, anchor: 'end' }, { x: 110, y: payoff.pnlAtExpiry(two110, 110), label: `$110: ${signedUsd(payoff.pnlAtExpiry(two110, 110), 0)}`, tone: 'call', below: false, anchor: 'start' }] }
+```
+
 
 ## Which expiration
 
@@ -87,6 +114,11 @@ The December 100/105 call spread costs {{ usd(decS.fill) }}; the January 100/105
 
 If ACME had instead dipped to $97 by mid-December and recovered to $105 by mid-January, only the January spread would have paid.
 :::
+
+```figure line
+{ caption: `P&L on December expiration day. The December spread has reached its final shape and shows ${usd(decAt105)} at $105; the January spread, with 28 days left, is still a gentle curve and shows ${usd(janAt105)} there.`, alt: 'Two P&L curves on December expiration day: the December spread, a sharp flat-rise-flat shape, and the January spread, a smooth S-curve below it at $105.', x: { min: 90, max: 115, fmt: 'strike', label: 'ACME price on December 18' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'December 100/105', tone: 'accent', points: gr(90, 115).map((x) => [x, payoff.pnlAt(decS.legs, x, 30, env)]) }, { name: 'January 100/105 (28 days left)', tone: 's4', points: gr(90, 115).map((x) => [x, payoff.pnlAt(janS.legs, x, 30, env)]) }], dots: [{ x: 105, y: decAt105, label: `December ${usd(decAt105, 0)}`, tone: 'accent', below: false, anchor: 'end' }, { x: 105, y: janAt105, label: `January ${usd(janAt105, 0)}`, tone: 's4', below: true, anchor: 'start' }] }
+```
+
 
 The longer spread gives your view more time and moves less with every daily wiggle (lower gamma), but it pays less for being right early. Match the expiration to *when* you expect the move: a catalyst date, a seasonal pattern, or simply how long your thesis needs.
 

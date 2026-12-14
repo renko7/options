@@ -22,6 +22,7 @@ const last105 = Number(bs.price({ S: 101, K: 105, T: 30 / 365, r: RATE, q: ACME.
 const n = 10;
 const rt105 = spr(c105) * 100 * n;
 const rt115 = spr(c115) * 100 * n;
+const sk = [70, 75, 80, 85, 90, 95, 100, 105, 110, 115, 120];
 ```
 
 On a stock like ACME the gap between what buyers pay and what sellers receive is usually a cent on a $100 share, so small that most stock traders never think about it. On options it is often the biggest cost you pay, bigger than commissions, and it varies enormously from one contract to the next. This Lesson is about seeing that cost before you trade.
@@ -35,7 +36,17 @@ Every row of a chain shows several prices for the same contract. They mean diffe
 - **[[Mid price]]** (the *mid* or *midpoint*): halfway between the bid and the ask. Nobody is quoting it; it is a reference point, the best simple estimate of what the option is worth right now.
 - **[[Last price]]**: the price of the most recent trade, which may have happened seconds ago or yesterday.
 
+```figure ladder
+{ caption: `The December 105 call's quote on one line. You sell at the bid, ${usd(c105.bid)}, buy at the ask, ${usd(c105.ask)}, and the mid, ${m(c105.mid)}, sits halfway across the ${usd(spr(c105))} spread.`, alt: `Price line for the December 105 call: bid ${usd(c105.bid)}, mid ${m(c105.mid)}, ask ${usd(c105.ask)}, with the spread shaded between bid and ask.`, min: c105.bid - 0.06, max: c105.ask + 0.06, fmt: 'usd', points: [{ x: c105.bid, label: 'Bid', tone: 'put' }, { x: c105.mid, label: 'Mid', tone: 'muted', hideValue: true }, { x: c105.ask, label: 'Ask', tone: 'call' }], zones: [{ from: c105.bid, to: c105.ask, label: `Spread ${usd(spr(c105))}`, tone: 'neutral' }] }
+```
+
+
 The gap between bid and ask is the [[bid-ask spread]]. The bids and asks on a listed option come mostly from market makers, firms that quote both sides all day and earn the spread in exchange for taking the other side of whatever customers want to do.
+
+```figure exchange
+{ caption: `Trading the December 105 call with a market maker. Buying pays the ask, ${usd(c105.ask * 100, 0)} per contract; selling straight back gets the bid, ${usd(c105.bid * 100, 0)}. The ${usd(spr(c105) * 100, 0)} difference is the market maker's pay for standing there.`, alt: `Exchange diagram: you pay the market maker ${usd(c105.ask * 100, 0)} and receive the call; then you hand back the call and receive ${usd(c105.bid * 100, 0)}.`, left: 'You', right: 'Mkt maker', rows: [{ stages: [{ title: 'You buy at the ask', flows: [{ dir: 'right', label: `${usd(c105.ask * 100, 0)}`, kind: 'cash' }, { dir: 'left', label: '105 call', kind: 'option' }] }, { title: 'You sell at the bid', flows: [{ dir: 'right', label: '105 call', kind: 'option' }, { dir: 'left', label: `${usd(c105.bid * 100, 0)}`, kind: 'cash' }] }] }] }
+```
+
 
 :::rule Where the quote comes from (as of 2026)
 The bid and ask your broker shows are normally the national best bid and offer: the best prices across all US options exchanges, which list the same OCC-cleared contracts. Under the industry's options order protection plan, an exchange generally may not execute an order at a price worse than a better price displayed on another exchange. Brokers owe customers best execution under FINRA rules, which means seeking the most favorable terms reasonably available, not just the displayed quote.
@@ -50,6 +61,11 @@ Early in the morning, when ACME was at $101, someone bought the December 110 cal
 
 The live market is bid {{ usd(c110.bid) }}, ask {{ usd(c110.ask) }}. A seller who expects {{ usd(lastPx) }} because that is the "price" is {{ usd(lastPx - c110.bid) }} a share, {{ usd((lastPx - c110.bid) * 100) }} a contract, away from any buyer. Only the bid and ask tell you what you can trade at now.
 :::
+
+```figure ladder
+{ caption: `The December 110 call's stale last price, ${usd(lastPx)}, sits above the whole live market (${usd(c110.bid)} bid, ${usd(c110.ask)} ask). Nobody will pay it now.`, alt: `Price line: bid ${usd(c110.bid)} and ask ${usd(c110.ask)} with the live market shaded between them, and the last trade ${usd(lastPx)} well to the right.`, min: c110.bid - 0.08, max: lastPx + 0.08, fmt: 'usd', points: [{ x: c110.bid, label: 'Bid', tone: 'put' }, { x: c110.ask, label: 'Ask', tone: 'call' }, { x: lastPx, label: 'Last (stale)', tone: 'warn' }], zones: [{ from: c110.bid, to: c110.ask, label: 'Live market', tone: 'neutral' }] }
+```
+
 
 The same trap affects the "change" column, which compares the last price with yesterday's close: an option that has not traded today can show a large change, or none, that has nothing to do with where it is quoted.
 
@@ -67,6 +83,11 @@ Do the same with ten December 115 calls (bid {{ usd(c115.bid) }}, ask {{ usd(c11
 For comparison, buying and selling 1,000 ACME shares across a one-cent spread would cost {{ usd(0.01 * 1000) }}.
 :::
 
+```figure stack
+{ caption: `What a pointless round trip of ten contracts leaves you. Of ${usd(c105.ask * 1000, 0)} put into the 105 calls, ${usd(rt105, 0)} is lost to the spread; of ${usd(c115.ask * 1000, 0)} put into the 115 calls, ${usd(rt115, 0)} is, ${pct(rt115 / (c115.ask * 1000), 0)} of the money.`, alt: `Two bars. Ten 105 calls: ${usd(c105.ask * 1000, 0)} paid, of which ${usd(rt105, 0)} lost. Ten 115 calls: ${usd(c115.ask * 1000, 0)} paid, of which ${usd(rt115, 0)} lost.`, fmt: 'usd0', labelWidth: 130, bars: [{ label: 'Ten 105 calls', total: usd(c105.ask * 1000, 0), parts: [{ label: 'Back at the bid', value: c105.bid * 1000, tone: 'call' }, { label: 'Lost to spread', value: rt105, tone: 'loss' }] }, { label: 'Ten 115 calls', total: usd(c115.ask * 1000, 0), parts: [{ label: 'Back at the bid', value: c115.bid * 1000, tone: 'call' }, { label: 'Lost to spread', value: rt115, tone: 'loss' }] }] }
+```
+
+
 This is why the useful measure is the spread **as a percentage of the mid**:
 
 \[ \text{spread \%} = \frac{\text{ask} - \text{bid} }{ \text{mid} } \]
@@ -76,6 +97,11 @@ It tells you how much of the option's value you give up by crossing the full spr
 | Strike | Bid | Ask | Mid | Spread | Spread % of mid |
 |---|---|---|---|---|---|
 {{ tbl }}
+
+```figure line
+{ caption: `Spread as a share of the mid across the December calls. It stays in single digits from the 70 to the 100 strike (${pct(sprPct(row(100).call))} at 100), then climbs steeply: ${pct(sprPct(c115))} at 115 and ${pct(sprPct(row(120).call))} at 120. The 125 call has no bid at all.`, alt: 'Line chart of bid-ask spread as a percent of mid against strike from $70 to $120: low and flat for in-the-money strikes, rising sharply above $105.', x: { min: 70, max: 120, fmt: 'strike', label: 'Call strike (ACME at $100)' }, y: { fmt: 'pct', label: 'Spread % of mid', zero: true }, series: [{ name: 'December calls', tone: 'call', points: sk.map((k) => [k, sprPct(row(k).call)]) }], dots: [{ x: 100, y: sprPct(row(100).call), label: `100: ${pct(sprPct(row(100).call))}`, tone: 'call', below: false, anchor: 'end' }, { x: 115, y: sprPct(c115), label: `115: ${pct(sprPct(c115))}`, tone: 'call', below: false, anchor: 'end' }] }
+```
+
 
 Two patterns:
 
@@ -92,6 +118,11 @@ A market maker who sells you an option takes on risk and usually hedges it with 
 - **The underlying itself is illiquid** or has a wide stock spread, which makes hedging costly.
 - **Uncertainty is high**: right after the open, ahead of earnings, or during a fast market, quotes widen everywhere.
 - **The option is expensive in dollars**, as with the deep in-the-money strikes.
+
+```figure flow
+{ caption: 'What the spread pays for. Each step costs the market maker something; whatever makes a step dearer (a thin strike, an illiquid stock, a fast market) shows up as a wider quote.', alt: 'Flowchart: market maker sells you an option, hedges it with stock, holds the remaining risk until someone takes the other side, and charges the spread to cover it.', steps: [{ label: 'Sells you the option', sub: 'takes the other side' }, { label: 'Hedges with stock', sub: 'pays the stock spread' }, { label: 'Holds the risk', sub: 'until it can lay it off' }, { label: 'Charges the spread', sub: 'to pay for all three', tone: 'accent' }], perRow: 4 }
+```
+
 
 All of this comes down to [[liquidity]]: how easily and cheaply you can trade a contract in reasonable size without moving its price. Tight spreads, steady volume and high open interest go together. [Choosing a contract and pricing the order](#core-02-choosing-and-ordering) turns this into a checklist.
 

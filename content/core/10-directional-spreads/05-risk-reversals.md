@@ -39,6 +39,8 @@ const find25 = (u, T2, type) => {
   return best;
 };
 const a25c = find25(ACME, T, 'call'), a25p = find25(ACME, T, 'put');
+const gr = (a, b, st = 0.5) => Array.from({ length: Math.round((b - a) / st) + 1 }, (_, i) => a + i * st);
+const legLine = (legs, a, b) => gr(a, b).map((x) => [x, payoff.pnlAtExpiry(legs, x)]);
 ```
 
 A [[risk reversal]] sells an out-of-the-money option on one side and buys an out-of-the-money option on the other. The bullish version sells a put and buys a call; the bearish version buys a put and sells a call. Because the premium from one leg pays for the other, a risk reversal often costs close to nothing, and its price tells you exactly how the market charges for downside against upside.
@@ -57,9 +59,24 @@ At expiration:
 Position Greeks at entry: delta {{ num(g.delta, 0) }} shares, theta {{ signedUsd(g.theta) }} a day, vega {{ signedUsd(g.vega) }} per vol point.
 :::
 
+```figure line
+{ caption: `The two legs and their sum. The short 95 put (orange) carries all the downside below $95, the long 105 call (blue) all the upside above $105, and in between the total sits at the ${usd(rrFill * 100)} debit. At $115 it shows ${signedUsd(payoff.pnlAtExpiry(rr, 115))}; at $85, ${signedUsd(payoff.pnlAtExpiry(rr, 85))}.`, alt: 'Three lines: a short 95 put, a long 105 call, and their sum, which falls below $95, is flat between $95 and $105, and rises above $105.', x: { min: 80, max: 120, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Risk reversal', tone: 'accent', points: legLine(rr, 80, 120) }, { name: 'Short 95 put', tone: 'put', dash: true, points: legLine([rr[0]], 80, 120) }, { name: 'Long 105 call', tone: 'call', dash: true, points: legLine([rr[1]], 80, 120) }], dots: [{ x: 85, y: payoff.pnlAtExpiry(rr, 85), label: `$85: ${signedUsd(payoff.pnlAtExpiry(rr, 85), 0)}`, tone: 'loss', below: true, anchor: 'start' }, { x: 115, y: payoff.pnlAtExpiry(rr, 115), label: `$115: ${signedUsd(payoff.pnlAtExpiry(rr, 115), 0)}`, tone: 'gain', below: false, anchor: 'end' }] }
+```
+
+
 Think of it as owning ACME with a dead zone between $95 and $105. Outside the zone, the risk reversal behaves like 100 shares; inside it, like nothing. Compared with buying 100 shares for $10,000, it needs almost no cash, gives up the first $5 of gains, and is spared the first $5 of losses. If you sold the put and bought the call at the *same* strike, there would be no dead zone at all: that is a [[synthetic long stock|synthetic position]], covered in [What drives an option's price](#core-04).
 
+```figure line
+{ caption: `The risk reversal against 100 shares bought at $100: parallel to the shares outside the $95 to $105 dead zone, flat inside it. It is spared the first $5 of losses and gives up the first $5 of gains, for ${usd(rrFill * 100)} instead of ${usd(10000, 0)}.`, alt: 'Two P&L lines: 100 shares, a straight line, and the risk reversal, which is flat between $95 and $105 and parallel to the shares outside that band.', x: { min: 80, max: 120, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Bullish risk reversal', tone: 'accent', points: legLine(rr, 80, 120) }, { name: '100 shares at $100', tone: 'ink', dash: true, points: legLine(stock, 80, 120) }], marks: [{ x: 95, label: '$95' }, { x: 105, label: '$105' }] }
+```
+
+
 The danger is that "almost free" invites oversizing. One risk reversal carries the downside of 100 shares. Ten of them, entered for {{ usd(rrFill * 1000) }}, carry the downside of 1,000 shares, $95,000 of exposure below $95. The failure mode is the same as for any stock position, a sharp fall, but reached with far less cash up front.
+
+```figure compare
+{ caption: `Ten risk reversals: ${usd(rrFill * 1000)} of cash up front, and an obligation to buy 1,000 shares at $95, ${usd(95000, 0)}, if ACME falls below the put strike.`, alt: 'Two bars on the same scale: a tiny bar for the debit paid and a very tall bar for the $95,000 of stock the short puts can force you to buy.', series: [{ name: 'Ten risk reversals', tone: 'put' }], groups: [{ label: 'Cash paid to enter', values: [rrFill * 1000] }, { label: 'Stock you must buy below $95', values: [95000] }], fmt: 'usd0' }
+```
+
 
 :::rule Margin on the short put (as of 2026)
 The short put in a risk reversal is a naked put unless you hold cash for the full strike. Under the standard exchange and FINRA formula, the minimum margin for a short equity put is the premium plus the greater of 20% of the stock price less the amount the put is out of the money, or 10% of the strike. For the 95 put that is about {{ usd(margin) }}. Brokers may require more, and the requirement rises as the stock falls. Naked puts need a margin account and a high options approval level.
@@ -73,7 +90,17 @@ The real chain prices the 95 put at {{ pct(p95.iv, 1) }} implied volatility and 
 
 That is why the bearish risk reversal, buying the 95 put and selling the 105 call, comes in at about {{ bearMid >= 0 ? usd(bearMid, 2) + ' debit' : usd(-bearMid, 2) + ' credit' }} at the mid instead of the {{ usd(flatRR) }} credit it would bring at a flat 30%. Hedgers pay for the skew; bulls who sell puts collect it.
 
+```figure compare
+{ caption: `Cost of each risk reversal (above zero a debit, below zero a credit). At a flat 30% the bullish one would cost ${usd(flatRR)}; with the skew it costs ${usd(skewRR)}. The bearish one would bring in ${usd(flatRR)} at a flat 30%, but with the skew it is ${bearMid >= 0 ? 'a ' + usd(bearMid) + ' debit' : 'a ' + usd(-bearMid) + ' credit'} at the mid.`, alt: 'Grouped bars for the bullish and bearish 95/105 risk reversals, priced at a flat volatility and with the skew; the skew lowers the bullish cost and raises the bearish one.', series: [{ name: 'Flat 30% volatility', tone: 'muted' }, { name: 'With the skew', tone: 'accent' }], groups: [{ label: 'Bullish: sell 95 put, buy 105 call', values: [flatRR, skewRR] }, { label: 'Bearish: buy 95 put, sell 105 call', values: [-flatRR, bearMid] }], fmt: 'usd', axisFmt: 'usd' }
+```
+
+
 Traders quote skew directly as a risk-reversal volatility: the implied volatility of the 25-[[delta]] call minus that of the 25-delta put, in the same expiration. For ACME's December expiration the 25-delta call (strike about {{ usd(a25c.K, 0) }}) trades at {{ pct(a25c.sig, 1) }} and the 25-delta put (about {{ usd(a25p.K, 0) }}) at {{ pct(a25p.sig, 1) }}: a risk reversal of {{ signed((a25c.sig - a25p.sig) * 100, 1) }} vol points. A more negative number means downside protection is relatively more expensive. Traders watch it move: in a sell-off, demand for puts usually pushes it further below zero, and a bullish risk reversal that cost nothing yesterday can bring in a credit today. See [Implied volatility](#core-06) for where skew comes from.
+
+```figure line
+{ caption: `ACME's December smile, with the two 25-delta strikes marked: the put near ${usd(a25p.K, 0)} at ${pct(a25p.sig, 1)} and the call near ${usd(a25c.K, 0)} at ${pct(a25c.sig, 1)}. The difference, ${signed((a25c.sig - a25p.sig) * 100, 1)} points, is the risk-reversal quote.`, alt: 'Implied volatility against strike for the December expiration, falling from left to right, with dots at the 25-delta put and call strikes.', x: { min: 80, max: 120, fmt: 'strike', label: 'Strike' }, y: { fmt: 'pct1', label: 'Implied volatility' }, series: [{ name: 'December implied volatility', tone: 'accent', points: gr(80, 120).map((k) => [k, smileIV(ACME, k, T)]) }], dots: [{ x: a25p.K, y: a25p.sig, label: `25-delta put ${pct(a25p.sig, 1)}`, tone: 'put', below: false, anchor: 'start' }, { x: a25c.K, y: a25c.sig, label: `25-delta call ${pct(a25c.sig, 1)}`, tone: 'call', below: false, anchor: 'start' }] }
+```
+
 
 ## Three uses
 

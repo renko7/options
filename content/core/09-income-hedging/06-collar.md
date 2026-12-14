@@ -26,6 +26,15 @@ const T = 58 / 365;
 const atmJ = smileIV(ACME, 100, T);
 const flatPut = bs.price({ S: 100, K: 95, T, r: RATE, q: ACME.q, sigma: atmJ, type: 'put' });
 const flatCall = bs.price({ S: 100, K: 105, T, r: RATE, q: ACME.q, sigma: atmJ, type: 'call' });
+const gr = (a, b, st = 0.5) => Array.from({ length: Math.round((b - a) / st) + 1 }, (_, i) => a + i * st);
+const legLine = (legs, a, b) => gr(a, b).map((x) => [x, payoff.pnlAtExpiry(legs, x)]);
+const shares = [{ kind: 'stock', qty: 100, price: 100 }];
+const c95 = r(jan, 95).call;
+const bcs = [{ kind: 'call', qty: 1, strike: 95, premium: c95.ask }, { kind: 'call', qty: -1, strike: 105, premium: c105.bid }];
+const pairs = [[95, 105], [90, 110], [95, 110], [95, 115]];
+const dPut = 100 * bs.greeks({ S: 100, K: 95, T, r: RATE, q: ACME.q, sigma: p95.iv, type: 'put' }).delta;
+const dCall = -100 * bs.greeks({ S: 100, K: 105, T, r: RATE, q: ACME.q, sigma: c105.iv, type: 'call' }).delta;
+const d10at110 = payoff.pnlAt(col, 110, 10, env), d10at85 = payoff.pnlAt(col, 85, 10, env);
 ```
 
 The [protective put](#core-09-protective-put) Lesson ended with a problem: insurance is expensive if you keep buying it. A [[collar]] pays for the put by selling a call. You give up the stock's upside above one strike in exchange for protection below another. If the call brings in as much as the put costs, the protection is "free", and the structure is called a zero-cost collar.
@@ -33,6 +42,11 @@ The [protective put](#core-09-protective-put) Lesson ended with a problem: insur
 ## The position
 
 Long 100 shares, long one put below the stock price, short one call above it, both in the same expiration. Below the put strike you are protected; above the call strike you are capped; in between, you own the stock.
+
+```figure ladder
+{ caption: 'The collar splits the price line into three zones: below the $95 put strike your losses stop, above the $105 call strike your gains stop, and in the $10 between you simply own the stock.', alt: 'Price ladder from $85 to $115 with the put strike at $95, ACME at $100 and the call strike at $105; zones labelled protected, own the stock, and capped.', min: 85, max: 115, points: [{ x: 95, label: 'Put strike', tone: 'put' }, { x: 100, label: 'ACME', tone: 'ink' }, { x: 105, label: 'Call strike', tone: 'call' }], zones: [{ to: 95, label: 'Protected', tone: 'gain' }, { from: 95, to: 105, label: 'Own the stock', tone: 'neutral' }, { from: 105, label: 'Capped', tone: 'loss' }] }
+```
+
 
 :::example A January 95/105 collar on 100 ACME
 You own 100 ACME at $100. In the January expiration ({{ longDate(expJ) }}, 58 days), the 95 put is offered at {{ usd(p95.ask) }} and the 105 call is bid at {{ usd(c105.bid) }}. You enter both as one order and the net is {{ netTxt(net) }} per share.
@@ -46,7 +60,17 @@ At expiration:
 Compare the protective put on its own (the same January 95 put, no call): its max loss is {{ usd(-pps.maxLoss) }} and its break-even {{ usd(pps.breakevens[0]) }}, with unlimited upside. The collar improved both the worst case and the break-even by {{ usd(c105.bid) }} a share, the premium of the call you sold, and paid for that with everything above $105.
 :::
 
+```figure line
+{ caption: `The collar against the same put bought alone and against bare shares. The call lifts the collar ${usd(c105.bid * 100)} above the protective put up to $105 (worst case ${usd(s.maxLoss)} against ${usd(pps.maxLoss)}), then caps it at ${usd(s.maxProfit)}; at $125 the shares make $2,500 and the collar still ${usd(payoff.pnlAtExpiry(col, 125))}.`, alt: 'Three P&L lines: shares, a straight line; the protective put, flat below $95 and rising; the collar, flat below $95, rising to $105 and flat above.', x: { min: 80, max: 125, fmt: 'strike', label: 'ACME price at January expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Collar 95/105', tone: 'accent', points: legLine(col, 80, 125) }, { name: 'Protective 95 put', tone: 'put', points: legLine(pp, 80, 125) }, { name: 'Shares only', tone: 'ink', dash: true, points: legLine(shares, 80, 125) }], dots: [{ x: 85, y: s.maxLoss, label: `Floor ${usd(s.maxLoss, 0)}`, tone: 'loss', below: false, anchor: 'start' }, { x: 120, y: s.maxProfit, label: `Cap ${usd(s.maxProfit, 0)}`, tone: 'gain', below: true, anchor: 'end' }] }
+```
+
+
 The collar's payoff has a shape you will meet again in [Directional spreads](#core-10): flat, a rising slope between two strikes, flat again. That is a bull call spread. By [[put-call parity]], stock plus a long put plus a short call has the same payoff as a long 95 call plus a short 105 call plus cash. A collared stock is no longer really a stock position; it is a limited-risk, limited-reward bet that ACME finishes higher within a $10 band.
+
+```figure line
+{ caption: `The collared stock and a 95/105 bull call spread, both in January, at expiration. The two lines run in parallel, ${usd(Math.abs(payoff.pnlAtExpiry(bcs, 120) - payoff.pnlAtExpiry(col, 120)))} apart: the interest, dividend and spreads that parity leaves.`, alt: 'Two parallel lines with the same shape, flat, rising between $95 and $105, flat: the collar and the bull call spread.', x: { min: 85, max: 115, fmt: 'strike', label: 'ACME price at January expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Collar: shares + 95 put − 105 call', tone: 'accent', points: legLine(col, 85, 115) }, { name: '95/105 bull call spread', tone: 'call', dash: true, points: legLine(bcs, 85, 115) }], marks: [{ x: 95, label: '$95' }, { x: 105, label: '$105' }] }
+```
+
 
 ## Choosing the strikes
 
@@ -61,9 +85,19 @@ The two strikes trade off against each other. A tighter floor costs more; a lowe
 
 The symmetric collars, $5 or $10 either side, are close to zero cost. Keeping more upside with the same floor (95/110, 95/115) costs real money, because the call you sell is further out of the money and worth less.
 
+```figure compare
+{ caption: `Net cost per share of each collar (above zero is a debit, below zero a credit). The symmetric 95/105 and 90/110 sit near zero; pushing the cap to 115 costs ${usd(cost(jan, 95, 115))} a share in January.`, alt: 'Grouped bars of net collar cost for four strike pairs in December and January; the 95/110 and 95/115 bars are clearly positive.', series: [{ name: 'December', tone: 's4' }, { name: 'January', tone: 'accent' }], groups: pairs.map(([p, c]) => ({ label: `${p} / ${c}`, values: [cost(dec, p, c), cost(jan, p, c)] })), fmt: 'usd', axisFmt: 'usd' }
+```
+
+
 ## How skew prices a collar
 
 Equity puts trade at higher implied volatility than calls the same distance away (the [[volatility skew]]). In January, the 95 put is priced at {{ pct(p95.iv, 1) }} implied volatility and the 105 call at {{ pct(c105.iv, 1) }}. If both were priced at the January at-the-money volatility of {{ pct(atmJ, 1) }}, the put would be worth {{ usd(flatPut) }} and the call {{ usd(flatCall) }}; with the skew, their theoretical values are {{ usd(p95.theo) }} and {{ usd(c105.theo) }}. The skew makes the protection you buy dearer and the upside you sell cheaper, so a zero-cost collar has to give up more upside than it would in a market without skew. The call still comes out slightly ahead here because ACME's forward price sits above $100 (the interest rate is higher than the dividend yield), which makes calls a little more valuable than puts equally far from spot.
+
+```figure compare
+{ caption: `What the skew does to the two legs. At the flat ${pct(atmJ, 1)} volatility the 95 put would be worth ${usd(flatPut)}; at its skewed ${pct(p95.iv, 1)} it is ${usd(p95.theo)}. The 105 call drops from ${usd(flatCall)} to ${usd(c105.theo)}.`, alt: 'Grouped bars: the January 95 put is worth more with skew than at a flat volatility; the 105 call is worth less.', series: [{ name: 'Flat at-the-money vol', tone: 'muted' }, { name: 'With the skew', tone: 'accent' }], groups: [{ label: 'January 95 put (you buy)', values: [flatPut, p95.theo] }, { label: 'January 105 call (you sell)', values: [flatCall, c105.theo] }], fmt: 'usd', axisFmt: 'usd' }
+```
+
 
 :::warning "Zero cost" is not free
 A zero-cost collar costs no cash, but it is paid for: you have sold every dollar of ACME above $105 until January. If ACME rallies to $125, the collar makes {{ usd(payoff.pnlAtExpiry(col, 125)) }} where the shares alone would make $2,500. Whether that is a good trade depends on how much you value the protection, not on the cash price of zero.
@@ -73,11 +107,26 @@ A zero-cost collar costs no cash, but it is paid for: you have sold every dollar
 
 With ACME at $100 the collar's [[position delta]] is {{ num(g.delta, 0) }} shares, against 100 for the shares alone: the put and the call each take away part of it. Its theta ({{ signedUsd(g.theta) }} a day) and vega ({{ signedUsd(g.vega) }} per vol point) are close to zero, because the long put and the short call largely cancel. You are neither long nor short volatility to any meaningful degree; you have simply traded a range of outcomes for certainty at the ends.
 
+```figure compare
+{ caption: `Where the collar's delta comes from: 100 from the shares, ${num(dPut, 0)} from the long put and ${num(dCall, 0)} from the short call, leaving ${num(g.delta, 0)} shares.`, alt: 'Bars of delta in shares: shares +100, long 95 put negative, short 105 call negative, collar total in between.', series: [{ name: 'Delta (shares)', tone: 'accent' }], groups: [{ label: '100 shares', values: [100] }, { label: 'Long 95 put', values: [dPut] }, { label: 'Short 105 call', values: [dCall] }, { label: 'Collar', values: [g.delta] }], fmt: 'num0', axisFmt: 'num0' }
+```
+
+
 That has a practical consequence: a collar responds slowly before expiration. Ten days in, at $110 the position shows {{ usd(payoff.pnlAt(col, 110, 10, env)) }} (not the full {{ usd(s.maxProfit) }}), and at $85 it shows {{ usd(payoff.pnlAt(col, 85, 10, env)) }} (not the full {{ usd(s.maxLoss) }}). The edges of the payoff are only reached at expiration.
+
+```figure line
+{ caption: `Hold ACME still and the collar creeps toward its edges. At $110 it shows ${usd(d10at110)} on day 10 and reaches ${usd(s.maxProfit)} only on day 58; at $85 it shows ${usd(d10at85)} on day 10 and reaches ${usd(s.maxLoss)} at expiration.`, alt: 'Two curves of collar P&L against days passed: ACME held at $110 rising slowly toward the cap, ACME held at $85 falling slowly toward the floor.', x: { min: 0, max: 58, fmt: 'num0', label: 'Days since entering the collar' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'ACME held at $110', tone: 'call', points: gr(0, 58).map((d) => [d, payoff.pnlAt(col, 110, d, env)]) }, { name: 'ACME held at $85', tone: 'put', points: gr(0, 58).map((d) => [d, payoff.pnlAt(col, 85, d, env)]) }], dots: [{ x: 10, y: d10at110, label: `Day 10: ${usd(d10at110, 0)}`, tone: 'call', below: false, anchor: 'start' }, { x: 10, y: d10at85, label: `Day 10: ${usd(d10at85, 0)}`, tone: 'put', below: true, anchor: 'start' }] }
+```
+
 
 ## Early assignment and expiration
 
 The short call can be assigned early, most likely the day before an [[ex-dividend date]] if ACME has rallied well above $105 (see [Choosing the call](#core-09-choosing-the-call)). If that happens your shares are delivered at $105 and you are left holding a put on stock you no longer own. Sell it; leaving it open turns a hedge into a speculative bet that ACME falls.
+
+```figure flow
+{ caption: 'An early assignment on the short call breaks the collar apart: the shares go out at $105, and the 95 put left behind is no longer a hedge but a bet on a fall. Close it.', alt: 'Flow: ACME rallies above $105 before an ex-dividend date; the short call is assigned; shares delivered at $105; you hold a lone 95 put; sell it.', steps: [{ label: 'ACME well above $105 before an ex-date', tone: 'ink' }, { label: 'Short 105 call assigned early', tone: 'warn' }, { label: 'Shares delivered at $105', tone: 'ink' }, { label: 'A lone 95 put is left: sell it', tone: 'put' }], perRow: 4 }
+```
+
 
 At expiration, exactly one of the three outcomes occurs: the put is exercised (shares sold at $95), the call is assigned (shares sold at $105), or both expire and you keep the shares. To keep the hedge in place, roll the collar to a later expiration before it expires, usually as one order that closes the old options and opens new ones.
 

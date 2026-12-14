@@ -30,9 +30,16 @@ const buyCost = 95 * 100 * assigned;
 const openPx = 92.5;
 const assignLoss = (openPx - 95) * 100 * assigned + putIncome;
 const fridayUp = (103 - 100) * 500;
+// Figures
+const decLegs = [{ kind: 'stock', qty: 500, price: 100 }, { kind: 'call', qty: -5, strike: 100, premium: c100bid, dte: 9 }, { kind: 'put', qty: -5, strike: 95, premium: p95, dte: 9 }];
 ```
 
 This Scenario Exercise follows one account through ACME's December ex-dividend date and the December expiration. Every decision uses something from this Module: dividend risk, pin risk, after-hours exercise and assignment.
+
+```figure timeline
+{ caption: `The scenario's calendar: the dividend-risk decision on ${decDay}, the ex-date on ${exDate}, expiration on ${fri}, and the Monday, ${mon}, when assignments show up in the account.`, alt: 'Timeline from December 9 to December 21: the day before the ex-date, the ex-date, December expiration Friday, and the following Monday.', start: expiryDate(21), end: expiryDate(33), events: [{ date: expiryDate(21), label: 'Day before ex-date', tone: 'call' }, { date: ACME_EX_DIVIDEND, label: `Ex-dividend ${usd(D)}`, tone: 'accent' }, { date: expiryDate(30), label: 'December expiration', tone: 'put' }, { date: expiryDate(33), label: 'Monday: assignments', tone: 'loss' }] }
+```
+
 
 ```scenario
 setup: >-
@@ -94,4 +101,8 @@ steps:
           You sold the puts accepting that you might buy ACME at $95, and the {{ usd(buyCost) }} purchase was covered by cash you had set aside, so there is no margin call. At a {{ usd(openPx) }} open the assigned shares show a loss of {{ usd(-assignLoss) }} after the {{ usd(putIncome) }} premium. Whether to hold them is now a stock decision like any other, made on its own merits rather than in a panic or out of a wish to "get back" to even.
 wrap: >-
   Every decision here was about the gap between the default outcome and the outcome you wanted. Short calls deep in the money before an ex-dividend date are exercised by rational holders, so you close them if you want to keep the stock. Short options within a few cents of the strike at the close are a coin toss decided after hours, so you close them for a few cents. Options that are out of the money at 4:00 p.m. can still be exercised against you until the holders' cut-off. And an assignment, once it happens, is final: you are left with an ordinary stock position to manage on its merits, which is why you size short options so that the shares they could deliver fit your account.
+```
+
+```figure payoff
+{ caption: `The December position at expiration (500 shares counted from $100, short 5 December 100 calls and short 5 December 95 puts): capped above $100, and twice as exposed below $95. The 4:00 p.m. close at $100.04 sits on the cap; the after-hours $93 sits in the zone where the puts add shares.`, alt: 'Expiration P&L of 500 ACME shares with 5 short December 100 calls and 5 short December 95 puts: flat above $100, sloping down between $95 and $100, and sloping twice as steeply below $95, with the close and the after-hours price marked.', legs: decLegs, range: [85, 110], spot: false, breakevens: false, marks: [{ x: 100.04, label: 'Close $100.04' }, { x: 93, label: 'After hours $93' }] }
 ```

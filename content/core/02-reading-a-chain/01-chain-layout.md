@@ -12,6 +12,8 @@ const d100 = Number(row(100).call.delta.toFixed(2));
 const ivs = (k, t) => pct(row(k)[t].iv);
 const exp = expiryDate(30);
 const tabs = EXPIRATIONS.map((e) => `${longDate(e.date)} (${e.dte}d)`).join(' · ');
+const ks = q.rows.map((r) => r.strike).filter((k) => k >= 75 && k <= 125);
+const intr105 = bs.intrinsic({ S: ACME.spot, K: 105, type: 'put' });
 ```
 
 A stock quote is one line: one price to buy, one to sell. An options chain is a grid, because a single stock has dozens of option contracts: every combination of expiration, strike and type. The first time you open one it looks like a spreadsheet exploded. It is in fact laid out very consistently, and once you know where to look, you can find what you need in seconds.
@@ -27,7 +29,17 @@ An [[options chain]] lists every option on one underlying for one expiration at 
 
 Most platforms shade the in-the-money side. Calls are in the money at strikes *below* the stock price, so the upper left is shaded; puts are in the money at strikes *above* it, so the lower right is shaded. A line or a gap between rows marks where the stock price sits.
 
+```figure ladder
+{ caption: 'Where the shading falls with ACME at $100. Strikes below the stock price are in the money for calls (upper left of the grid); strikes above it are in the money for puts (lower right).', alt: 'Strike line from $85 to $115 with ACME at $100. Below $100: calls in the money. Above $100: puts in the money.', min: 85, max: 115, points: [{ x: 90, label: '' }, { x: 95, label: '' }, { x: 100, label: 'ACME', tone: 'accent' }, { x: 105, label: '' }, { x: 110, label: '' }], zones: [{ to: 100, label: 'Calls shaded (ITM)', tone: 'call' }, { from: 100, label: 'Puts shaded (ITM)', tone: 'put' }] }
+```
+
+
 For ACME, the expiration tabs read: {{ tabs }}.
+
+```figure timeline
+{ caption: `ACME's seven expiration tabs, laid out in time. Four fall within the next two months; the last, the LEAPS, is ${EXPIRATIONS[EXPIRATIONS.length - 1].dte} days away.`, alt: 'Timeline from November 2026 to December 2027 with the seven ACME expirations marked, crowded at the start and spread out later.', start: TODAY, end: EXPIRATIONS[EXPIRATIONS.length - 1].date, events: EXPIRATIONS.map((e, i) => ({ date: e.date, label: `${e.dte} DTE`, tone: e.dte === 30 ? 'accent' : 'ink' })) }
+```
+
 
 Some brokers put calls above puts in a single long list instead of side by side, or let you show only calls or only puts. The information is the same.
 
@@ -68,12 +80,22 @@ On the **put** side (right):
 The put is $5 in the money, so this half is shaded. Its price is far higher than the call's because it contains $5 of intrinsic value.
 :::
 
+```figure stack
+{ caption: `The two halves of the 105 row at their midpoints. The put's ${usd(r105.put.mid)} holds ${usd(intr105)} of intrinsic value plus ${usd(r105.put.mid - intr105)} of time; the call's ${usd(r105.call.mid)} is all time value.`, alt: `Two bars: the December 105 put, intrinsic ${usd(intr105)} plus extrinsic ${usd(r105.put.mid - intr105)}; the December 105 call, all extrinsic ${usd(r105.call.mid)}.`, fmt: 'usd', labelWidth: 110, bars: [{ label: '105 call', parts: [{ label: 'Extrinsic', value: r105.call.mid, tone: 'accent' }] }, { label: '105 put', parts: [{ label: 'Intrinsic', value: intr105, tone: 's4' }, { label: 'Extrinsic', value: r105.put.mid - intr105, tone: 'accent' }] }] }
+```
+
+
 ## The IV column
 
 The [[implied volatility]] (IV) column shows, for each option, how much movement in the stock its price implies, expressed as an annualized percentage. Higher IV means a more expensive option, other things equal. You do not need the formula yet; [Implied volatility](#core-06) covers it fully. For now, three uses:
 
 1. **Comparing prices fairly.** A $3.50 option and a $0.55 option cannot be compared on price, but their IVs can. IV is the "price per unit of movement".
 2. **Seeing the skew.** On the December chain the 90 put shows an IV of {{ ivs(90, 'put') }}, the 100 strike {{ ivs(100, 'call') }}, and the 110 call {{ ivs(110, 'call') }}. Downside strikes are priced at higher implied volatility than upside strikes. That pattern, the [[volatility skew]], is normal for stocks and indexes.
+
+```figure line
+{ caption: `The IV column across the December strikes. It falls from ${ivs(80, 'put')} at 80 through ${ivs(100, 'call')} at the money to ${ivs(115, 'call')} at 115: downside strikes cost more per unit of movement.`, alt: 'Line chart of implied volatility against strike from $75 to $125, sloping down from the low strikes and flattening above $110.', x: { min: 75, max: 125, fmt: 'strike', label: 'Strike (ACME at $100)' }, y: { fmt: 'pct', label: 'Implied volatility' }, series: [{ name: 'December IV', tone: 'accent', points: ks.map((k) => [k, row(k).call.iv]) }], dots: [80, 100, 115].map((k) => ({ x: k, y: row(k).call.iv, label: `${k}: ${ivs(k, 'call')}`, tone: 'accent', below: false, anchor: 'start' })) }
+```
+
 3. **Spotting events.** IV rises ahead of known events such as earnings and drops afterwards. A strike or an expiration with unusually high IV is often telling you about something on the calendar.
 
 ## The delta column
@@ -85,6 +107,11 @@ On the December chain:
 - the deep in-the-money 85 call has a delta of {{ d(row(85).call.delta) }}: it moves almost like the stock;
 - the at-the-money 100 call has {{ d(row(100).call.delta) }} and the 100 put {{ d(row(100).put.delta) }};
 - the far out-of-the-money 120 call has {{ d(row(120).call.delta) }}: it barely moves.
+
+```figure compare
+{ caption: `What the delta column says a $1 rise in ACME does to each option, per share: about +${d(row(85).call.delta)} for the deep ITM 85 call, +${d(row(100).call.delta)} for the 100 call, ${d(row(100).put.delta)} for the 100 put and next to nothing for the 120 call.`, alt: 'Bar chart of delta: 85 call near +1, 100 call about +0.5, 100 put about −0.5, 120 call near zero.', fmt: 'num', axisFmt: 'num', series: [{ name: 'Delta', tone: 'accent' }], groups: [{ label: '85 call', values: [row(85).call.delta] }, { label: '100 call', values: [row(100).call.delta] }, { label: '100 put', values: [row(100).put.delta] }, { label: '120 call', values: [row(120).call.delta] }] }
+```
+
 
 Traders also read delta as a rough guide to the chance an option finishes in the money, and they choose strikes by delta ("sell the 30-delta put") as often as by price. That is why it earns a column.
 

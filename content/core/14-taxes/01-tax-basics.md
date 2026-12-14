@@ -42,11 +42,21 @@ Gain or loss from selling or trading an option to buy or sell property that is a
 
 The amount you paid, including commissions, is your **basis**. The amount you received when you closed is your **amount realized**. Gain or loss is the difference, recognized in the tax year in which the position is closed (by sale, expiration, exercise or assignment, each covered in the next two Lessons), not when the market value changes.
 
+```figure flow
+{ caption: 'How a closed option becomes a taxable number: basis in, amount realized out, and the difference counted in the year the position closes, not as its value changes.', alt: 'Flowchart: basis is the price paid plus commissions; amount realized is the proceeds less fees; gain or loss is the difference; it is recognized in the year the position closes.', steps: [{ label: 'Basis', sub: 'price paid + commissions' }, { label: 'Amount realized', sub: 'proceeds − fees' }, { label: 'Gain or loss', sub: 'realized − basis', tone: 'accent' }, { label: 'Taxed in the year it closes', sub: 'sale, expiry, exercise, assignment' }], perRow: 4 }
+```
+
+
 ## Short-term and long-term: the holding period
 
 :::rule Holding period (as of 2026)
 If you hold a capital asset for more than 1 year, the gain or loss is long-term; for 1 year or less, it is short-term. You start counting on the day after you acquired the asset, and the day you dispose of it counts. For securities traded on an exchange, the [[holding period]] runs from the day after the trade date of the purchase to the trade date of the sale, not the settlement dates.
 :::
+
+```figure timeline
+{ caption: `Counting the holding period for an option bought on ${longDate(TODAY)}: the count starts the next day, a sale on ${longDate('2027-11-18')} is exactly one year and still short-term, and ${longDate('2027-11-19')} is the first long-term day.`, alt: 'Timeline from November 18, 2026 to November 19, 2027: purchase, the day the count starts, the one-year mark that is still short-term, and the first long-term day.', start: TODAY, end: '2027-11-19', events: [{ date: TODAY, label: 'Buy (trade date)', tone: 'accent' }, { date: '2026-11-19', label: 'Count starts', tone: 'muted' }, { date: '2027-11-18', label: 'Exactly 1 year: short-term', tone: 'warn' }, { date: '2027-11-19', label: 'Long-term from here', tone: 'call' }], spans: [{ from: '2026-11-19', to: '2027-11-18', label: '1 year or less: short-term' }] }
+```
+
 
 :::rule Rates (as of 2026)
 Net short-term capital gains are taxed at your ordinary income tax rates. Net long-term capital gains are taxed at lower maximum rates, which for most investment gains are 0%, 15% or 20% depending on income.
@@ -60,6 +70,11 @@ On {{ longDate(TODAY) }} you buy two ACME January 105 calls at {{ usd(buy) }}. O
 Gain: ({{ usd(sellPx) }} − {{ usd(buy) }}) × 100 × 2 = **{{ usd(gain1) }}**, held 21 days, so short-term. At the assumed {{ pct(ST, 0) }} rate, the tax is {{ usd(tax1) }}, and it belongs on your 2026 return because the trade closed in 2026.
 :::
 
+```figure stack
+{ caption: `The ${usd(gain1)} short-term gain at the assumed ${pct(ST, 0)} rate: ${usd(tax1)} goes to tax and ${usd(gain1 - tax1)} stays with you.`, alt: 'One stacked bar splitting the gain into the tax at the short-term rate and the amount kept.', labelWidth: 130, bars: [{ label: 'Gain on 2 calls', parts: [{ label: 'Tax', value: tax1, tone: 'warn' }, { label: 'Kept', value: gain1 - tax1, tone: 'accent' }], total: usd(gain1) }] }
+```
+
+
 Since most options are held for weeks or months, nearly all gains from trading listed equity options are short-term. The exception is [[LEAPS]], which last long enough to cross the one-year line, and there the counting rule decides real money.
 
 :::example One day, two tax rates
@@ -71,6 +86,11 @@ On {{ longDate(TODAY) }} you buy one ACME December 2027 100 call (a LEAPS) at {{
 Waiting one day, with ACME unchanged, costs almost nothing in time value and saves {{ usd(lTax18 - lTax19) }} of tax. The market can move a lot in a day, so the trade-off is a real one, but you can only weigh it if you know the dates.
 :::
 
+```figure compare
+{ caption: `Selling the LEAPS one day later: the gain ${Math.round(lGain18) === Math.round(lGain19) ? `is the same ${usd(lGain19, 0)}` : `barely changes (${usd(lGain18, 0)} against ${usd(lGain19, 0)})`}, but the tax falls from ${usd(lTax18, 0)} to ${usd(lTax19, 0)} under this Module's assumed rates.`, alt: 'Grouped bars for selling on November 18 and November 19, 2027: nearly equal gains, and a much smaller tax on the second date.', fmt: 'usd0', series: [{ name: 'Gain', tone: 'accent' }, { name: 'Tax', tone: 'warn' }], groups: [{ label: 'Sell Nov 18: short-term', values: [lGain18, lTax18] }, { label: 'Sell Nov 19: long-term', values: [lGain19, lTax19] }] }
+```
+
+
 ## Netting gains and losses
 
 You do not pay tax on each trade separately. At year end, all your capital gains and losses are combined.
@@ -78,6 +98,11 @@ You do not pay tax on each trade separately. At year end, all your capital gains
 :::rule Netting and the capital loss limit (as of 2026)
 Short-term gains and losses are netted against each other, and long-term gains and losses against each other; the two net results are then combined. If the overall result is a net capital loss, you can deduct up to $3,000 of it against other income ($1,500 if married filing separately). The rest carries over to later years, keeping its short-term or long-term character, until it is used up.
 :::
+
+```figure flow
+{ caption: 'The order of netting: each class first, then the two together. Only a net loss that survives both steps reaches the $3,000 limit; the rest carries forward.', alt: 'Flowchart: net short-term gains and losses, net long-term gains and losses, combine the two results, then deduct up to $3,000 of a net loss and carry the rest forward.', steps: [{ label: 'Net short-term', sub: 'ST gains − ST losses' }, { label: 'Net long-term', sub: 'LT gains − LT losses' }, { label: 'Combine the two', tone: 'accent' }, { label: 'Net loss?', sub: 'deduct up to $3,000, carry the rest', tone: 'warn' }], perRow: 4 }
+```
+
 
 :::example A year of option trading
 Over the year you have {{ usd(stGain, 0) }} of short-term gains and {{ usd(stLoss, 0) }} of short-term losses from options, plus a {{ usd(ltGain, 0) }} long-term gain on a stock.
@@ -89,9 +114,19 @@ Over the year you have {{ usd(stGain, 0) }} of short-term gains and {{ usd(stLos
 The short-term losses also absorbed the long-term gain, which would otherwise have been taxed at the lower long-term rate. Losses are most valuable against short-term gains, and it pays to know the character of what you have before year end.
 :::
 
+```figure compare
+{ caption: `The year's netting: ${usd(stGain, 0)} of short-term gains, ${usd(stLoss, 0)} of short-term losses and a ${usd(ltGain, 0)} long-term gain leave a net loss of ${usd(-total, 0)}. ${usd(deduct, 0)} is deducted this year and ${usd(carry, 0)} carries forward.`, alt: 'Bars for short-term gains, short-term losses, the long-term gain and the net result.', fmt: 'signed', series: [{ name: 'Amount', tone: 'accent' }], groups: [{ label: 'ST gains', values: [stGain] }, { label: 'ST losses', values: [-stLoss] }, { label: 'LT gain', values: [ltGain] }, { label: 'Net', values: [total] }] }
+```
+
+
 ## Where it gets reported
 
 Your broker sends a **Form 1099-B** after the year ends, listing each closed equity or ETF option trade with dates, proceeds and, for most options bought or written since 2014, the basis. You (or your software) carry those trades to **Form 8949** and the totals to **Schedule D** of Form 1040. Broad-based index options are reported differently, on [[Form 6781]]. The [last Lesson](#core-14-section-1256) shows the forms together and lists what the 1099-B does not do for you.
+
+```figure flow
+{ caption: 'Where an equity or ETF option trade travels after year end: the broker’s 1099-B, then Form 8949 trade by trade, then the totals on Schedule D. Broad-based index options go to Form 6781 instead.', alt: 'Flowchart: broker issues Form 1099-B; trades go to Form 8949; totals go to Schedule D of Form 1040.', steps: [{ label: 'Form 1099-B', sub: 'from the broker' }, { label: 'Form 8949', sub: 'each trade' }, { label: 'Schedule D', sub: 'totals, Form 1040', tone: 'accent' }], perRow: 3 }
+```
+
 
 The figures on the 1099-B are a starting point, not the answer. The rest of this Module covers the situations, common among active option traders, where the correct tax result differs from the broker's numbers: wash sales across accounts, straddles, constructive sales and qualified covered calls.
 

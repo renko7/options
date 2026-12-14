@@ -22,11 +22,25 @@ const sp = [{ kind: 'put', qty: -1, strike: 105, premium: p105.bid, dte: 30, iv:
 const sps = payoff.summary(sp);
 const staticRet = prem / 100;
 const calledRet = (105 - 100 + prem) / 100;
+const gr = (a, b, st = 0.5) => Array.from({ length: Math.round((b - a) / st) + 1 }, (_, i) => a + i * st);
+const legLine = (legs, a, b) => gr(a, b).map((x) => [x, payoff.pnlAtExpiry(legs, x)]);
+const callLeg = [cc[1]];
+const cross = 105 + prem;
+const lag125 = payoff.pnlAtExpiry(cc, 125) - payoff.pnlAtExpiry(stock, 125);
+const day10at105 = payoff.pnlAt(cc, 105, 10, env);
+const day10at110 = payoff.pnlAt(cc, 110, 10, env);
+const dUp = payoff.positionGreeks(cc, 115, 0, env).delta;
+const dDn = payoff.positionGreeks(cc, 85, 0, env).delta;
 ```
 
 You own 100 shares of ACME at $100. You like the company, you plan to hold it, and you would not mind selling it at $105. Right now that willingness earns you nothing. A [[covered call]] turns it into cash: you sell a call against the shares and keep the premium, whatever happens.
 
 The call is "covered" because you already own the shares you might have to deliver. If the call is exercised against you, your broker hands over your 100 shares at the strike; you never have to buy stock in the market at a higher price. That is what separates it from the [[naked|naked option]] short call in [Payoffs at expiration](#core-03), whose loss has no limit.
+
+```figure exchange
+{ caption: `Who owes what. Today the call buyer pays you ${usd(prem * 100)}. If ACME finishes above $105, you deliver the 100 shares you already own and receive ${usd(105 * 100, 0)}: you never have to buy stock in the market.`, alt: `Exchange diagram between you, the call writer, and the call buyer. Today the buyer pays you ${usd(prem * 100)}. If exercised, you deliver 100 ACME shares and the buyer pays ${usd(105 * 100, 0)}.`, left: 'You', right: 'Call buyer', rows: [{ stages: [{ title: 'Today: sell the 105 call', flows: [{ dir: 'left', label: `premium ${usd(prem * 100, 0)}`, kind: 'cash' }] }, { title: 'If ACME > $105 at expiry', flows: [{ dir: 'right', label: '100 ACME shares', kind: 'shares' }, { dir: 'left', label: `${usd(105 * 100, 0)} cash`, kind: 'cash' }] }] }] }
+```
+
 
 ## The position
 
@@ -44,6 +58,11 @@ At expiration:
 These figures leave out ACME's $0.50 dividend, which goes ex on {{ longDate(ACME_EX_DIVIDEND) }}, inside this expiration. If you still own the shares that day (you have not been assigned early), you also collect {{ usd(ACME.dividend * 100) }} per 100 shares.
 :::
 
+```figure line
+{ caption: `The two legs and their sum. The short call (blue) costs $100 for every $1 above $105 and exactly cancels the shares' gain there, so the total (green) is flat at ${usd(s.maxProfit)}. At $100 you keep the ${usd(prem * 100)} premium; you break even at ${usd(s.breakevens[0])}.`, alt: 'Three lines: 100 shares bought at $100, a short December 105 call, and their sum, which rises with the stock up to $105 and is flat above it.', x: { min: 80, max: 125, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Covered call', tone: 'accent', points: legLine(cc, 80, 125) }, { name: '100 shares', tone: 'ink', dash: true, points: legLine(stock, 80, 125) }, { name: 'Short 105 call', tone: 'call', dash: true, points: legLine(callLeg, 80, 125) }], marks: [{ x: 105, label: 'Strike $105' }], dots: [{ x: 100, y: payoff.pnlAtExpiry(cc, 100), label: `$100: ${signedUsd(payoff.pnlAtExpiry(cc, 100), 0)}`, tone: 'gain', below: true, anchor: 'start' }, { x: 118, y: s.maxProfit, label: `Called away: ${signedUsd(s.maxProfit, 0)}`, tone: 'gain', below: true }, { x: s.breakevens[0], y: 0, label: `Break-even ${usd(s.breakevens[0])}`, tone: 'ink', below: false, anchor: 'end' }] }
+```
+
+
 Written as a formula, with \(S_T\) the stock price at expiration, \(S_0\) what you paid for the shares and \(c\) the premium:
 
 \[ \text{P\&L per share} = (S_T - S_0) + c - \max(S_T - K,\ 0) \]
@@ -57,6 +76,11 @@ Covered-call writers judge a trade by two numbers.
 The **static return** (also called the return if unchanged) is what you make if the stock does not move: the premium divided by the stock's value. Here that is {{ usd(prem) }} / $100 = {{ pct(staticRet, 2) }} for 30 days.
 
 The **return if called** is what you make if the stock finishes above the strike and is called away: the premium plus the gain up to the strike, divided by the stock's value: ({{ usd(105 - 100) }} + {{ usd(prem) }}) / $100 = {{ pct(calledRet, 2) }} for 30 days.
+
+```figure stack
+{ caption: `The two returns, per share over 30 days. Unchanged, you earn the ${usd(prem)} premium on $100, ${pct(staticRet, 2)}. Called away, you add the $5 climb to the strike, ${pct(calledRet, 2)}, and that is the most the trade can earn.`, alt: `Two bars. ACME unchanged: premium ${usd(prem)}, ${pct(staticRet, 2)}. Called away at $105: $5 stock gain plus ${usd(prem)} premium, ${pct(calledRet, 2)}.`, fmt: 'usd', labelWidth: 170, bars: [{ label: 'ACME unchanged at $100', parts: [{ label: 'Premium', value: prem, tone: 'accent' }], total: pct(staticRet, 2) }, { label: 'Called away at $105', parts: [{ label: 'Stock gain to strike', value: 5, tone: 's4' }, { label: 'Premium', value: prem, tone: 'accent' }], total: pct(calledRet, 2) }] }
+```
+
 
 Both are capped. The return if called is the best you can do. Brokers often show these figures annualized ({{ pct(staticRet * 365 / 30, 1) }} a year for the static return here), which assumes you could repeat the same trade twelve times a year with no losing months. Treat the annualized figure as a unit conversion, not a forecast.
 
@@ -75,6 +99,11 @@ The premium is not a gift. It is what the call buyer pays you for every dollar A
 
 The covered call wins by exactly the premium anywhere at or below $105, and it falls further and further behind above $105 + {{ usd(prem) }} = {{ usd(105 + prem) }}. In a quiet or slowly falling market it is the better position. In a sharp rally it is much worse. In a crash it barely helps.
 
+```figure line
+{ caption: `Shares alone against the covered call. The covered call is ${usd(prem * 100)} ahead anywhere at or below $105, the lines cross at ${usd(cross)}, and at $125 the covered call trails by ${usd(-lag125)}.`, alt: 'Two P&L lines: 100 shares, a straight line, and the covered call, slightly higher below $105 and flat above it; they cross just above $105.', x: { min: 75, max: 130, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Covered call', tone: 'accent', points: legLine(cc, 75, 130) }, { name: 'Shares only', tone: 'ink', dash: true, points: legLine(stock, 75, 130) }], dots: [{ x: cross, y: payoff.pnlAtExpiry(cc, cross), label: `Lines cross at ${usd(cross)}`, tone: 'ink', below: false, anchor: 'end' }, { x: 125, y: payoff.pnlAtExpiry(stock, 125), label: `Shares ${signedUsd(payoff.pnlAtExpiry(stock, 125), 0)}`, tone: 'ink', below: false, anchor: 'end' }, { x: 125, y: payoff.pnlAtExpiry(cc, 125), label: `Covered call ${signedUsd(payoff.pnlAtExpiry(cc, 125), 0)}`, tone: 'accent', below: true, anchor: 'end' }] }
+```
+
+
 :::warning The premium is not a dividend
 Covered-call income is sometimes sold as "extra yield" on shares you own. It is payment for a specific risk you take on: missing large rallies. Over many months, the trader who writes calls collects small, steady premiums and occasionally gives up a large gain. Whether that trade pays depends on whether the calls were sold for more than they turned out to be worth, not on how regular the income felt.
 :::
@@ -87,6 +116,11 @@ Look at the payoff again. Below $105 it rises one-for-one with the stock; above 
 
 The left side is a share plus a short call. The right side is \(K\) in cash minus a put. So "long stock + short call" and "cash equal to the strike + short put" pay exactly the same at expiration. This is [[put-call parity]] from [What drives an option's price](#core-04), rearranged.
 
+```figure line
+{ caption: `What each package is worth at expiration. 100 shares less a 105 call are worth min(S, $105) a share, capped at ${usd(105 * 100, 0)}; ${usd(105 * 100, 0)} in cash less a 105 put is worth exactly the same. The two lines lie on top of each other.`, alt: 'Two identical lines of value at expiration: rising with ACME up to $105, then flat at $10,500.', x: { min: 80, max: 125, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', label: 'Value at expiration' }, series: [{ name: '100 shares + short 105 call', tone: 'accent', points: gr(80, 125).map((x) => [x, 100 * Math.min(x, 105)]) }, { name: `${usd(105 * 100, 0)} cash + short 105 put`, tone: 'put', dash: true, points: gr(80, 125).map((x) => [x, 100 * (105 - Math.max(105 - x, 0))]) }], marks: [{ x: 105, label: 'Strike $105' }] }
+```
+
+
 :::example The December 105 covered call against the December 105 short put
 Selling the December 105 put at its bid of {{ usd(p105.bid) }} brings in {{ usd(p105.bid * 100) }}, with $10,500 of cash set aside to buy the shares if assigned.
 
@@ -98,6 +132,11 @@ Selling the December 105 put at its bid of {{ usd(p105.bid) }} brings in {{ usd(
 
 The numbers differ by a few tens of dollars. That gap is made of the interest the put seller earns on the cash it sets aside, the dividends the shareholder collects, and the bid-ask spread on each option. The risk is identical.
 :::
+
+```figure compare
+{ caption: `The covered call and the short put side by side: max profit ${usd(s.maxProfit)} against ${usd(sps.maxProfit)}, and at $90 ${signedUsd(payoff.pnlAtExpiry(cc, 90))} against ${signedUsd(payoff.pnlAtExpiry(sp, 90))}. The gaps are tens of dollars; the risk is the same.`, alt: 'Grouped bars comparing the covered call and the short put on max profit and on P&L with ACME at $90; each pair is nearly equal.', series: [{ name: 'Covered call (105)', tone: 'accent' }, { name: 'Short put (105)', tone: 'put' }], groups: [{ label: 'Max profit', values: [s.maxProfit, sps.maxProfit] }, { label: 'P&L with ACME at $90', values: [payoff.pnlAtExpiry(cc, 90), payoff.pnlAtExpiry(sp, 90)] }], fmt: 'signed' }
+```
+
 
 This matters for two reasons. First, it removes the idea that a covered call is "conservative" and a short put is "risky": they are the same position. Second, it lets you choose whichever version is cheaper to trade, easier to fund or better for your account type. The [cash-secured put](#core-09-cash-secured-put) Lesson uses this directly.
 
@@ -114,9 +153,19 @@ At the moment you open the trade, with ACME at $100:
 
 That last line is the covered call in one sentence: the position gets less long as the stock goes up and more long as it goes down. See [The Greeks in practice](#core-05) if any of these are unfamiliar.
 
+```figure line
+{ caption: `The covered call's delta in shares, today, across ACME prices: ${num(dDn, 0)} at $85, ${num(g.delta, 0)} at $100 and ${num(dUp, 0)} at $115. It gets less long as the stock rises.`, alt: 'Position delta of the covered call falling from near 100 shares at low ACME prices toward zero at high prices.', x: { min: 80, max: 125, fmt: 'strike', label: 'ACME price today' }, y: { fmt: 'num0', label: 'Delta (shares)', min: 0, max: 100 }, series: [{ name: 'Position delta', tone: 'accent', points: gr(80, 125).map((x) => [x, payoff.positionGreeks(cc, x, 0, env).delta]) }], dots: [{ x: 85, y: dDn, label: `$85: ${num(dDn, 0)}`, tone: 'ink', below: true }, { x: 100, y: g.delta, label: `$100: ${num(g.delta, 0)}`, tone: 'accent', below: false, anchor: 'start' }, { x: 115, y: dUp, label: `$115: ${num(dUp, 0)}`, tone: 'ink', below: false, anchor: 'start' }] }
+```
+
+
 ## Before expiration
 
 The max profit of {{ usd(s.maxProfit) }} arrives only at expiration. If ACME jumps to $105 ten days after you sell the call, the call still has time value, and your position shows {{ usd(payoff.pnlAt(cc, 105, 10, env)) }}, not {{ usd(s.maxProfit) }}. At $110 after ten days it shows {{ usd(payoff.pnlAt(cc, 110, 10, env)) }}. The rest comes from time decay over the remaining 20 days, provided ACME stays above $105. This is why writers whose stock rallies early often face a choice between waiting and [[rolling]], covered in [Managing trades](#core-12).
+
+```figure line
+{ caption: `Hold ACME still and watch the P&L over the 30 days. At $105 the position shows ${usd(day10at105)} on day 10 and only reaches ${usd(s.maxProfit)} at expiration; at $110 it shows ${usd(day10at110)} on day 10.`, alt: 'Two rising curves of covered-call P&L against days passed, for ACME held at $105 and at $110, both reaching the maximum profit on day 30.', x: { min: 0, max: 30, fmt: 'num0', label: 'Days since selling the call' }, y: { fmt: 'usd0' }, series: [{ name: 'ACME held at $110', tone: 'accent', points: gr(0, 30).map((d) => [d, payoff.pnlAt(cc, 110, d, env)]) }, { name: 'ACME held at $105', tone: 's4', points: gr(0, 30).map((d) => [d, payoff.pnlAt(cc, 105, d, env)]) }], dots: [{ x: 10, y: day10at105, label: `Day 10 at $105: ${usd(day10at105, 0)}`, tone: 's4', below: true, anchor: 'start' }, { x: 10, y: day10at110, label: `Day 10 at $110: ${usd(day10at110, 0)}`, tone: 'accent', below: false, anchor: 'end' }, { x: 30, y: s.maxProfit, label: `Max ${usd(s.maxProfit, 0)}`, tone: 'gain', below: true, anchor: 'end' }] }
+```
+
 
 Drag "Days passed" in the builder to see the dashed line climb toward the expiration payoff.
 

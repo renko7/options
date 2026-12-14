@@ -33,9 +33,19 @@ const extr2 = put2 + carry2;
 const p3 = bs.price({ S: 93, K: 95, T: 1 / 365, r: RATE, q: ACME.q, sigma: smileIV(ACME, 95, 1 / 365), type: 'put' });
 const colAt93 = payoff.pnlAtExpiry(col, 93);
 const credit = -colNet;
+const needPerShare = 45000 / sh;
 ```
 
 This exercise uses everything in the Module: covered calls, protective puts, collars, and early assignment around an ex-dividend date. The numbers come from the same ACME chain as the Lessons.
+
+```figure timeline
+{ caption: `The calendar the hedge has to cover. Between today and the January expiration (58 days) sit the ex-dividend date and, three days before expiration, an earnings report: a hedge that ends in December, or a stop order, leaves that report uncovered.`, alt: 'Timeline from November 18, 2026 to January 15, 2027: today, ex-dividend date December 10, earnings January 12, January expiration January 15.', start: TODAY, end: expiryDate(58), events: [{ date: TODAY, label: 'Today: ACME $100', tone: 'ink' }, { date: ACME_EX_DIVIDEND, label: 'Ex-dividend', tone: 's4' }, { date: ACME_EARNINGS, label: 'Earnings', tone: 'warn' }, { date: expiryDate(58), label: 'January expiration', tone: 'accent' }], spans: [{ from: TODAY, to: expiryDate(58), label: 'January options: 58 days' }] }
+```
+
+```figure ladder
+{ caption: `What the 500 shares must fetch. You need ${usd(45000, 0)}, which is ${usd(needPerShare)} a share; ACME is at $100, so the cushion before the sale falls short is ${usd(100 - needPerShare)} a share, less than one bad earnings gap.`, alt: 'Price ladder from $55 to $110: cost basis $60, the $90 a share you need, ACME at $100; the zone below $90 is shaded as not enough.', min: 55, max: 110, fmt: 'usd', points: [{ x: 60, label: 'Bought at', tone: 'muted' }, { x: needPerShare, label: 'Need at least', tone: 'loss' }, { x: 100, label: 'ACME today', tone: 'ink' }], zones: [{ to: needPerShare, label: 'Sale raises too little', tone: 'loss' }, { from: needPerShare, to: 100, label: 'Cushion', tone: 'neutral' }] }
+```
+
 
 ```scenario
 setup: >-
