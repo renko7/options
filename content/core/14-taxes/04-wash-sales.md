@@ -22,6 +22,8 @@ const optLoss = (c105 - optSale) * 100;
 const optNewBasis = optRebuy * 100 + optLoss;
 const taxShift = allowed * ST;
 // figures
+const short = (iso) => longDate(iso).replace(/, 20\d\d$/, '');
+const callDay = expiryDate(7);
 const disallowedFor = (nCalls) => (buyPx - sellPx) * Math.min(nCalls * 100, sharesSold);
 ```
 
@@ -41,7 +43,7 @@ It is also a wash sale if your spouse or a corporation you control makes the pur
 :::
 
 ```figure timeline
-{ caption: `The 61-day window around a loss sale on ${longDate(TODAY)}: a purchase of the same stock, or a call on it, from ${longDate('2026-10-19')} to ${longDate('2026-12-18')} washes the loss. ${longDate('2026-12-19')}, day 31, is the first safe day.`, alt: 'Timeline from October 19 to December 19, 2026 with the loss sale in the middle, 30 days on each side marked as the wash-sale window, and the first safe day after it.', start: '2026-10-19', end: '2026-12-19', events: [{ date: '2026-10-19', label: '30 days before', tone: 'warn' }, { date: TODAY, label: 'Sell at a loss', tone: 'loss' }, { date: '2026-12-18', label: '30 days after', tone: 'warn' }, { date: '2026-12-19', label: 'Day 31: safe', tone: 'accent' }], spans: [{ from: '2026-10-19', to: '2026-12-18', label: '61-day window: no buying' }] }
+{ caption: `The 61-day window around a loss sale on ${longDate(TODAY)}, the bracket: a purchase of the same stock, or a call on it, from ${longDate('2026-10-19')} to ${longDate('2026-12-18')} washes the loss, in any of your accounts. In the Worked Example below, the call bought a week later, on ${short(callDay)}, is inside the window and washes ${usd(disallowed, 0)} of the ${usd(lossTotal, 0)} loss. ${longDate('2026-12-19')}, day 31, is the first safe day.`, alt: 'Timeline from October 19 to December 19, 2026 with the loss sale in the middle, 30 days on each side marked as the wash-sale window, the call bought a week after the sale inside it, and the first safe day after it.', start: '2026-10-19', end: '2026-12-19', events: [{ date: '2026-10-19', label: '30 days before', tone: 'warn' }, { date: TODAY, label: `Sell 200 ACME: ${signedUsd(-lossTotal, 0)}`, tone: 'loss' }, { date: '2026-12-18', label: '30 days after', tone: 'warn' }, { date: callDay, label: `Buy 1 call: ${usd(disallowed, 0)} washed`, tone: 'call' }, { date: '2026-12-19', label: 'Day 31: safe', tone: 'accent' }], spans: [{ from: '2026-10-19', to: '2026-12-18', label: '61-day window: no buying' }] }
 ```
 
 
@@ -51,6 +53,9 @@ Three features of the rule surprise people.
 - **A call option counts as a purchase.** Item 3 means you cannot sell ACME at a loss and buy ACME calls within the window to keep the upside.
 - **It reaches across accounts and people.** A purchase in your other brokerage account, your spouse's account or your IRA counts.
 
+```figure flow
+{ caption: `Whose purchases count, using the Worked Example below: you sell 200 ACME shares at a ${usd(lossTotal, 0)} loss in your taxable account. The left box is the sale; each box on the right is a buyer whose purchase of ACME shares, or a call on ACME, within the 61 days washes the loss. Only the IRA case destroys it; in the others it moves into the replacement's basis.`, alt: 'Flowchart: a loss sale in your taxable account is washed by a purchase within 30 days before or after in the same account, in another account of yours, in your IRA or Roth IRA, where the loss is lost for good, or by your spouse or a corporation you control.', steps: [{ label: 'You sell at a loss', sub: `200 ACME, ${signedUsd(-lossTotal, 0)}, taxable account` }], branches: [{ label: 'Your accounts', sub: 'the same one or any other taxable account', tone: 'warn', edge: 'you buy' }, { label: 'Your IRA or Roth IRA', sub: 'washes it, and the loss is lost for good', tone: 'loss', edge: 'IRA buys' }, { label: 'Your spouse, your company', sub: 'a corporation you control counts too', tone: 'warn', edge: 'related' }] }
+```
 ## Where the disallowed loss goes
 
 A wash sale does not destroy the loss in most cases. It postpones it.
@@ -62,7 +67,7 @@ The disallowed loss is added to the cost of the new stock or securities, which b
 The IRA case is the one where the loss is effectively lost for good: it is disallowed now and never added back anywhere.
 
 ```figure flow
-{ caption: 'A wash sale usually postpones a loss rather than destroying it: the loss rides along in the replacement’s basis and returns when the replacement is sold. Only an IRA replacement loses it for good.', alt: 'Flowchart: loss disallowed; if the replacement is in an IRA, the loss is lost for good; otherwise it is added to the replacement’s basis, with the old holding period carried over, and deducted when the replacement is sold.', steps: [{ label: 'Loss disallowed' }, { label: 'Replacement in an IRA?', sub: 'yes: lost for good', tone: 'warn' }, { label: 'Added to the replacement’s basis', sub: 'holding period carries over' }, { label: 'Replacement sold', sub: 'the loss comes back', tone: 'accent' }], edges: ['', 'no', ''], perRow: 4 }
+{ caption: `Where a disallowed loss goes, with the numbers from the Worked Example below. The first two boxes are the loss sale and the part of it the call washes; the boxes on the right are the two places the replacement can sit. In a taxable account the ${usd(disallowed, 0)} rides along in the call's basis and comes back when the call is sold; bought in an IRA, it is lost for good.`, alt: `Flowchart: 200 ACME shares sold at a ${usd(lossTotal, 0)} loss; one call bought within 30 days washes ${usd(disallowed, 0)}; if the call is in a taxable account, its basis becomes ${usd(callBasis)} and the loss returns when it is sold; if it is in an IRA, the ${usd(disallowed, 0)} is lost for good.`, steps: [{ label: 'Sell 200 ACME', sub: `loss ${usd(lossTotal, 0)}` }, { label: '1 call within 30 days', sub: `${usd(disallowed, 0)} disallowed, ${usd(allowed, 0)} allowed` }], branches: [{ label: 'Call in a taxable account', sub: `basis ${usd(callBasis)}; loss returns when sold, old holding period carried over`, tone: 'accent', edge: 'taxable' }, { label: 'Call in your IRA', sub: `${usd(disallowed, 0)} lost for good`, tone: 'loss', edge: 'IRA' }] }
 ```
 
 
@@ -77,7 +82,7 @@ You bought {{ int(sharesSold) }} ACME shares at ${{ int(buyPx) }} in March 2026.
 :::
 
 ```figure stack
-{ caption: `The ${usd(lossTotal, 0)} stock loss splits in two: ${usd(allowed, 0)} is deductible in 2026, and ${usd(disallowed, 0)} moves into the call, raising its basis from ${usd(callPx * 100)} to ${usd(callBasis)}.`, alt: 'Two stacked bars: the stock loss split into a deductible part and a disallowed part; the call’s basis made of its price plus the disallowed loss.', labelWidth: 120, bars: [{ label: 'Stock loss', parts: [{ label: 'Deductible 2026', value: allowed, tone: 'accent' }, { label: 'Disallowed', value: disallowed, tone: 'warn' }], total: usd(lossTotal, 0) }, { label: 'Call’s basis', parts: [{ label: 'Price', value: callPx * 100, tone: 'call' }, { label: 'Added loss', value: disallowed, tone: 'warn' }], total: usd(callBasis, 0) }] }
+{ caption: `The example's three steps as bars. Top: the ${usd(lossTotal, 0)} stock loss splits into ${usd(allowed, 0)} deductible in 2026 and ${usd(disallowed, 0)} disallowed. Middle: the disallowed part moves into the call, raising its basis from ${usd(callPx * 100)} to ${usd(callBasis)}. Bottom: when the call is sold in 2027 for ${usd(callSale * 100)}, the rest of that basis is the ${usd(-laterResult)} loss on the 2027 return.`, alt: 'Three stacked bars: the stock loss split into a deductible part and a disallowed part; the call’s basis made of its price plus the disallowed loss; the same basis split into the 2027 sale proceeds and the 2027 loss.', labelWidth: 130, bars: [{ label: 'Stock loss, 2026', parts: [{ label: 'Deductible 2026', value: allowed, tone: 'accent' }, { label: 'Disallowed', value: disallowed, tone: 'warn' }], total: usd(lossTotal, 0) }, { label: 'Call’s basis', parts: [{ label: 'Price', value: callPx * 100, tone: 'call' }, { label: 'Added loss', value: disallowed, tone: 'warn' }], total: usd(callBasis, 0) }, { label: 'Call sold, 2027', parts: [{ label: 'Proceeds', value: callSale * 100, tone: 'muted' }, { label: 'Loss in 2027', value: -laterResult, tone: 'loss' }], total: usd(callBasis, 0) }] }
 ```
 
 
@@ -99,7 +104,7 @@ The {{ usd(optLoss) }} loss is disallowed, and the new call's basis is {{ usd(op
 :::
 
 ```figure timeline
-{ caption: `Selling the call on December 1 and rebuying it on December 10 moves the ${usd(optLoss)} loss out of 2026. Added to the new call's basis, it returns as part of a ${usd(optNewBasis)} loss if the call expires in January.`, alt: 'Timeline from December 1, 2026 to January 15, 2027: sell the call at a loss, rebuy it nine days later inside the window, and the expiration where the postponed loss is taken.', start: '2026-12-01', end: expiryDate(58), events: [{ date: '2026-12-01', label: 'Sell at a loss', tone: 'loss' }, { date: '2026-12-10', label: 'Rebuy: loss washed', tone: 'warn' }, { date: '2026-12-31', label: 'Year end', tone: 'muted' }, { date: expiryDate(58), label: 'Expires: loss taken', tone: 'ink' }] }
+{ caption: `Selling the call on December 1 and rebuying it on December 10, nine days later and inside the 30-day window, moves the ${usd(optLoss)} loss out of 2026. Added to the new call's ${usd(optRebuy * 100)} cost, it makes a basis of ${usd(optNewBasis)}, which returns as a ${usd(optNewBasis)} loss if the call expires on ${short(expiryDate(58))}, in 2027.`, alt: 'Timeline from December 1, 2026 to January 15, 2027: sell the call at a loss, rebuy it nine days later inside the window, and the expiration where the postponed loss is taken.', start: '2026-12-01', end: expiryDate(58), events: [{ date: '2026-12-01', label: `Sell at ${usd(optSale)}: ${signedUsd(-optLoss, 0)}`, tone: 'loss' }, { date: '2026-12-10', label: `Rebuy at ${usd(optRebuy)}: washed`, tone: 'warn' }, { date: '2026-12-31', label: 'Year end: no 2026 loss', tone: 'muted' }, { date: expiryDate(58), label: `Expires: ${signedUsd(-optNewBasis, 0)} in 2027`, tone: 'ink' }] }
 ```
 
 
@@ -126,6 +131,10 @@ Brokers are required to report a wash sale on Form 1099-B (box 1g) only when the
 You cannot deduct a loss from a wash sale even if it is not reported on Form 1099-B. Report the sale on Form 8949 with code "W" in column (f) and the disallowed loss as a positive number in column (g).
 :::
 
+```figure flow
+{ caption: `What is reported where. The left box is a purchase that washes a loss; the right boxes are who reports it. Only a same-CUSIP repurchase in the same account reaches the 1099-B. Everything else, including the call bought after the ACME shares were sold in this Lesson's example, is yours to enter on Form 8949: code W in column (f) and the ${usd(disallowed, 0)} as a positive number in column (g).`, alt: `Flowchart: a purchase that washes a loss forks two ways: same security and same account, reported by the broker in box 1g of Form 1099-B; a call after a stock sale, another account, an IRA or a spouse's purchase, not reported, so you enter code W and the disallowed ${usd(disallowed, 0)} on Form 8949.`, steps: [{ label: 'A purchase washes a loss', sub: 'within 30 days, before or after' }], branches: [{ label: 'Broker reports it', sub: 'same CUSIP, same account: Form 1099-B box 1g', tone: 'ink', edge: 'same security' }, { label: 'You report it', sub: `a call after a stock sale, another account, an IRA or a spouse: Form 8949, code W, ${usd(disallowed, 0)} in (g)`, tone: 'warn', edge: 'anything else' }] }
+```
+
 ## Harvesting losses without a wash sale
 
 The ways around the rule all follow from its text.
@@ -134,6 +143,10 @@ The ways around the rule all follow from its text.
 - **Replace with something not substantially identical.** A different company in the same industry, or a broad index fund, keeps market exposure without repurchasing the same stock.
 - **Watch both sides of the window.** Check that you did not buy shares or calls in the 30 days *before* the sale, including dividend reinvestment and purchases in other accounts.
 - **Year end.** A loss realized in late December and "washed" by a purchase in early January moves the loss into the next year at best. In this Lesson's first example, waiting would have kept {{ usd(disallowed, 0) }} of loss in 2026; at the assumed {{ pct(ST, 0) }} rate, that is {{ usd(disallowed * ST) }} of 2026 tax postponed.
+
+```figure compare
+{ caption: `The first example two ways, on the 2026 return at the assumed ${pct(ST, 0)} rate. Teal is the loss deductible in 2026; amber is the 2026 tax it saves. Buying the call a week after the sale leaves ${usd(allowed, 0)} deductible, saving ${usd(allowed * ST)}; waiting until day 31 keeps the whole ${usd(lossTotal, 0)}, saving ${usd(lossTotal * ST)}. The ${usd(disallowed * ST)} difference is postponed, not lost, but only if the replacement is not in an IRA.`, alt: 'Grouped bars for buying the call a week later and for waiting 31 days: the deductible loss and the tax saved in 2026, both twice as large when you wait.', fmt: 'usd0', series: [{ name: 'Loss deductible in 2026', tone: 'accent' }, { name: '2026 tax saved', tone: 'warn' }], groups: [{ label: 'Buy the call a week later', values: [allowed, allowed * ST] }, { label: 'Wait 31 days, then buy', values: [lossTotal, lossTotal * ST] }] }
+```
 
 :::key
 A loss on stock or an option is disallowed if you buy substantially identical stock or securities, or an option to buy them, within 30 days before or after the sale, in any of your accounts, your spouse's, or your IRA. The disallowed loss moves into the replacement's basis and comes back when that is sold, except in an IRA, where it is lost. Brokers report only same-security, same-account wash sales; the rest are yours to find.

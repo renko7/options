@@ -36,6 +36,13 @@ const varNormal = ivAfter * ivAfter / (ivE * ivE), varEvent = 1 - varNormal;
 const mv = straddle / 100;
 const xsE = Array.from({ length: 61 }, (_, i) => 85 + i * 0.5);
 const nByCredit = Math.floor(budget / icCredit);
+const callBefore = (S) => P(105, 'call', ivE, T3, S) * 100;
+const callAfter = (S) => P(105, 'call', ivAfter, 2 / 365, S) * 100;
+const xsC = Array.from({ length: 57 }, (_, i) => 96 + i * 0.25);
+const callBE = xsC.find((S) => callAfter(S) >= c105 * 100);
+const replay = past.map((x) => [x, after(longStraddle, 100 * (1 + x)), after(ic, 100 * (1 + x))]);
+const replayWinsIC = replay.filter((r) => r[2] > 0).length;
+const replaySum = (k) => replay.reduce((a, r) => a + r[k], 0);
 ```
 
 An [[earnings announcement]] is the one large, scheduled piece of news in a stock's quarter. The stock often gaps, up or down, by more than it moves in a normal week, and everyone knows the date in advance. Options prices reflect that, and the way they reflect it creates a pattern that catches almost every beginner once: you can be right about the direction and still lose.
@@ -43,7 +50,7 @@ An [[earnings announcement]] is the one large, scheduled piece of news in a stoc
 In this Module, ACME reports after the close on Tuesday, {{ longDate('2027-01-12') }}. The January options expire three days later, on Friday the 15th.
 
 ```figure timeline
-{ caption: `The event window: ACME reports after the close on ${longDate('2027-01-12').replace(', 2027', '')}, implied volatility collapses by the next morning, and the January options expire two days after that.`, alt: 'Timeline from January 11 to January 15, 2027: the earnings report after the close on the 12th, the morning after on the 13th, and January expiration on the 15th.', start: '2027-01-11', end: expiryDate(58), events: [{ date: '2027-01-12', label: 'Report after the close', tone: 'warn' }, { date: '2027-01-13', label: 'Morning after: vol crush', tone: 'accent' }, { date: expiryDate(58), label: 'January expiration', tone: 'muted' }], spans: [{ from: '2027-01-12', to: expiryDate(58), label: '3 days left at the report' }] }
+{ caption: `The event window for the January options. ACME reports after the close on ${longDate('2027-01-12').replace(', 2027', '')}, with the options at ${pct(ivE, 0)} implied volatility; by the next morning it has collapsed to about ${pct(ivAfter, 0)}; and the January options expire two days after that. The bracket is the three days the options have left when the news comes out.`, alt: 'Timeline from January 11 to January 15, 2027: the earnings report after the close on the 12th, the morning after on the 13th, and January expiration on the 15th.', start: '2027-01-11', end: expiryDate(58), events: [{ date: '2027-01-12', label: `Report after the close: IV ${pct(ivE, 0)}`, tone: 'warn' }, { date: '2027-01-13', label: `Morning after: IV ${pct(ivAfter, 0)}`, tone: 'accent' }, { date: expiryDate(58), label: 'January expiration', tone: 'muted' }], spans: [{ from: '2027-01-12', to: expiryDate(58), label: '3 days left at the report' }] }
 ```
 
 
@@ -93,7 +100,7 @@ The straddle buyer needed a move of more than about 5% to make money. A 4% move,
 :::
 
 ```figure line
-{ withTool: true, caption: `The morning after, both trades against the opening price. The straddle needs more than about 5%: at $104 it still shows ${signedUsd(after(longStraddle, 104))}. The iron condor wins inside its short strikes (${signedUsd(after(ic, 104))} at $104) and loses at most ${usd(-icS.maxLoss)}.`, alt: 'Two P&L curves against ACME’s opening price after earnings: the long straddle, a V losing in the middle, and the short iron condor, a plateau of profit between the short strikes.', x: { min: 85, max: 115, fmt: 'strike', label: 'ACME opens at (volatility crushed to 30%)' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Long straddle', tone: 'accent', points: xsE.map((S) => [S, after(longStraddle, S)]) }, { name: 'Short iron condor', tone: 's4', points: xsE.map((S) => [S, after(ic, S)]) }], height: 300, dots: [{ x: 104, y: after(longStraddle, 104), label: `Straddle at $104: ${signedUsd(after(longStraddle, 104), 0)}`, tone: 'accent', below: true, anchor: 'start' }, { x: 104, y: after(ic, 104), label: `Condor: ${signedUsd(after(ic, 104), 0)}`, tone: 's4', below: false, anchor: 'start' }] }
+{ withTool: true, caption: `The morning after, with implied volatility crushed to ${pct(ivAfter, 0)}: teal is the long straddle bought for ${usd(straddle)}, purple the short iron condor sold for ${usd(icCredit / 100)}, against ACME's opening price. The dots are rows of the table. The straddle needs more than about 5%: unchanged at $100 it shows ${signedUsd(after(longStraddle, 100), 0)}, at $104 still ${signedUsd(after(longStraddle, 104), 0)}, and only at $108 ${signedUsd(after(longStraddle, 108), 0)}. The iron condor wins inside its short strikes (${signedUsd(after(ic, 100), 0)} at $100) and loses at most ${usd(-icS.maxLoss)}.`, alt: 'Two P&L curves against ACME’s opening price after earnings: the long straddle, a V losing in the middle, and the short iron condor, a plateau of profit between the short strikes.', x: { min: 85, max: 115, fmt: 'strike', label: 'ACME opens at (volatility crushed to 30%)' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Long straddle', tone: 'accent', points: xsE.map((S) => [S, after(longStraddle, S)]) }, { name: 'Short iron condor', tone: 's4', points: xsE.map((S) => [S, after(ic, S)]) }], height: 300, dots: [{ x: 100, y: after(longStraddle, 100), label: `Straddle at $100: ${signedUsd(after(longStraddle, 100), 0)}`, tone: 'accent', below: true, anchor: 'end' }, { x: 104, y: after(longStraddle, 104), label: `$104: ${signedUsd(after(longStraddle, 104), 0)}`, tone: 'accent', below: true, anchor: 'start' }, { x: 108, y: after(longStraddle, 108), label: `$108: ${signedUsd(after(longStraddle, 108), 0)}`, tone: 'accent', below: true, anchor: 'start' }, { x: 100, y: after(ic, 100), label: `Condor at $100: ${signedUsd(after(ic, 100), 0)}`, tone: 's4', below: false, anchor: 'middle' }] }
 ```
 
 
@@ -105,8 +112,8 @@ The dashed line shows the position the morning after, with implied volatility al
 
 The same arithmetic applies to directional trades. Buy the January 105 call for {{ usd(c105) }} before the announcement because you expect good news. ACME rises 4% to $104. The next morning the call is worth about {{ usd(c105After) }}: you were right, and you lost. A long option bought just before earnings is a bet that the move will be bigger than the market expects, not just in your direction.
 
-```figure compare
-{ caption: `Right on direction, wrong on size: the January 105 call cost ${usd(c105 * 100)} per contract before the report and is worth about ${usd(c105After * 100)} the morning after ACME rises 4%.`, alt: 'Two bars: the call’s price before the report and its lower value the morning after a 4 percent rise.', fmt: 'usd0', series: [{ name: 'January 105 call', tone: 'call' }], groups: [{ label: 'Paid before the report', values: [c105 * 100] }, { label: 'Worth after a 4% rise', values: [c105After * 100] }] }
+```figure line
+{ caption: `The value of one January 105 call against ACME's price. Dashed blue is the afternoon before the report, at ${pct(ivE, 0)} implied volatility with 3 days left; solid blue is the morning after, at ${pct(ivAfter, 0)} with 2 days left. You pay ${usd(c105 * 100)} with ACME at $100; after a 4% rise to $104 the call is worth about ${usd(c105After * 100)}. The crush drops the whole curve, so the morning after the call only gets back to what you paid above about ${usd(callBE)}, a move of ${pct(callBE / 100 - 1)}.`, alt: `Two curves of the January 105 call's value against ACME: before the report, higher and smoother; the morning after, lower, near zero until ACME approaches $105. Dots at the ${usd(c105 * 100)} paid with ACME at $100, the ${usd(c105After * 100)} value at $104, and the break-even near ${usd(callBE)}.`, x: { min: 96, max: 110, fmt: 'strike', label: 'ACME price' }, y: { fmt: 'usd0', zero: true, label: 'Value of one call' }, series: [{ name: 'Before the report (IV 70%)', tone: 'call', dash: true, points: xsC.filter((S) => S <= 110).map((S) => [S, callBefore(S)]) }, { name: 'Morning after (IV 30%)', tone: 'call', points: xsC.filter((S) => S <= 110).map((S) => [S, callAfter(S)]) }], dots: [{ x: 100, y: c105 * 100, label: `Paid ${usd(c105 * 100, 0)} at $100`, tone: 'ink', below: false, anchor: 'end' }, { x: 104, y: c105After * 100, label: `After, at $104: ${usd(c105After * 100, 0)}`, tone: 'loss', below: true, anchor: 'start' }, { x: callBE, y: c105 * 100, tone: 'ink' }], marks: [{ x: callBE, label: `Back to cost: ${usd(callBE)}` }] }
 ```
 
 
@@ -121,6 +128,12 @@ There is no structural free lunch on either side.
 - **Selling earnings premium** wins most of the time, because the stock usually moves less than the straddle implies, and loses large amounts occasionally. Over many quarters it pays only if the premium collected exceeds the average loss on the big gaps. Use [[defined risk]] structures such as iron condors or [[credit spreads|credit spread]]; a naked short straddle through earnings has a stress loss that only the next gap will reveal.
 - **Buying earnings premium** loses most of the time, in small amounts, and wins large when the move exceeds expectations. It pays only if you can identify announcements where the market is underpricing the move, which is a claim about information most traders do not have.
 - **Not trading** is a choice. Closing positions before the announcement removes the gap from your results. Many experienced traders do exactly that with everything except their deliberate earnings positions.
+
+Replayed over ACME's last eight reports, at this quarter's prices, the iron condor seller wins {{ int(replayWinsIC) }} times out of eight and nets {{ signedUsd(replaySum(2)) }}; the straddle buyer nets {{ signedUsd(replaySum(1)) }}. Eight reports are far too few to say which side has the edge.
+
+```figure compare
+{ caption: `Each pair of bars is one of ACME's last eight earnings moves, replayed on this quarter's trades the morning after: teal is the long straddle bought for ${usd(straddle)}, purple the short iron condor sold for ${usd(icCredit / 100)}. The seller wins ${int(replayWinsIC)} of the eight, mostly small, and loses most on the big gaps (${pastList.split(', ')[5]} and ${pastList.split(', ')[1]}); the buyer is the mirror image. Totals: condor ${signedUsd(replaySum(2), 0)}, straddle ${signedUsd(replaySum(1), 0)}.`, alt: 'Grouped bars for eight past earnings moves: the long straddle loses on most small moves and wins on the largest; the short iron condor wins on most small moves and loses on the largest.', fmt: 'signed', axisFmt: 'usd0', height: 280, series: [{ name: 'Long straddle', tone: 'accent' }, { name: 'Short iron condor', tone: 's4' }], groups: replay.map(([x, a, b]) => ({ label: (x > 0 ? '+' : '−') + pct(Math.abs(x), 1), values: [a, b] })) }
+```
 
 ## Sizing for the gap
 

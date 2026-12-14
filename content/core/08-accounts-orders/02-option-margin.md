@@ -37,6 +37,13 @@ const loss = (p95later - p95bid) * 100;
 const bsP95 = (S) => bs.price({ S, K: 95, T: 30 / 365, r: RATE, q: ACME.q, sigma: smileIV(ACME, 95, 30 / 365), type: 'put' });
 const p95At = (S) => bsP95(S) - bsP95(100) + p95bid; // anchored to the bid at $100
 const sGrid = Array.from({ length: 41 }, (_, i) => 75 + i);
+const debit = c100ask - c105bid;
+const lcLegs = [{ kind: 'call', qty: 1, strike: 100, premium: c100ask }];
+const npLegs = [{ kind: 'put', qty: -1, strike: 95, premium: p95bid }];
+const ncLegs = [{ kind: 'call', qty: -1, strike: 105, premium: c105bid }];
+const ccLegs = [{ kind: 'stock', qty: 100, price: 100 }, { kind: 'call', qty: -1, strike: 105, premium: c105bid }];
+const dsLegs = [{ kind: 'call', qty: 1, strike: 100, premium: c100ask }, { kind: 'call', qty: -1, strike: 105, premium: c105bid }];
+const eqLater = nPut.req - loss;
 ```
 
 Every option position in a margin account carries a margin requirement: the amount of equity the broker must see in the account to let you hold it. The requirement depends on the strategy, which is why this system is called *strategy-based* margin. The formulas are set by Regulation T and by FINRA and exchange rules; brokers may demand more but not less. This Lesson walks through each strategy with ACME numbers.
@@ -49,6 +56,16 @@ These are the regulatory minimums under Regulation T, FINRA Rule 4210 and the op
 - **Covered calls:** no requirement on the short call; the long stock carries its usual margin (50% initial under Reg T, 25% maintenance under FINRA rules).
 - **Spreads** (long and short legs of the same type on the same underlying, with the long leg expiring no earlier than the short): a debit spread is paid in full; a credit spread requires the difference between the strikes times the multiplier, and the premium received can be applied to it.
 :::
+
+```figure payoffs
+{ caption: `The rule's six cases as positions, each drawn as profit or loss at expiration with ACME from $75 to $125, and each note giving the regulatory minimum this Lesson works out, per contract with ACME at $100. Where the loss is capped (long options, spreads) the requirement equals that cap once the premium received is counted; where it is not (naked options) the requirement is a slice of the stock and keeps moving.`, alt: 'Six small payoff charts with their margin requirements: long call paid in full, naked put, naked call, covered call, put credit spread, call debit spread.', cols: 2, panels: [
+  { title: 'Long December 100 call', tone: 'call', legs: lcLegs, range: [75, 125], notes: [`Pay in full: ${usd(c100ask * 100, 0)}`], openTop: true },
+  { title: 'Naked December 95 put', tone: 'put', legs: npLegs, range: [75, 125], notes: [`Requirement: ${usd(nPut.req, 0)}, rising as ACME falls`] },
+  { title: 'Naked December 105 call', tone: 'call', legs: ncLegs, range: [75, 125], notes: [`Requirement: ${usd(nCall.req, 0)}, rising as ACME rises`], openBottom: true },
+  { title: 'Covered call', tone: 'call', legs: ccLegs, range: [75, 125], notes: [`Call adds nothing; stock 50% down: ${usd(ccCash, 0)} net`] },
+  { title: '95/90 put credit spread', tone: 'put', legs: spreadLegs, range: [75, 125], notes: [`Requirement: the width, ${usd(spreadReq, 0)}`] },
+  { title: '100/105 call debit spread', tone: 'call', legs: dsLegs, range: [75, 125], notes: [`Pay the debit in full: ${usd(debit * 100, 0)}`] } ] }
+```
 
 ## Long options: pay in full
 
@@ -111,7 +128,7 @@ The loss reduces your equity at the same time as the requirement rises. An accou
 :::
 
 ```figure compare
-{ caption: `When ACME falls from $100 to $90 the naked put's requirement rises from ${usd(nPut.req, 0)} to ${usd(nLater.req, 0)} while the position loses ${usd(loss, 0)}: the account needs more equity just as its equity shrinks.`, alt: 'Grouped bars at ACME $100 and $90: the requirement grows and a loss appears at $90.', fmt: 'usd0', series: [{ name: 'Requirement', tone: 'warn' }, { name: 'Loss on the put', tone: 'loss' }], groups: [{ label: 'ACME $100, when sold', values: [nPut.req, 0] }, { label: 'ACME $90, later', values: [nLater.req, loss] }] }
+{ caption: `An account that starts with exactly the ${usd(nPut.req, 0)} the naked December 95 put requires. Teal is your equity; amber is the requirement. When ACME falls from $100 to $90 the put loses ${usd(loss, 0)}, so equity drops to ${usd(eqLater, 0)}, while the requirement rises to ${usd(nLater.req, 0)}: a ${usd(nLater.req - eqLater, 0)} shortfall, just as the position goes wrong.`, alt: 'Grouped bars at ACME $100 and $90: equity and requirement are equal at $100; at $90 equity has fallen and the requirement has risen, leaving a gap.', fmt: 'usd0', series: [{ name: 'Your equity', tone: 'accent' }, { name: 'Requirement', tone: 'warn' }], groups: [{ label: 'ACME $100, when sold', values: [nPut.req, nPut.req] }, { label: 'ACME $90, 20 days later', values: [eqLater, nLater.req] }] }
 ```
 
 
@@ -139,7 +156,7 @@ Unlike the naked put, this requirement does not grow if ACME falls to $90 or $50
 :::
 
 ```figure line
-{ caption: `As ACME falls, the naked December 95 put's requirement keeps climbing (${usd(naked(p95At(85), 85, 95, 'put').req, 0)} at $85), while the 95/90 put spread's stays at ${usd(spreadReq, 0)}, its width, whatever the stock does.`, alt: 'Requirement against ACME price: the naked put line rises steadily as the price falls; the credit spread is a flat line at $500.', x: { min: 75, max: 115, fmt: 'strike', label: 'ACME price (30 days to expiration)' }, y: { fmt: 'usd0', label: 'Requirement', min: 0 }, series: [{ name: 'Naked December 95 put', tone: 'put', points: sGrid.map((x) => [x, naked(p95At(x), x, 95, 'put').req]) }, { name: '95/90 put credit spread', tone: 'put', dash: true, points: sGrid.map((x) => [x, spreadReq]) }], dots: [{ x: 85, y: naked(p95At(85), 85, 95, 'put').req, label: `$85: ${usd(naked(p95At(85), 85, 95, 'put').req, 0)}`, tone: 'put', anchor: 'start', below: false }] }
+{ caption: `Solid orange is the requirement on the naked December 95 put; dashed is the 95/90 put credit spread's. As ACME falls, the naked put's requirement keeps climbing (${usd(naked(p95At(85), 85, 95, 'put').req, 0)} at $85), while the 95/90 put spread's stays at ${usd(spreadReq, 0)}, its width, whatever the stock does.`, alt: 'Requirement against ACME price: the naked put line rises steadily as the price falls; the credit spread is a flat line at $500.', x: { min: 75, max: 115, fmt: 'strike', label: 'ACME price (30 days to expiration)' }, y: { fmt: 'usd0', label: 'Requirement', min: 0 }, series: [{ name: 'Naked December 95 put', tone: 'put', points: sGrid.map((x) => [x, naked(p95At(x), x, 95, 'put').req]) }, { name: '95/90 put credit spread', tone: 'put', dash: true, points: sGrid.map((x) => [x, spreadReq]) }], dots: [{ x: 85, y: naked(p95At(85), 85, 95, 'put').req, label: `$85: ${usd(naked(p95At(85), 85, 95, 'put').req, 0)}`, tone: 'put', anchor: 'start', below: false }, { x: 100, y: naked(p95At(100), 100, 95, 'put').req, label: `$100: ${usd(nPut.req, 0)}`, tone: 'put', anchor: 'start', below: false }, { x: 80, y: spreadReq, label: `Spread: ${usd(spreadReq, 0)} at any price`, tone: 'put', anchor: 'start', below: false }] }
 ```
 
 

@@ -34,6 +34,9 @@ const legLine = (legs, a, b) => gr(a, b).map((x) => [x, payoff.pnlAtExpiry(legs,
 const crossBC = 105 + (c100.ask - bcFill);
 const d10at105 = payoff.pnlAt(bc, 105, 10, env), d10at110 = payoff.pnlAt(bc, 110, 10, env), d20at110 = payoff.pnlAt(bc, 110, 20, env);
 const ladLo = Math.floor((bcMid - 0.2) * 20) / 20, ladHi = Math.ceil((bcNat + 0.15) * 20) / 20;
+const lp = [{ kind: 'put', qty: 1, strike: 100, premium: p100.ask, dte: 30, iv: p100.iv }];
+const lps = payoff.summary(lp);
+const crossBP = 95 - (p100.ask - bpFill);
 ```
 
 A long call is the simplest bullish trade, and the [[long call]] Lesson in [Payoffs at expiration](#core-03) showed its weakness: you pay for every possible rally, including the ones you do not expect. If you think ACME will rise to about $105 over the next month, the part of the call's price that pays for $120 or $130 is money spent on outcomes you do not believe in. A [[vertical spread]] sells that part back.
@@ -91,7 +94,7 @@ Compare the spread with buying the 100 call alone at its ask of {{ usd(c100.ask)
 The spread costs {{ usd((c100.ask - bcFill) * 100) }} less, loses less if ACME goes nowhere, breaks even {{ usd(lcs.breakevens[0] - bcs.breakevens[0]) }} sooner, and does better at every price up to {{ usd(105 + (c100.ask - bcFill)) }}. Above that, the long call keeps going and the spread does not. If your target really is about $105, the spread expresses it better and more cheaply. If you think ACME could double, it is the wrong trade.
 
 ```figure line
-{ caption: `The spread against the 100 call alone. The spread is ahead everywhere up to ${usd(crossBC)}, by ${usd((c100.ask - bcFill) * 100)} at or below $100; past that crossing the call keeps rising and the spread stays at ${usd(bcs.maxProfit)}.`, alt: `Two P&L lines: the long 100 call and the 100/105 spread; the spread is higher until ${usd(crossBC)}, then the call is higher.`, x: { min: 90, max: 120, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: '100/105 bull call spread', tone: 'accent', points: legLine(bc, 90, 120) }, { name: 'Long 100 call', tone: 'call', points: legLine(lc, 90, 120) }], dots: [{ x: crossBC, y: payoff.pnlAtExpiry(lc, crossBC), label: `Lines cross at ${usd(crossBC)}`, tone: 'ink', below: false, anchor: 'end' }] }
+{ caption: `Green is the 100/105 bull call spread at expiration; blue is the 100 call bought alone at ${usd(c100.ask)}. At or below $100 the spread loses ${usd(-bcs.maxLoss)} against ${usd(-lcs.maxLoss)}; it breaks even at ${usd(bcs.breakevens[0])}, ${usd(lcs.breakevens[0] - bcs.breakevens[0])} sooner than the call's ${usd(lcs.breakevens[0])}. It stays ahead up to ${usd(crossBC)}; past that the call keeps rising and the spread stops at ${usd(bcs.maxProfit)}.`, alt: `Two P&L lines: the long 100 call and the 100/105 spread; the spread is higher until ${usd(crossBC)}, then the call is higher.`, height: 280, x: { min: 90, max: 120, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: '100/105 bull call spread', tone: 'accent', points: legLine(bc, 90, 120) }, { name: 'Long 100 call', tone: 'call', points: legLine(lc, 90, 120) }], dots: [{ x: 91, y: bcs.maxLoss, label: `Max loss ${signedUsd(bcs.maxLoss, 0)} / ${signedUsd(lcs.maxLoss, 0)}`, tone: 'accent', below: false, anchor: 'start' }, { x: 91, y: lcs.maxLoss, tone: 'call' }, { x: bcs.breakevens[0], y: 0, label: `Spread break-even ${usd(bcs.breakevens[0])}`, tone: 'accent', below: false, anchor: 'end' }, { x: lcs.breakevens[0], y: 0, label: `Call break-even ${usd(lcs.breakevens[0])}`, tone: 'call', below: true, anchor: 'start' }, { x: crossBC, y: payoff.pnlAtExpiry(lc, crossBC), label: `Max ${signedUsd(bcs.maxProfit, 0)}; lines cross at ${usd(crossBC)}`, tone: 'gain', below: false, anchor: 'end' }] }
 ```
 
 
@@ -107,15 +110,17 @@ Buy the December 100 put (ask {{ usd(p100.ask) }}) and sell the December 95 put 
 - Break-even: $100 − {{ usd(bpFill) }} = {{ usd(bps.breakevens[0]) }}.
 :::
 
-```figure payoff
-{ caption: `The December 100/95 bear put spread: lose the ${usd(-bps.maxLoss)} debit at or above $100, make ${usd(bps.maxProfit)} at or below $95, break even at ${usd(bps.breakevens[0])}.`, alt: 'P&L of the bear put spread at expiration: flat at a profit below $95, falling between $95 and $100, flat at a loss above $100.', legs: bp, range: [85, 110], dots: [{ x: 90, y: bps.maxProfit, label: `At or below $95: ${signedUsd(bps.maxProfit, 0)}`, tone: 'gain', below: true, anchor: 'middle' }, { x: 105, y: bps.maxLoss, label: `At or above $100: ${signedUsd(bps.maxLoss, 0)}`, tone: 'loss', below: false, anchor: 'middle' }] }
+```figure line
+{ caption: `Orange is the 100/95 bear put spread at expiration; dashed orange is the 100 put bought alone at ${usd(p100.ask)}. Above $100 the spread loses ${usd(-bps.maxLoss)} against ${usd(-lps.maxLoss)} for the put; it breaks even at ${usd(bps.breakevens[0])} against ${usd(lps.breakevens[0])}, and makes ${usd(bps.maxProfit)} at or below $95. The lines cross at ${usd(crossBP)}; below that the put alone keeps gaining.`, alt: 'Two P&L lines: the bear put spread, flat at a profit below $95, falling between $95 and $100, flat at a loss above; and the long 100 put, which keeps rising as ACME falls.', height: 280, x: { min: 82, max: 108, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true, min: -900 }, series: [{ name: '100/95 bear put spread', tone: 'put', points: legLine(bp, 82, 108) }, { name: 'Long 100 put', tone: 'put', dash: true, points: legLine(lp, 82, 108) }], dots: [{ x: 107, y: bps.maxLoss, tone: 'put' }, { x: 107, y: lps.maxLoss, label: `Max loss: spread ${signedUsd(bps.maxLoss, 0)}, put ${signedUsd(lps.maxLoss, 0)}`, tone: 'put', below: true, anchor: 'end' }, { x: bps.breakevens[0], y: 0, label: `Spread break-even ${usd(bps.breakevens[0])}`, tone: 'put', below: false, anchor: 'start' }, { x: lps.breakevens[0], y: 0, label: `Put break-even ${usd(lps.breakevens[0])}`, tone: 'put', below: true, anchor: 'end' }, { x: crossBP, y: bps.maxProfit, label: `Max ${signedUsd(bps.maxProfit, 0)}; lines cross at ${usd(crossBP)}`, tone: 'gain', below: false, anchor: 'start' }] }
 ```
 
 
 Notice the bear put spread costs a little less than the bull call spread, although both are $5 wide and start at the money. Two things cause that. ACME's [[forward price]] is slightly above $100, because the interest rate exceeds the dividend yield, so the market leans very slightly toward higher prices. And the [[volatility skew]] makes the 95 put you sell relatively expensive, which lowers the net debit.
 
-```figure compare
-{ caption: `Two $5-wide spreads starting at the money: the bear put costs ${usd(bpFill * 100)} against ${usd(bcFill * 100)} for the bull call, so it also pays a little more at its best, ${usd(bps.maxProfit)} against ${usd(bcs.maxProfit)}.`, alt: 'Grouped bars comparing the bull call spread and the bear put spread on debit paid and on max profit.', series: [{ name: '100/105 bull call', tone: 'call' }, { name: '100/95 bear put', tone: 'put' }], groups: [{ label: 'Debit paid', values: [bcFill * 100, bpFill * 100] }, { label: 'Max profit', values: [bcs.maxProfit, bps.maxProfit] }], fmt: 'usd0' }
+```figure payoffs
+{ caption: `The two debit spreads side by side, profit or loss at expiration from $88 to $112. Both are $5 wide and start at the money; the bear put costs ${usd(bpFill * 100)} against ${usd(bcFill * 100)} for the bull call, so it also pays a little more at its best, ${usd(bps.maxProfit)} against ${usd(bcs.maxProfit)}.`, alt: 'Two small payoff charts: the 100/105 bull call spread rising between $100 and $105, and the 100/95 bear put spread rising as ACME falls from $100 to $95.', cols: 2, panels: [
+  { title: '100/105 bull call spread', tone: 'call', legs: bc, range: [88, 112], notes: [`Debit ${usd(bcFill * 100, 0)} (fill ${usd(bcFill)})`, `Break-even ${usd(bcs.breakevens[0])}`] },
+  { title: '100/95 bear put spread', tone: 'put', legs: bp, range: [88, 112], notes: [`Debit ${usd(bpFill * 100, 0)} (fill ${usd(bpFill)})`, `Break-even ${usd(bps.breakevens[0])}`] }] }
 ```
 
 

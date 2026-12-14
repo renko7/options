@@ -23,13 +23,20 @@ const p95late = late.rows.find((r) => r.strike === 95).put;
 const p90late = late.rows.find((r) => r.strike === 90).put;
 const comm = 0.65;
 const closeShort = p95late.ask * 100 * n + comm * n;
+const short = (iso) => longDate(iso).replace(', 2026', '');
+const nakedLegs = [{ kind: 'put', qty: -n, strike: 95, premium: p95.bid }];
+const cspLegs = [{ kind: 'put', qty: -1, strike: 95, premium: p95.bid }];
 const legsBP = [{ kind: 'put', qty: -n, strike: 95, premium: p90.ask + fillCr, dte: 30, iv: p95.iv }, { kind: 'put', qty: n, strike: 90, premium: p90.ask, dte: 30, iv: p90.iv }];
 ```
 
 This Scenario Exercise follows one trade from the order ticket to expiration. You have $12,000 in a new margin account. Your broker approved you for spreads (its third tier) but not for naked options, and it has told you it is still applying the pattern-day-trader rule while it phases in the 2026 intraday margin standards.
 
 ```figure timeline
-{ caption: `The trade's month: open the spreads on ${longDate(TODAY)}, the rally two days later, the close-or-hold decision on ${longDate(expiryDate(28))}, and expiration on ${longDate(expiryDate(30))}.`, alt: 'Timeline from November 18 to December 18 with four decision points: opening the trade, the day-trade temptation, the decision two days before expiration, and expiration.', start: TODAY, end: expiryDate(30), events: [{ date: TODAY, label: 'Open: approval, order' }, { date: expiryDate(2), label: 'ACME $104: day trade?', tone: 'warn' }, { date: expiryDate(28), label: 'ACME $106: close?', tone: 'accent' }, { date: expiryDate(30), label: 'Expiration', tone: 'ink' }] }
+{ caption: `The trade's month and its four decisions. ${short(TODAY)}: choose the position within your approval level and enter it (five 95/90 put spreads for a ${usd(fillCr)} credit if you work the order). ${short(expiryDate(2))}: ACME jumps to $104 and a fourth day trade in five days would flag you under the old rule. ${short(expiryDate(28))}: ACME is at $106 two days before expiration; close the short puts or let both legs expire. ${short(expiryDate(30))}: expiration.`, alt: `Timeline from ${short(TODAY)} to ${short(expiryDate(30))} with four decision points: opening the spreads, the day-trade temptation with ACME at $104, the close-or-hold decision with ACME at $106, and expiration.`, start: TODAY, end: expiryDate(30), events: [{ date: TODAY, label: `Open 5 spreads, ${usd(fillCr)} credit` }, { date: expiryDate(2), label: 'ACME $104: a 4th day trade?', tone: 'warn' }, { date: expiryDate(28), label: 'ACME $106: close the 95s?', tone: 'accent' }, { date: expiryDate(30), label: 'Expiration', tone: 'ink' }] }
+```
+
+```figure ladder
+{ caption: `The second decision as prices on one line, per spread: selling five 95/90 put spreads. The natural credit, ${usd(natural)}, is what two market orders would get; the mid is about ${usd(mid)}; you start the complex order at ${usd(lim)} and are filled after one step at ${usd(fillCr)}, ${usd(extra)} more on five spreads than the natural.`, alt: `A price line of credits for the put spread: the natural credit, the fill, the starting limit and the mid, with the zone between natural and mid shaded.`, min: natural - 0.05, max: mid + 0.05, fmt: 'usd', points: [{ x: natural, label: 'Natural', tone: 'warn' }, { x: fillCr, label: 'Your fill', tone: 'put' }, { x: lim, label: 'First limit', tone: 'accent' }], zones: [{ from: natural, to: mid, label: `Worked inside the quote; mid ${usd(mid)}`, tone: 'accent' }] }
 ```
 
 
@@ -113,8 +120,11 @@ wrap: >-
   The trade's outcome was decided by choices that had nothing to do with forecasting ACME. Your approval level and the margin rules pushed you toward a defined-risk spread whose requirement equals its maximum loss. A single complex limit order near the mid earned more than the natural price and avoided legging risk. The day-trading rule your broker applies changed what you could sensibly do mid-week. And near expiration, closing only the risky leg with a limit order removed the last of the risk for a few dollars.
 ```
 
-```figure stack
-{ caption: `Worst cases of the three ways to express the view, against your $2,500 limit: five naked puts ${usd(cashSecured * n, 0)}, one cash-secured put ${usd(cashSecured, 0)}, five 95/90 put spreads ${usd(maxLoss, 0)} at the ${usd(fillCr)} credit.`, alt: 'Four horizontal bars: the worst-case loss of five naked puts, far above the limit; of one cash-secured put, well above it; of five put spreads, below it; and the $2,500 limit.', fmt: 'usd0', labelWidth: 170, bars: [{ label: '5 naked 95 puts', parts: [{ label: 'Worst case', value: cashSecured * n, tone: 'loss' }] }, { label: '1 cash-secured 95 put', parts: [{ label: 'Worst case', value: cashSecured, tone: 'loss' }] }, { label: '5 put spreads', parts: [{ label: 'Worst case', value: maxLoss, tone: 'loss' }] }, { label: 'Your limit', parts: [{ label: 'Limit', value: 2500, tone: 'muted' }] }] }
+```figure payoffs
+{ caption: `The first decision's three choices, drawn as profit or loss at expiration with ACME from $80 to $110, each note giving its worst case against your $2,500 limit. Five naked puts and one cash-secured put lose more and more all the way down to ACME at $0; the five put spreads stop losing below $90, at ${usd(maxLoss, 0)} with the ${usd(fillCr)} credit.`, alt: 'Three small payoff charts: five naked 95 puts, one cash-secured 95 put, and five 95/90 put spreads; only the spreads have a floor on the loss.', cols: 3, panels: [
+  { title: '5 naked 95 puts', tone: 'put', legs: nakedLegs, range: [80, 110], notes: ['Not in your approval level', `Worst: ${signedUsd(-cashSecured * n, 0)} at $0`] },
+  { title: '1 cash-secured 95 put', tone: 'put', legs: cspLegs, range: [80, 110], notes: [`Ties up ${usd(cashSecured, 0)}`, `Worst: ${signedUsd(-cashSecured, 0)} at $0`] },
+  { title: '5 put spreads, 95/90', tone: 'put', legs: legsBP, range: [80, 110], notes: [`Requirement ${usd(req, 0)}`, `Worst: ${signedUsd(-maxLoss, 0)}, inside $2,500`] } ] }
 ```
 
 

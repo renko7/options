@@ -33,6 +33,11 @@ const sprd3 = v(100) - v(105);
 const close3 = fillC(sprd3);
 const short3 = Math.ceil((v(105) + 0.02) * 20) / 20;
 const launch = '2026-12-01';
+const callsL = [{ kind: 'call', qty: callsN, strike: 100, premium: c100.ask }];
+const ratioL = [{ kind: 'call', qty: n, strike: 100, premium: ratioFill + 2 * c105.mid }, { kind: 'call', qty: -2 * n, strike: 105, premium: c105.mid }];
+const rrFill = fillD(c105.mid - p95.mid);
+const rrL = [{ kind: 'put', qty: -n, strike: 95, premium: p95.mid }, { kind: 'call', qty: n, strike: 105, premium: p95.mid + rrFill }];
+const at = (l, x) => payoff.pnlAtExpiry(l, x);
 const afterLaunch = Math.round((Date.parse(expiryDate(30)) - Date.parse(launch)) / 864e5);
 ```
 
@@ -123,6 +128,18 @@ steps:
 wrap: >-
   The spread did its job because its shape matched the view: a defined risk equal to the budget, and a maximum payoff at the target. The ratio spread and the risk reversal looked cheaper but hid tails far beyond the budget. Once the catalyst had passed, the remaining trade was a new and worse bet. And on expiration day, a stock sitting near the short strike is a reason to close, not to wait.
 ```
+
+The first decision in pictures: each panel is one of the four trades, profit or loss at December expiration across a wide range of outcomes, with the $1,000 budget in mind.
+
+```figure payoffs
+{ caption: `The four trades from the first decision, from $85 to $125. Only the spreads (top right) keep the worst case at the $1,000 budget and pay most at the $105 target. The calls (top left) pay for rallies you do not expect; the ratio spreads (bottom left) lose without limit above ${usd(105 + 5 - ratioFill)}; the risk reversals (bottom right) lose ${usd(-at(rrL, 85), 0)} at $85.`, alt: 'Four small payoff charts: long 100 calls, five 100/105 bull call spreads, five 1x2 call ratio spreads, and five bullish risk reversals.', cols: 2, panels: [
+  { title: `${callsN} long 100 calls`, tone: 'call', legs: callsL, range: [85, 125], notes: [`Cost ${usd(callsN * c100.ask * 100, 0)}; at $105: ${signedUsd(at(callsL, 105), 0)}`, `Break-even ${usd(100 + c100.ask)}`], openTop: true },
+  { title: 'Five 100/105 call spreads', tone: 'accent', legs: bc, range: [85, 125], notes: [`Cost ${usd(-bcs.maxLoss, 0)}; at $105: ${signedUsd(bcs.maxProfit, 0)}`, `Break-even ${usd(bcs.breakevens[0])}`] },
+  { title: 'Five 1×2 call ratios', tone: 's4', legs: ratioL, range: [85, 125], notes: [`Cost ${usd(ratioFill * 100 * n, 0)}; at $105: ${signedUsd(at(ratioL, 105), 0)}`, `At $120: ${signedUsd(at(ratioL, 120), 0)}; naked calls`], openBottom: true },
+  { title: 'Five risk reversals (95/105)', tone: 'put', legs: rrL, range: [85, 125], notes: [`Cost ${usd(rrFill * 100 * n, 0)}; at $105: ${signedUsd(at(rrL, 105), 0)}`, `At $85: ${signedUsd(at(rrL, 85), 0)}; naked puts`], openTop: true }] }
+```
+
+The builder holds the five spreads you chose; move the price to $106 and the days passed to 14 to see the value at the second decision.
 
 ```tool position-builder
 { title: 'Five December 100/105 bull call spreads', legs: bc, range: [92, 115] }

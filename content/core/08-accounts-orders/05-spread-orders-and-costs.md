@@ -28,6 +28,12 @@ const midRT = commRT + feeRT;
 const improve = 0.02;
 const piFill = Number((c105.ask - improve).toFixed(2));
 const piSlip = piFill - c105.mid;
+const p90 = row(90).put, p95 = row(95).put, c110 = row(110).call;
+const ba = (o) => (o.ask - o.bid) * 100;
+const perLeg = (comm + fee) * 2; // open and close, per contract
+const costSingle = [ba(c100), perLeg];
+const costVert = [ba(c100) + ba(c105), perLeg * 2];
+const costIC = [ba(p90) + ba(p95) + ba(c105) + ba(c110), perLeg * 4];
 ```
 
 Two traders can make the same trade on the same day and end up with results that differ by several percent, purely because of how they entered it. This Lesson covers multi-leg orders, how to judge a fill, and every cost between your idea and your account statement.
@@ -35,6 +41,10 @@ Two traders can make the same trade on the same day and end up with results that
 ## Spreads go in as one order
 
 A spread has two or more legs, but you should almost never trade them separately. Brokers and exchanges accept a [[complex order]]: all the legs together, at a single net price (a net debit you pay or a net credit you receive). Either every leg fills at a combination that meets your net price, or nothing fills.
+
+```figure exchange
+{ caption: `One complex order for the December 100/105 call spread in the example below. Left box: you; right box: whoever fills the spread (a market maker or another customer, through the exchange). In one execution you receive the 100 call, hand over the 105 call, and pay a single net debit, at most your ${usd(limit)} limit, ${usd(limit * 100, 0)} per spread. Both legs fill together or neither does, so you are never left holding one leg.`, alt: `Exchange diagram. One order: you receive the December 100 call, deliver the December 105 call, and pay a net debit of at most ${usd(limit * 100, 0)}. Both legs fill or neither.`, left: 'You', leftSub: ['buy the spread'], right: 'Counterparty', rightSub: ['market maker or', 'another customer'], boxWidth: 110, rows: [{ label: '', stages: [{ title: `Buy 1 December 100/105 call spread, limit ${usd(limit)} debit`, flows: [{ dir: 'left', label: 'December 100 call (you buy)', kind: 'option' }, { dir: 'right', label: 'December 105 call (you sell)', kind: 'option' }, { dir: 'right', label: `net debit ≤ ${usd(limit * 100, 0)}`, kind: 'cash' }], foot: ['All legs at a net price that meets the limit, or nothing', `Natural ${usd(natural)}; mid ${usd(midDebit, 3)}`] }] }] }
+```
 
 :::example Entering the December 100/105 call spread
 You want to buy the ACME December 100 call ({{ usd(c100.bid) }} by {{ usd(c100.ask) }}) and sell the December 105 call ({{ usd(c105.bid) }} by {{ usd(c105.ask) }}), a [[bull call spread]].
@@ -52,6 +62,10 @@ Enter one order: buy 1 December 100/105 call spread, limit {{ usd(limit) }} debi
 
 Exchanges run separate books and auctions for complex orders, so your spread order can trade against another spread order or against the individual legs' quotes. Brokers display a net bid and ask for the spread; use it the same way as a single option's quote.
 
+```figure flow
+{ caption: `Where a spread order can find its other side. Your broker sends the whole spread to an exchange's complex order book; from there it can match another customer's spread, trade against the separate quotes of each leg when they add up to your net price, or be put to a short auction in which market makers bid for it. Each route fills both legs together at your net limit, ${usd(limit)} here, or better.`, alt: 'Flowchart: your spread order goes from your broker to the exchange complex order book, which can fill it three ways: against another spread order, against the individual leg quotes, or through an auction among market makers.', steps: [{ label: 'Your spread order', sub: `net limit ${usd(limit)} debit` }, { label: "Exchange's complex order book", tone: 'accent' }], branches: [{ label: 'Another spread order', sub: 'a customer wanting the opposite spread' }, { label: "The legs' own quotes", sub: 'if they add up to your net price' }, { label: 'Auction', sub: 'market makers bid to fill it, often inside the natural' }] }
+```
+
 ## Legging and legging risk
 
 [[Legging]] means entering the legs as separate orders, for example buying the call first and selling the other call later. Traders leg in hoping to get a better net price by timing each leg. The risk is that the market moves between the legs.
@@ -68,6 +82,10 @@ Selling it there completes the spread at a net debit of {{ usd(c100.ask) }} − 
 
 
 Legging is sometimes necessary: a broker that does not support a particular combination, or closing one leg of a spread that has become nearly worthless (buying back a short option at $0.05 to remove its risk, while keeping the long). When you leg, do the risk-reducing leg first: buy back the short before selling the long, never the other way round, so that at no moment do you hold an unprotected short option.
+
+```figure flow
+{ caption: 'Closing a call spread one leg at a time: the order of the legs decides what you hold in between. Buy back the short call first and for a moment you hold only the long call, whose loss is limited to its value. Sell the long call first and for a moment you hold a naked short call, with no limit on the loss if the stock jumps, which your approval level may not even allow.', alt: 'Flowchart: closing a long call spread by legging. Right order: buy back the short call first, leaving only the long call. Wrong order: sell the long call first, leaving a naked short call.', steps: [{ label: 'Long 100 call, short 105 call', sub: 'closing one leg at a time' }], branches: [{ label: 'First: buy back the short 105', sub: 'in between you hold only the long call: risk limited', tone: 'accent' }, { label: 'First: sell the long 100', sub: 'in between you are naked short the 105: risk unlimited', tone: 'loss' }] }
+```
 
 ## Fills, price improvement and slippage
 
@@ -88,6 +106,10 @@ Brokers advertise price improvement. Slippage against the mid is the more honest
 - Beyond the broker's commission, option trades carry small per-trade charges that brokers typically pass through: an Options Regulatory Fee charged by the options exchanges per contract, an OCC clearing fee per contract, and on sales the SEC's Section 31 transaction fee (a rate on the dollar value sold, reset by the SEC at least once a year) and FINRA's Trading Activity Fee. Each is usually a few cents or less per contract; the rates change, and your trade confirmation lists the amounts actually charged.
 - Commissions are set by each broker: some charge per contract, some per order, some nothing on the commission line. Some charge fees for exercise and assignment.
 :::
+
+```figure flow
+{ caption: `Where a single-option order goes after you press send. Your broker must seek best execution and reports its routing every quarter. The order can rest on an exchange's book at your limit; go to a price-improvement auction, where market makers can fill it inside the quote in pennies (the ${usd(piFill)} fill on the December 105 call above); or go to a market maker that may pay the broker for the order flow, a payment the broker's quarterly report discloses.`, alt: 'Flowchart: you send a limit order; the broker routes it under its best-execution duty. Three destinations: an exchange order book, where it rests at your limit; a price-improvement auction, where it can fill inside the quote; a market maker that may pay for the order flow, disclosed in the broker report.', steps: [{ label: 'You send a limit order' }, { label: 'Broker routes it', sub: 'best-execution duty; quarterly routing report', tone: 'accent' }], branches: [{ label: 'Exchange order book', sub: 'rests at your limit until matched' }, { label: 'Price-improvement auction', sub: `may fill inside the quote, e.g. ${usd(piFill)}`, tone: 'accent' }, { label: 'Market maker', sub: 'may pay the broker for the order flow', tone: 'warn' }] }
+```
 
 ## The real cost of a round trip
 
@@ -111,11 +133,15 @@ If both orders fill at the mid, the total falls to {{ usd(midRT) }}. The spread,
 :::
 
 ```figure stack
-{ caption: `The round trip on ${int(n)} December 100 calls: ${usd(allIn, 0)} with market orders, of which ${usd(spreadRT, 0)} is the bid-ask spread; filled at the mid, only the ${usd(midRT, 0)} of commissions and fees remains.`, alt: 'Two horizontal bars of round-trip cost: market orders, dominated by the bid-ask spread with small commissions and fees, and mid fills, with commissions and fees only.', fmt: 'usd0', labelWidth: 130, bars: [{ label: 'Market orders', parts: [{ label: 'Bid-ask spread', value: spreadRT, tone: 'loss' }, { label: 'Commissions', value: commRT, tone: 'warn' }, { label: 'Fees', value: feeRT, tone: 'muted' }] }, { label: 'Fills at the mid', parts: [{ label: 'Commissions', value: commRT, tone: 'warn' }, { label: 'Fees', value: feeRT, tone: 'muted' }] }] }
+{ caption: `The round trip on ${int(n)} December 100 calls: ${usd(allIn, 0)} with market orders, of which ${usd(spreadRT, 0)} is the bid-ask spread; filled at the mid, only the ${usd(midRT, 0)} of commissions and fees remains.`, alt: 'Two horizontal bars of round-trip cost: market orders, dominated by the bid-ask spread with small commissions and fees, and mid fills, with commissions and fees only.', fmt: 'usd0', labelWidth: 130, bars: [{ label: 'Market orders', parts: [{ label: 'Bid-ask spread', value: spreadRT, tone: 'accent' }, { label: 'Commissions', value: commRT, tone: 'warn' }, { label: 'Fees', value: feeRT, tone: 'muted' }] }, { label: 'Fills at the mid', parts: [{ label: 'Commissions', value: commRT, tone: 'warn' }, { label: 'Fees', value: feeRT, tone: 'muted' }] }] }
 ```
 
 
 A spread doubles the legs, so it doubles commissions and crosses two bid-ask spreads each way. An iron condor has four legs, so a round trip is eight option executions. This is why multi-leg strategies on illiquid options can cost more to trade than they can reasonably earn, and why traders prefer to let spreads expire worthless, when that is safe, rather than pay to close them.
+
+```figure compare
+{ caption: `The round-trip cost of one lot of each structure with market orders, at this Lesson's December quotes and the assumed ${usd(comm)} commission and ${usd(fee)} fee per contract each way. Teal is the bid-ask spread paid opening at the asks and closing at the bids; grey is commissions and fees. One December 100 call: ${usd(costSingle[0] + costSingle[1], 0)}; the 100/105 call spread: ${usd(costVert[0] + costVert[1], 0)}; a 90/95/105/110 iron condor, eight executions: ${usd(costIC[0] + costIC[1], 0)}.`, alt: 'Grouped bars of round-trip cost for one call, one call spread and one iron condor: the bid-ask part and the commission part both grow with the number of legs.', fmt: 'usd', axisFmt: 'usd0', series: [{ name: 'Bid-ask, both ways', tone: 'accent' }, { name: 'Commissions and fees', tone: 'muted' }], groups: [{ label: 'One call (2 executions)', values: costSingle }, { label: 'Call spread (4)', values: costVert }, { label: 'Iron condor (8)', values: costIC }] }
+```
 
 The chain below highlights the two legs of the December 100/105 call spread. Read the bid and ask of each and work out the natural and mid prices yourself.
 

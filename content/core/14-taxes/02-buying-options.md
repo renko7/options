@@ -19,10 +19,18 @@ const oldBasis = 70;
 const amtRealized = 95 - putAsk;
 const putGain = (amtRealized - oldBasis) * 100;
 const putTax = putGain * LT;
+const short = (iso) => longDate(iso).replace(/, 20\d\d$/, '');
+const exDate = expiryDate(58);
+const sharesSaleDate = '2027-03-15';
+const ltDate = '2028-01-16';
 const callLegs = [{ kind: 'call', qty: 1, strike: 95, premium: callAsk, dte: 58, iv: row(95).call.iv }];
 ```
 
 A long option can end in three ways: you sell it, it expires, or you exercise it. Each has its own tax treatment, and one of them (exercise) does not produce a gain or loss at all at the time it happens. This Lesson works through all three for calls and puts. Everything here assumes a taxable account and the illustrative rates from [the first Lesson](#core-14-tax-basics): {{ pct(ST, 0) }} short-term and {{ pct(LT, 0) }} long-term.
+
+```figure flow
+{ caption: `The three ways a long option ends, and what each puts on your return, with this Lesson's examples. The left box is the option you bought; each box on the right is one ending. Selling and expiring produce a capital gain or loss on the option itself; exercise produces nothing at the time, because the premium moves into the stock trade.`, alt: `Flowchart: a long option ends one of three ways. Sold: gain or loss by the option's holding period, such as ${usd(gainIfSold)} on the January 95 call. Expired: a capital loss dated the expiration day, such as ${usd(expLoss)} on three January 95 puts in 2027. Exercised: no gain or loss now; the premium goes into the stock's basis or sale price.`, steps: [{ label: 'You bought an option', sub: 'the premium is your basis' }], branches: [{ label: 'Sold', sub: `gain or loss now, e.g. ${signedUsd(gainIfSold, 0)} on the 95 call`, tone: 'accent', edge: 'sell' }, { label: 'Expired', sub: `loss dated the expiry day, e.g. ${signedUsd(-expLoss, 0)} in 2027`, tone: 'loss', edge: 'expire' }, { label: 'Exercised', sub: 'nothing now; premium moves into the stock trade', tone: 'ink', edge: 'exercise' }] }
+```
 
 ## The premium is your basis
 
@@ -47,7 +55,7 @@ You have a short-term capital loss of **{{ usd(expLoss) }}**, dated {{ longDate(
 :::
 
 ```figure timeline
-{ caption: `The puts are paid for in 2026 but expire on ${longDate(expiryDate(58))}, so the ${usd(expLoss)} loss lands in 2027. To take it in 2026, sell by the December 31 trade date.`, alt: 'Timeline from November 18, 2026 to January 15, 2027, split into the 2026 and 2027 tax years: buy the puts, the last trade date of 2026, and the expiration that dates the loss in 2027.', start: TODAY, end: expiryDate(58), events: [{ date: TODAY, label: 'Buy the puts', tone: 'put' }, { date: '2026-12-31', label: 'Last day to sell for a 2026 loss', tone: 'warn' }, { date: expiryDate(58), label: 'Expire: loss dated here', tone: 'loss' }], spans: [{ from: TODAY, to: '2026-12-31', label: '2026 tax year' }, { from: '2027-01-01', to: expiryDate(58), label: '2027' }] }
+{ caption: `The two brackets are the 2026 and 2027 tax years. The ${int(nPut)} puts are paid for on ${short(TODAY)}, in 2026, but expire on ${longDate(expiryDate(58))}, so the ${usd(expLoss)} loss is dated in 2027. To take it in 2026 instead, sell them with a trade date no later than December 31.`, alt: 'Timeline from November 18, 2026 to January 15, 2027, split into the 2026 and 2027 tax years: buy the puts, the last trade date of 2026, and the expiration that dates the loss in 2027.', start: TODAY, end: expiryDate(58), events: [{ date: TODAY, label: `Buy ${int(nPut)} puts: ${usd(expLoss, 0)}`, tone: 'put' }, { date: '2026-12-31', label: 'Last trade date for a 2026 loss', tone: 'warn' }, { date: expiryDate(58), label: `Expire: ${signedUsd(-expLoss, 0)}, 2027`, tone: 'loss' }], spans: [{ from: TODAY, to: '2026-12-31', label: '2026 tax year' }, { from: '2027-01-01', to: expiryDate(58), label: '2027' }] }
 ```
 
 
@@ -58,7 +66,10 @@ If you exercise a call, add its cost to the basis of the stock you buy. Exercise
 :::
 
 ```figure exchange
-{ caption: `Exercising a call moves the premium into the stock: using the example below, the ${usd(callAsk * 100)} premium and the $9,500 strike together make a basis of ${usd(callBasis)} a share. Nothing is taxed at exercise.`, alt: 'Exchange diagram between you and the call writer: first you pay the premium and receive the call; then on exercise you pay the strike and receive 100 shares.', left: 'You', right: 'Writer', leftSub: ['long the call'], rightSub: ['short the call'], rows: [{ stages: [{ title: 'Buy the call', flows: [{ dir: 'right', label: `Premium ${usd(callAsk * 100, 0)}`, kind: 'cash' }, { dir: 'left', label: 'January 95 call', kind: 'option' }], foot: ['Nothing to report: the premium is your basis'] }, { title: 'Exercise', flows: [{ dir: 'right', label: 'Strike $9,500', kind: 'cash' }, { dir: 'left', label: '100 shares', kind: 'shares' }], foot: [`Share basis ${usd(callBasis * 100)}; no gain or loss yet`] }] }] }
+{ caption: `The January 95 call from the example below, from purchase to the sale of the shares. You pay the writer the ${usd(callAsk * 100)} premium; on exercise you pay the $9,500 strike and receive 100 shares, so premium and strike together make the shares' basis, ${usd(callBasis)} a share, and nothing is taxed. Only the later sale of the shares at $${int(stockSale)} produces a gain.`, alt: `Exchange diagram in three rows. Buy the call: you pay ${usd(callAsk * 100, 0)} and receive the call. Exercise: you pay $9,500 and receive 100 shares, basis ${usd(callBasis * 100)}. Sell the shares: you deliver 100 shares to a buyer for $${int(stockSale * 100)}, a short-term gain of ${usd(gainStock)}.`, left: 'You', right: 'Writer', leftSub: ['long the call'], rightSub: ['short the call'], repeatTitles: true, rows: [
+  { stages: [{ title: `${short(TODAY)}: buy the call`, flows: [{ dir: 'right', label: `premium ${usd(callAsk * 100, 0)}`, kind: 'cash' }, { dir: 'left', label: 'January 95 call', kind: 'option' }], foot: ['Nothing to report: the premium is your basis in the call'] }] },
+  { stages: [{ title: `${short(exDate)}: exercise, ACME at $110`, flows: [{ dir: 'right', label: 'strike $9,500', kind: 'cash' }, { dir: 'left', label: '100 shares', kind: 'shares' }], foot: [`Share basis $9,500 + ${usd(callAsk * 100)} = ${usd(callBasis * 100)}; no gain or loss yet`] }] },
+  { stages: [{ title: `${short(sharesSaleDate)}: sell the shares at $${int(stockSale)}`, rightSub: ['in the market'], right: 'Buyer', leftSub: ['owns 100 shares'], flows: [{ dir: 'right', label: '100 shares', kind: 'shares' }, { dir: 'left', label: `$${int(stockSale * 100)}`, kind: 'cash' }], foot: [`Gain ${usd(gainStock)}, short-term: shares held two months`], footTone: 'accent' }] } ] }
 ```
 
 
@@ -71,11 +82,15 @@ On {{ longDate(TODAY) }} you buy one ACME January 95 call at {{ usd(callAsk) }}.
 :::
 
 ```figure compare
-{ caption: `The two choices with ACME at $110. Selling the call books ${usd(gainIfSold)} in 2027. Exercising books nothing then; selling the shares later at $${int(stockSale)} gives ${usd(gainStock)}, also short-term, because the shares' own holding period starts after exercise.`, alt: 'Two bars: the short-term gain from selling the call, and the short-term gain from exercising and later selling the shares.', fmt: 'usd0', series: [{ name: 'Short-term gain', tone: 'accent' }], groups: [{ label: 'Sell the call at $15', values: [gainIfSold] }, { label: `Exercise, sell shares at $${int(stockSale)}`, values: [gainStock] }] }
+{ caption: `The realized gain from each choice with ACME at $110 at expiration. Left: selling the call for its $15.00 books ${usd(gainIfSold)} in 2027. Right: exercising books nothing then; selling the shares two months later at $${int(stockSale)}, against their ${usd(callBasis)} basis, gives ${usd(gainStock)}, also short-term, because the shares' own holding period starts after exercise. The difference is only the stock's further move.`, alt: 'Two bars: the short-term gain from selling the call, and the short-term gain from exercising and later selling the shares.', fmt: 'usd0', series: [{ name: 'Short-term gain', tone: 'accent' }], groups: [{ label: 'Sell the call at $15', values: [gainIfSold] }, { label: `Exercise, sell shares at $${int(stockSale)}`, values: [gainStock] }] }
 ```
 
 
 Two things follow. Exercising defers the tax result until you sell the stock, which can move it into a later year. And it does not let you carry the option's holding period over: a LEAPS call held 18 months and then exercised gives you shares with a brand-new holding period. If you want a long-term result from a profitable LEAPS, sell the LEAPS itself after more than a year.
+
+```figure timeline
+{ withTool: true, caption: `The holding periods in the exercise example. The time you held the call, before the exercise, does not count toward the shares; the bracket is the shares' own first year. Their count starts on ${short('2027-01-16')}, the day after exercise; a sale on ${short(sharesSaleDate)} is short-term, and only a sale on ${longDate(ltDate)} or later would be long-term.`, alt: 'Timeline from November 18, 2026 to January 16, 2028: buy the call, exercise on January 15, 2027, the shares’ holding period starting January 16, a sale on March 15, 2027 that is short-term, and January 16, 2028 as the first long-term day.', start: TODAY, end: ltDate, events: [{ date: TODAY, label: 'Buy the call', tone: 'call' }, { date: exDate, label: `Exercise: basis ${usd(callBasis)}`, tone: 'ink' }, { date: ltDate, label: 'First long-term day', tone: 'accent' }, { date: sharesSaleDate, label: `Sell at $${int(stockSale)}: short-term`, tone: 'warn' }], spans: [{ from: '2027-01-16', to: '2028-01-15', label: 'Shares: short-term' }] }
+```
 
 ```tool position-builder
 { title: 'Long one ACME January 95 call', legs: callLegs, range: [85, 120] }
@@ -109,7 +124,7 @@ An in-the-money option is usually exercised automatically at expiration (see [Ex
 :::
 
 ```figure flow
-{ caption: 'What automatic exercise does to a long call you meant to sell: you end up holding shares, with the premium in their basis, a new holding period and possibly a margin balance.', alt: 'Flowchart: call in the money at expiration; exercised automatically; you own 100 shares with basis of strike plus premium; new holding period and possible margin debit.', steps: [{ label: 'Call in the money at expiry' }, { label: 'Exercised automatically', tone: 'warn' }, { label: 'You own 100 shares', sub: 'basis = strike + premium' }, { label: 'New holding period', sub: 'maybe a margin balance' }], perRow: 4 }
+{ caption: `Two ways the January 95 call can end with ACME at $110 on expiration day. The left box is the call you hold; the right boxes are what you get. Sold before the close, it is a ${usd(gainIfSold)} short-term gain, done. Left alone, it is exercised automatically: you pay $9,500, own 100 shares with a ${usd(callBasis)} basis and a new holding period, and owe a margin debit if the cash is not there.`, alt: `Flowchart: a January 95 call $15 in the money on expiration day; sold before the close, a ${usd(gainIfSold)} short-term gain; left alone, automatic exercise, $9,500 paid for 100 shares with a basis of ${usd(callBasis)} a share and a new holding period, possibly on margin.`, steps: [{ label: 'January 95 call', sub: 'ACME $110 on expiration day' }], branches: [{ label: 'Sold before the close', sub: `${signedUsd(gainIfSold, 0)} short-term gain, 2027`, tone: 'accent', edge: 'you sell' }, { label: 'Exercised automatically', sub: `pay $9,500; 100 shares at ${usd(callBasis)} basis; new holding period; maybe a margin debit`, tone: 'warn', edge: 'you wait' }] }
 ```
 
 

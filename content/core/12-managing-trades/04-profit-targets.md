@@ -59,6 +59,8 @@ const decayPts = Array.from({ length: 58 }, (_, d) => [d, at(d)]).concat([[58, p
 const be = payoff.breakevens(legs)[0];
 const popModel = 1 - bs.probITM({ S: 100, K: be, T: 58 / 365, r: RATE, q: ACME.q, sigma: r95.iv, type: 'put' });
 const shortName = ['Hold', '50% target', '50% + stop'];
+const short = (iso) => longDate(iso).replace(/, 20\d\d$/, '');
+const dte21 = expiryDate(58 - 21);
 ```
 
 A [[credit spread]] reaches its [[max profit]] only at expiration, and only if the underlying finishes beyond the short strike. Well before that, a large part of the credit has usually been earned, while most of the risk is still there. When to take that profit is the question this Lesson answers, and the honest answer depends on a distinction beginners almost always blur: the difference between how often a trade wins and how much it makes.
@@ -73,7 +75,7 @@ Go back to the ACME January 95/90 bull put spread from [the trading plan](#core-
 | 58 | 0 | {{ usd(payoff.pnlAtExpiry(legs, 100)) }} | 100% |
 
 ```figure line
-{ caption: `With ACME pinned at $100, the spread earns its credit slowly at first and fastest at the end: ${pct(at(15) / maxP, 0)} of the ${usd(maxP)} max profit after 15 days, half after ${int(first50)}, all of it only at expiration.`, alt: 'Curve of the spread’s P&L against days passed with ACME unchanged, rising slowly and then steeply to the max profit at day 58, with a dashed line at half the max profit.', x: { min: 0, max: 58, fmt: 'int', label: 'Days passed (ACME at $100)' }, y: { fmt: 'usd0', zero: true, min: 0 }, series: [{ name: 'P&L', tone: 'accent', points: decayPts }, { name: 'Half of max profit', tone: 'muted', dash: true, points: [[0, maxP / 2], [58, maxP / 2]] }], dots: [{ x: first50, y: at(first50), label: `Day ${int(first50)}: 50%`, tone: 'ink', below: false, anchor: 'end' }] }
+{ caption: `Teal is one spread's profit as the days pass with ACME pinned at $100; dashed grey is half the ${usd(maxP)} max profit. The dots are the table's rows. The spread earns its credit slowly at first and fastest at the end: ${usd(at(15))} (${pct(at(15) / maxP, 0)}) after 15 days, half after ${int(first50)}, ${usd(at(51))} after 51, and all of it only at expiration.`, alt: 'Curve of the spread’s P&L against days passed with ACME unchanged, rising slowly and then steeply to the max profit at day 58, with a dashed line at half the max profit.', x: { min: 0, max: 58, fmt: 'int', label: 'Days passed (ACME at $100)' }, y: { fmt: 'usd0', zero: true, min: 0 }, series: [{ name: 'P&L', tone: 'accent', points: decayPts }, { name: 'Half of max profit', tone: 'muted', dash: true, points: [[0, maxP / 2], [58, maxP / 2]] }], dots: [{ x: 15, y: at(15), label: `Day 15: ${usd(at(15), 0)}`, tone: 'accent', below: false, anchor: 'end' }, { x: 30, y: at(30), label: `Day 30: ${usd(at(30), 0)}`, tone: 'accent', below: true, anchor: 'start' }, { x: first50, y: at(first50), label: `Day ${int(first50)}: 50%`, tone: 'ink', below: true, anchor: 'start' }, { x: 44, y: at(44), label: `Day 44: ${usd(at(44), 0)}`, tone: 'accent', below: false, anchor: 'end' }, { x: 51, y: at(51), label: `Day 51: ${usd(at(51), 0)}`, tone: 'accent', below: false, anchor: 'end' }] }
 ```
 
 
@@ -93,6 +95,10 @@ Drag "Days passed": the dashed line climbs toward the flat top of the payoff, bu
 ## The 50% convention
 
 A common convention among short-premium traders is to buy back a credit trade once it has earned half its max profit, often combined with a time exit around 21 days to expiration. It is a convention, not a law, and it trades one thing for another.
+
+```figure timeline
+{ caption: `Both exits of the convention on the January 95/90 spread, with ACME unchanged at $100. The spread is sold on ${short(TODAY)} for ${usd(credit)}. The 21-days-to-expiration time exit falls on ${short(dte21)}; the 50% target (${usd(maxP / 2)} of profit) would only arrive on day ${int(first50)}, ${short(expiryDate(first50))}. Whichever comes first closes the trade, so the bracket, the last three weeks before the ${short('2027-01-12')} earnings report and the ${short(expiryDate(58))} expiration, when gamma is highest, is never held.`, alt: `Timeline from November 18, 2026 to January 15, 2027: sell the spread, the 21-day time exit on December 25, the 50% target on day ${int(first50)}, earnings on January 12 and expiration on January 15, with the last 21 days bracketed as not held.`, start: TODAY, end: expiryDate(58), events: [{ date: TODAY, label: `Sell for ${usd(credit)}`, tone: 'accent' }, { date: dte21, label: '21 days left: time exit', tone: 'warn' }, { date: expiryDate(first50), label: `Day ${int(first50)}: 50% target, +${usd(maxP / 2, 0)}`, tone: 'gain' }, { date: '2027-01-12', label: 'Earnings', tone: 'warn' }, { date: expiryDate(58), label: `Expires: +${usd(maxP, 0)} max`, tone: 'muted' }], spans: [{ from: dte21, to: expiryDate(58), label: 'Never held' }] }
+```
 
 **What it buys.**
 - Less time exposed. The position is closed long before the final weeks, when [[gamma]] is highest and a single gap can turn a winner into a max loss.
@@ -131,7 +137,7 @@ All three rules now make money, but not equally. Holding to expiration earned {{
 :::
 
 ```figure compare
-{ caption: `Expected value per trade by exit rule. At a fair price every rule lands near zero; with the seller's edge, holding earns ${signedUsd(edge[0].ev)} and the 50% target ${signedUsd(edge[1].ev)}.`, alt: 'Grouped bars of expected value per trade for three exit rules, in the fair world near zero and in the edge world positive, highest for holding to expiration.', fmt: 'signed', series: [{ name: 'Fair price (30% realized)', tone: 'muted' }, { name: 'Seller’s edge (25% realized)', tone: 'accent' }], groups: fair.map((x, i) => ({ label: shortName[i], values: [x.ev, edge[i].ev] })) }
+{ caption: `Expected value per trade for each exit rule, from the two tables. Grey bars are World 1, where the options were fairly priced (ACME realized 30%); teal bars are World 2, where the seller had an edge (ACME realized 25%). At a fair price every rule lands near zero; with the edge, holding earns ${signedUsd(edge[0].ev)}, the 50% target ${signedUsd(edge[1].ev)} and the target with a stop ${signedUsd(edge[2].ev)}.`, alt: 'Grouped bars of expected value per trade for three exit rules, in the fair world near zero and in the edge world positive, highest for holding to expiration.', fmt: 'signed', series: [{ name: 'Fair price (30% realized)', tone: 'muted' }, { name: 'Seller’s edge (25% realized)', tone: 'accent' }], groups: fair.map((x, i) => ({ label: shortName[i], values: [x.ev, edge[i].ev] })) }
 ```
 
 

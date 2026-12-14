@@ -35,6 +35,8 @@ const pairs = [[95, 105], [90, 110], [95, 110], [95, 115]];
 const dPut = 100 * bs.greeks({ S: 100, K: 95, T, r: RATE, q: ACME.q, sigma: p95.iv, type: 'put' }).delta;
 const dCall = -100 * bs.greeks({ S: 100, K: 105, T, r: RATE, q: ACME.q, sigma: c105.iv, type: 'call' }).delta;
 const d10at110 = payoff.pnlAt(col, 110, 10, env), d10at85 = payoff.pnlAt(col, 85, 10, env);
+const colL = (ch, kp, kc) => [{ kind: 'stock', qty: 100, price: 100 }, { kind: 'put', qty: 1, strike: kp, premium: r(ch, kp).put.ask }, { kind: 'call', qty: -1, strike: kc, premium: r(ch, kc).call.bid }];
+const colX = (kp, kc) => payoff.extremes(colL(jan, kp, kc));
 ```
 
 The [protective put](#core-09-protective-put) Lesson ended with a problem: insurance is expensive if you keep buying it. A [[collar]] pays for the put by selling a call. You give up the stock's upside above one strike in exchange for protection below another. If the call brings in as much as the put costs, the protection is "free", and the structure is called a zero-cost collar.
@@ -61,7 +63,7 @@ Compare the protective put on its own (the same January 95 put, no call): its ma
 :::
 
 ```figure line
-{ caption: `The collar against the same put bought alone and against bare shares. The call lifts the collar ${usd(c105.bid * 100)} above the protective put up to $105 (worst case ${usd(s.maxLoss)} against ${usd(pps.maxLoss)}), then caps it at ${usd(s.maxProfit)}; at $125 the shares make ${usd(payoff.pnlAtExpiry(shares, 125), 0)} and the collar still ${usd(payoff.pnlAtExpiry(col, 125))}.`, alt: 'Three P&L lines: shares, a straight line; the protective put, flat below $95 and rising; the collar, flat below $95, rising to $105 and flat above.', x: { min: 80, max: 125, fmt: 'strike', label: 'ACME price at January expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Collar 95/105', tone: 'accent', points: legLine(col, 80, 125) }, { name: 'Protective 95 put', tone: 'put', points: legLine(pp, 80, 125) }, { name: 'Shares only', tone: 'ink', dash: true, points: legLine(shares, 80, 125) }], dots: [{ x: 83, y: s.maxLoss, label: `Floor ${usd(s.maxLoss, 0)}`, tone: 'loss', below: false, anchor: 'start' }, { x: 120, y: s.maxProfit, label: `Cap ${usd(s.maxProfit, 0)}`, tone: 'gain', below: true, anchor: 'end' }] }
+{ caption: `Green is the January 95/105 collar at expiration; orange is the same 95 put bought without the call; dashed black is the shares alone. The call's ${usd(c105.bid * 100)} lifts the collar above the protective put up to $105: worst case ${signedUsd(s.maxLoss, 0)} against ${signedUsd(pps.maxLoss, 0)}, break-even ${usd(s.breakevens[0])} against ${usd(pps.breakevens[0])}. Above $105 the collar stops at ${signedUsd(s.maxProfit, 0)}; at $125 the shares make ${signedUsd(payoff.pnlAtExpiry(shares, 125), 0)}.`, alt: 'Three P&L lines: shares, a straight line; the protective put, flat below $95 and rising; the collar, flat below $95, rising to $105 and flat above.', height: 280, x: { min: 80, max: 126, fmt: 'strike', label: 'ACME price at January expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Collar 95/105', tone: 'accent', points: legLine(col, 80, 126) }, { name: 'Protective 95 put', tone: 'put', points: legLine(pp, 80, 126) }, { name: 'Shares only', tone: 'ink', dash: true, points: legLine(shares, 80, 126) }], dots: [{ x: 82, y: s.maxLoss, label: `Floors ${signedUsd(s.maxLoss, 0)} and ${signedUsd(pps.maxLoss, 0)}`, tone: 'accent', below: false, anchor: 'start', dx: -14 }, { x: 82, y: pps.maxLoss, tone: 'put' }, { x: s.breakevens[0], y: 0, label: `Collar break-even ${usd(s.breakevens[0])}`, tone: 'accent', below: false, anchor: 'end' }, { x: 116, y: s.maxProfit, label: `Cap ${signedUsd(s.maxProfit, 0)}`, tone: 'gain', below: true, anchor: 'middle' }, { x: 125, y: payoff.pnlAtExpiry(shares, 125), label: `Shares ${signedUsd(payoff.pnlAtExpiry(shares, 125), 0)}`, tone: 'ink', below: false, anchor: 'end' }] }
 ```
 
 
@@ -85,8 +87,8 @@ The two strikes trade off against each other. A tighter floor costs more; a lowe
 
 The symmetric collars, $5 or $10 either side, are close to zero cost. Keeping more upside with the same floor (95/110, 95/115) costs real money, because the call you sell is further out of the money and worth less.
 
-```figure compare
-{ caption: `Net cost per share of each collar (above zero is a debit, below zero a credit). The symmetric 95/105 and 90/110 sit near zero; pushing the cap to 115 costs ${usd(cost(jan, 95, 115))} a share in January.`, alt: 'Grouped bars of net collar cost for four strike pairs in December and January; the 95/110 and 95/115 bars are clearly positive.', series: [{ name: 'December', tone: 's4' }, { name: 'January', tone: 'accent' }], groups: pairs.map(([p, c]) => ({ label: `${p} / ${c}`, values: [cost(dec, p, c), cost(jan, p, c)] })), fmt: 'usd', axisFmt: 'usd' }
+```figure payoffs
+{ caption: `The four collars in the table, each drawn as 100 ACME shares plus the January put and minus the January call, profit or loss at expiration from $80 to $125. The first line under each title is the net cost per share (December, then January). The floor sets the loss, the cap sets the gain: widening the cap from $105 to $115 with the same 95 floor adds ${usd(colX(95, 115).maxProfit - colX(95, 105).maxProfit, 0)} of upside and costs ${usd(cost(jan, 95, 115) - cost(jan, 95, 105))} a share more.`, alt: 'Four small payoff charts of collars on 100 ACME: 95/105, 90/110, 95/110 and 95/115, each flat below the put strike, rising, and flat above the call strike.', cols: 2, panels: pairs.map(([p, c], i) => ({ title: `${p} / ${c} collar`, tone: ['accent', 's4', 'call', 'put'][i], legs: colL(jan, p, c), range: [80, 125], notes: [`Cost: Dec ${netTxt(cost(dec, p, c))}, Jan ${netTxt(cost(jan, p, c))}`, `January: floor ${signedUsd(colX(p, c).maxLoss, 0)}, cap ${signedUsd(colX(p, c).maxProfit, 0)}`] })) }
 ```
 
 
@@ -129,6 +131,10 @@ The short call can be assigned early, most likely the day before an [[ex-dividen
 
 
 At expiration, exactly one of the three outcomes occurs: the put is exercised (shares sold at $95), the call is assigned (shares sold at $105), or both expire and you keep the shares. To keep the hedge in place, roll the collar to a later expiration before it expires, usually as one order that closes the old options and opens new ones.
+
+```figure flow
+{ caption: `What happens to the January 95/105 collar on ${longDate(expJ)}. The left box is the position you hold; each branch is one of the three outcomes, with what happens to the shares and the result for the whole collar.`, alt: `Flow with three branches from the collar at January expiration: below $95 the put is exercised and the shares are sold at $95, ${signedUsd(s.maxLoss, 0)}; between $95 and $105 both options expire and you keep the shares; above $105 the call is assigned and the shares go at $105, ${signedUsd(s.maxProfit, 0)}.`, steps: [{ label: 'January expiry', sub: '100 shares, long 95 put, short 105 call', tone: 'ink' }], branches: [{ label: 'Put exercised', sub: `shares sold at $95: ${signedUsd(s.maxLoss, 0)}`, tone: 'put', edge: 'below $95' }, { label: 'Both expire', sub: 'keep the shares; P&L moves with ACME', tone: 'ink', edge: '$95 to $105' }, { label: 'Call assigned', sub: `shares sold at $105: ${signedUsd(s.maxProfit, 0)}`, tone: 'call', edge: 'above $105' }] }
+```
 
 :::practice Who uses collars
 Collars are the standard hedge for concentrated stock positions: an executive whose wealth is mostly company stock, or an investor sitting on a large unrealized gain who does not want to sell yet. They are typically placed 3 to 12 months out, often zero-cost, with the put strike chosen from the loss the holder can tolerate and the call strike from whatever makes the cost zero. Company insiders face additional trading restrictions and should check them before hedging.

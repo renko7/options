@@ -34,6 +34,8 @@ const p3 = bs.price({ S: 93, K: 95, T: 1 / 365, r: RATE, q: ACME.q, sigma: smile
 const colAt93 = payoff.pnlAtExpiry(col, 93);
 const credit = -colNet;
 const needPerShare = 45000 / sh;
+const shOnly = [{ kind: 'stock', qty: sh, price: 100 }];
+const endVal = (l, x) => 50000 + payoff.pnlAtExpiry(l, x);
 const earnLead = Math.round((Date.parse(expiryDate(58)) - Date.parse(ACME_EARNINGS)) / 864e5);
 ```
 
@@ -114,6 +116,18 @@ steps:
 wrap: >-
   A hedge starts from what you need, not from what is cheapest or most popular. Here the need was a floor under a sale already planned, so a zero-cost collar fit: it bought protection with upside you were never going to keep. Covered calls and stop orders looked like protection but would have failed in the earnings gap that the January expiration had to cover. When the stock rallied, the right check was the dividend against the time value the calls would keep after the ex-date (the put plus interest on the strike), not the calendar alone. And at the end, the put was simply the tool for the job it was bought for.
 ```
+
+The first decision in pictures: each panel is one of the four answers on the 500 shares, as profit or loss at January expiration measured from $100, with what the shares and options would bring in after an earnings gap to ${{ int(gap) }}.
+
+```figure payoffs
+{ caption: `The four hedges from the first decision, on 500 ACME shares from $75 to $125. A stop order leaves you with the shares alone after an overnight gap (top left). Only the panels with puts keep the January sale above the $45,000 you need when ACME opens at $${gap}: ${usd(endVal(pp, gap), 0)} with the puts, ${usd(endVal(col, gap), 0)} with the collar.`, alt: 'Four small payoff charts on 500 shares: shares alone (what a stop gives after a gap), covered calls, protective puts, and the 95/105 collar.', cols: 2, panels: [
+  { title: 'Stop at $92: shares alone after a gap', tone: 'ink', legs: shOnly, range: [75, 125], notes: [`Gap to $${gap}: the stop sells near $${gap}`, `Sale raises about ${usd(endVal(shOnly, gap), 0)}: too little`], openTop: true },
+  { title: 'Five short 105 calls', tone: 'call', legs: cc, range: [75, 125], notes: [`Premium in ${usd(c105.bid * 100 * n, 0)}; no floor`, `At $${gap}: about ${usd(endVal(cc, gap), 0)}: too little`] },
+  { title: 'Five long 95 puts', tone: 'put', legs: pp, range: [75, 125], notes: [`Cost ${usd(p95.ask * 100 * n, 0)}; floor at $95`, `At $${gap}: ${usd(endVal(pp, gap), 0)}`], openTop: true },
+  { title: '95/105 collar', tone: 'accent', legs: col, range: [75, 125], notes: [`Net ${colNet < 0 ? usd(-colNet * sh, 0) + ' credit' : usd(colNet * sh, 0) + ' debit'}; floor $95, cap $105`, `At $${gap}: ${usd(endVal(col, gap), 0)}`] }] }
+```
+
+The builder holds the collar from the best answer; move the price to $84, $93 and $112 to retrace the three decisions.
 
 ```tool position-builder
 { title: 'The January 95/105 collar on 500 ACME', legs: col, range: [80, 120] }

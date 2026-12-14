@@ -22,6 +22,10 @@ const spBasis = 95 - spPrem;
 const sellLater = 99;
 const spGain = (sellLater - spBasis) * 100;
 const leapsW = chain(ACME, { dte: 394 }).rows.find((r) => r.strike === 130).call.bid;
+const short = (iso) => longDate(iso).replace(/, 20\d\d$/, '');
+const unrealized112 = (112 - ccBasis) * 100;
+const wheelCall = Number(bs.price({ S: 90, K: 95, T: 30 / 365, r: RATE, q: ACME.q, sigma: ACME.iv, type: 'call' }).toFixed(2));
+const wheelGain = (95 + wheelCall - spBasis) * 100;
 const ccLegs = [
   { kind: 'stock', qty: 100, price: 100 },
   { kind: 'call', qty: -1, strike: 105, premium: ccPrem, dte: 58, iv: row(jan, 105).call.iv },
@@ -29,6 +33,10 @@ const ccLegs = [
 ```
 
 Writing an option reverses the cash flow of buying one: you receive the premium first and find out later what it cost you. The tax rules follow the same logic. Nothing is taxed when you receive the premium; the result is settled when the obligation ends. And two of the ways it can end (expiration and buying back) always produce *short-term* results, however long the position was open.
+
+```figure flow
+{ caption: `The three ways a written option ends, and what each puts on your return, with this Lesson's examples. The left box is the option you wrote, its premium held in suspense; each box on the right is one ending. Expiring and buying back are short-term gains or losses on the option however long it was open; assignment produces no option result, because the premium joins the stock trade.`, alt: `Flowchart: a written option ends one of three ways. Expired: the premium is a short-term gain, such as ${usd(marPrem)} on two March 110 calls. Bought back: premium minus cost is a short-term gain or loss, such as a ${usd(btcLoss)} loss on the January 105 call. Assigned: no option gain or loss; the premium raises the sale price of called-away stock or lowers the basis of stock put to you.`, steps: [{ label: 'You wrote an option', sub: 'premium received, not yet income' }], branches: [{ label: 'Expires', sub: `premium is a short-term gain, e.g. ${signedUsd(marPrem, 0)}`, tone: 'accent', edge: 'expire' }, { label: 'Bought back', sub: `short-term gain or loss, e.g. ${signedUsd(-btcLoss, 0)}`, tone: 'warn', edge: 'buy back' }, { label: 'Assigned', sub: 'no option result; premium joins the stock trade', tone: 'ink', edge: 'assigned' }] }
+```
 
 ## The premium is not income yet
 
@@ -82,7 +90,7 @@ Suppose instead you had bought the call back just before expiration at {{ usd(bt
 :::
 
 ```figure compare
-{ withTool: true, caption: `Same position, two endings. Assigned: a ${usd(ccGain)} long-term gain on the shares. Bought back at ${usd(btc)}: a ${usd(btcLoss)} short-term loss now, with the shares' gain left unrealized.`, alt: 'Two bars: a large long-term gain if the covered call is assigned, and a short-term loss if it is bought back.', fmt: 'signed', series: [{ name: 'Realized gain or loss', tone: 'accent' }], groups: [{ label: 'Assigned: long-term', values: [ccGain] }, { label: 'Bought back: short-term', values: [-btcLoss] }] }
+{ withTool: true, caption: `Same covered call, two endings, with ACME at $112. Teal is what is realized this time and taxed; grey is gain left unrealized in the shares. Assigned: one long-term gain of ${usd(ccGain)}, premium included, and nothing left over. Bought back at ${usd(btc)}: a ${usd(btcLoss)} short-term loss now, while the shares keep an unrealized ${usd(unrealized112)} gain to be taxed whenever they are sold.`, alt: 'Grouped bars for the two endings: assigned, a large realized long-term gain and nothing unrealized; bought back, a realized short-term loss and a large unrealized gain still in the shares.', fmt: 'signed', series: [{ name: 'Realized now', tone: 'accent' }, { name: 'Unrealized in the shares', tone: 'muted' }], groups: [{ label: 'Assigned: long-term', values: [ccGain, 0] }, { label: 'Bought back: short-term', values: [-btcLoss, unrealized112] }] }
 ```
 
 
@@ -96,6 +104,12 @@ Covered calls interact with the stock's holding period in one more way. If the c
 If a put you wrote is exercised and you buy the stock, reduce your basis in the stock by the premium you received. Your holding period for the stock begins when you buy it, not when you wrote the put.
 :::
 
+```figure exchange
+{ caption: `A cash-secured put that is assigned, using the example below. You collect the ${usd(spPrem * 100)} premium when you write the put; on assignment you pay the $9,500 strike and receive 100 shares. The premium never becomes income on its own: it lowers the shares' basis to ${usd(spBasis)} a share.`, alt: `Exchange diagram between you and the put holder: first you hand over the put and receive ${usd(spPrem * 100, 0)}; on assignment you pay $9,500 and receive 100 shares, basis ${usd(spBasis * 100)}.`, left: 'You', right: 'Put holder', leftSub: ['writer', 'cash set aside'], rightSub: ['long the put'], repeatTitles: true, rows: [
+  { stages: [{ title: `${short(TODAY)}: write the January 95 put`, flows: [{ dir: 'right', label: 'January 95 put', kind: 'option' }, { dir: 'left', label: `premium ${usd(spPrem * 100, 0)}`, kind: 'cash' }], foot: ['Not income yet: the premium waits'] }] },
+  { stages: [{ title: `${short(expiryDate(58))}: assigned, ACME at $90`, flows: [{ dir: 'left', label: '100 shares', kind: 'shares' }, { dir: 'right', label: `strike ${usd(95 * 100, 0)}`, kind: 'cash' }], foot: [`Share basis ${usd(95 * 100, 0)} − ${usd(spPrem * 100)} = ${usd(spBasis * 100)}; holding period starts`], footTone: 'accent' }] } ] }
+```
+
 :::example A cash-secured put assigned
 On {{ longDate(TODAY) }} you write one ACME January 95 put at {{ usd(spPrem) }}, a [[cash-secured put]]. In January ACME is at $90 and you are assigned: you buy 100 shares at $95.
 
@@ -103,14 +117,14 @@ Your basis is $95 − {{ usd(spPrem) }} = **{{ usd(spBasis) }}** a share. The pu
 :::
 
 ```figure timeline
-{ caption: `The put's weeks do not count. The shares' holding period starts at assignment on ${longDate(expiryDate(58))}, with a basis of ${usd(spBasis)}; a May sale at $${int(sellLater)} gives a short-term gain of ${usd(spGain)}.`, alt: 'Timeline from November 18, 2026 to May 2027: write the put, assignment in January when the holding period starts, and a sale in May that is short-term.', start: TODAY, end: '2027-05-14', events: [{ date: TODAY, label: 'Write the put', tone: 'put' }, { date: expiryDate(58), label: `Assigned: basis ${usd(spBasis)}`, tone: 'accent' }, { date: '2027-05-14', label: 'Sell: short-term', tone: 'warn' }], spans: [{ from: expiryDate(58), to: '2027-05-14', label: 'Shares held: under a year' }] }
+{ caption: `The put's weeks do not count. The bracket is the time the shares are held, from assignment on ${longDate(expiryDate(58))} (basis ${usd(spBasis)}) to the May sale; their count starts the next day, so the sale at $${int(sellLater)} gives a short-term gain of ${usd(spGain)}. Long-term treatment would need a sale after ${short(expiryDate(58))}, 2028.`, alt: 'Timeline from November 18, 2026 to May 2027: write the put, assignment in January when the holding period starts, and a sale in May that is short-term.', start: TODAY, end: '2027-05-14', events: [{ date: TODAY, label: `Write the put: +${usd(spPrem * 100, 0)}`, tone: 'put' }, { date: expiryDate(58), label: `Assigned: basis ${usd(spBasis)}`, tone: 'accent' }, { date: '2027-01-16', label: 'Count starts', tone: 'muted' }, { date: '2027-05-14', label: `Sell at $${int(sellLater)}: +${usd(spGain, 0)} short-term`, tone: 'warn' }], spans: [{ from: expiryDate(58), to: '2027-05-14', label: 'Shares held: under a year' }] }
 ```
 
 
-Traders who run [[the wheel]] (selling puts, taking assignment, then selling calls on the shares) go through both of these rules in a cycle. The premiums are never taxed on their own as long as each option ends in assignment; they adjust the stock's basis and sale price, and the whole result is taxed when the shares are sold. Options that expire or are bought back along the way are separate short-term gains and losses.
+Traders who run [[the wheel]] (selling puts, taking assignment, then selling calls on the shares) go through both of these rules in a cycle. The premiums are never taxed on their own as long as each option ends in assignment; they adjust the stock's basis and sale price, and the whole result is taxed when the shares are sold. Options that expire or are bought back along the way are separate short-term gains and losses. For example, after the put assignment above (basis {{ usd(spBasis) }}), a 30-day ACME 95 call written for {{ usd(wheelCall) }} with ACME at $90 and then assigned makes one sale at {{ usd(95 + wheelCall) }}: a single short-term gain of {{ usd(wheelGain) }}, which is exactly the two premiums.
 
 ```figure flow
-{ caption: 'The wheel for tax purposes: as long as each option ends in assignment, its premium only adjusts the stock trade, and the whole cycle is taxed once, when the shares are sold.', alt: 'Flowchart: sell a put; assigned, premium lowers the share basis; sell a call; assigned, premium raises the sale price; one gain or loss on the shares.', steps: [{ label: 'Sell a put', tone: 'put' }, { label: 'Assigned', sub: 'premium lowers basis' }, { label: 'Sell a call', tone: 'call' }, { label: 'Assigned', sub: 'premium raises sale price' }, { label: 'One taxable sale of the shares', tone: 'accent' }], perRow: 5 }
+{ caption: `One turn of the wheel for tax purposes, with the numbers from the example above. Each box is one step, in order. As long as each option ends in assignment, its premium only adjusts the stock trade, and the whole cycle is taxed once, when the shares are sold: ${usd(wheelGain)}, the two premiums, short-term because the shares were held under a year.`, alt: `Flowchart: write the January 95 put for ${usd(spPrem * 100)}; assigned at $95, basis ${usd(spBasis)}; write a 95 call for ${usd(wheelCall * 100)}; assigned at $95, sale price ${usd(95 + wheelCall)}; one short-term gain of ${usd(wheelGain)}.`, steps: [{ label: 'Write a 95 put', sub: `collect ${usd(spPrem * 100, 0)}; no tax yet`, tone: 'put' }, { label: 'Assigned at $95', sub: `basis $95 − ${usd(spPrem)} = ${usd(spBasis)}` }, { label: 'Write a 95 call', sub: `collect ${usd(wheelCall * 100, 0)}; no tax yet`, tone: 'call' }, { label: 'Assigned at $95', sub: `sale price $95 + ${usd(wheelCall)} = ${usd(95 + wheelCall)}` }, { label: 'One taxable sale', sub: `${usd(95 + wheelCall)} − ${usd(spBasis)} = ${usd(wheelGain / 100)} a share`, tone: 'accent' }, { label: 'On the return', sub: `${usd(wheelGain)} short-term gain: both premiums`, tone: 'accent' }], perRow: 3 }
 ```
 
 
@@ -124,8 +138,8 @@ If a call you wrote was exercised and the premium you received is not reflected 
 
 Check every assignment on your statement: if the premium is missing, the reported gain is too small (call) or the basis too high (put), and the corresponding premium may also appear nowhere else.
 
-```figure compare
-{ caption: `On the assigned covered call, a 1099-B that leaves out the premium shows a gain of ${usd((105 - ccBasis) * 100)}; the correct gain is ${usd(ccGain)}. The ${usd(ccPrem * 100)} difference goes in column (g) with code E.`, alt: 'Two bars: the gain as reported without the premium, and the larger correct gain including it.', fmt: 'usd0', series: [{ name: 'Gain on the shares', tone: 'accent' }], groups: [{ label: '1099-B without premium', values: [(105 - ccBasis) * 100] }, { label: 'Correct, with premium', values: [ccGain] }] }
+```figure flow
+{ caption: `What is reported where when the premium is missing, on the assigned covered call. Each box is one form, in the order you fill them. The 1099-B shows proceeds of ${usd(105 * 100, 0)} and a ${usd((105 - ccBasis) * 100)} gain; on Form 8949 you add the ${usd(ccPrem * 100)} premium in column (g) with code E; Schedule D then carries the correct ${usd(ccGain)} long-term gain.`, alt: `Flowchart: Form 1099-B from the broker shows proceeds ${usd(105 * 100, 0)}, basis ${usd(ccBasis * 100, 0)}, gain ${usd((105 - ccBasis) * 100)}; Form 8949 adds ${usd(ccPrem * 100)} in column (g) with code E in column (f); Schedule D shows the ${usd(ccGain)} long-term gain.`, steps: [{ label: 'Form 1099-B', sub: `from the broker: proceeds ${usd(105 * 100, 0)}, basis ${usd(ccBasis * 100, 0)}, gain ${usd((105 - ccBasis) * 100, 0)}`, tone: 'warn' }, { label: 'Form 8949', sub: `code E in (f); +${usd(ccPrem * 100)} in (g)` }, { label: 'Schedule D', sub: `long-term gain ${usd(ccGain)}`, tone: 'accent' }], edges: ['you fix', 'totals'], perRow: 3 }
 ```
 
 

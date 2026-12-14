@@ -33,6 +33,14 @@ const lowPnl = (credit - 25) * 100;
 const recPnl = (credit - 0) * 100;
 const gam = bs.greeks({ S: S1, K: 4975, T: T1, r: RATE, q: HBR.q, sigma: iv(4975, T1), type: 'put' }).gamma;
 // Figures
+const one = [
+  { kind: 'put', qty: 1, strike: 4950, premium: p4950.p, dte: 1 },
+  { kind: 'put', qty: -1, strike: 4975, premium: p4975.p, dte: 1 },
+  { kind: 'call', qty: -1, strike: 5025, premium: c5025.p, dte: 1 },
+  { kind: 'call', qty: 1, strike: 5050, premium: c5050.p, dte: 1 },
+];
+const five = one.map((l) => ({ ...l, qty: l.qty * 5 }));
+const strangle = [{ kind: 'put', qty: -1, strike: 4975, premium: p4975.bid, dte: 1 }, { kind: 'call', qty: -1, strike: 5025, premium: c5025.bid, dte: 1 }];
 const icLegs = [
   { kind: 'put', qty: 1, strike: 4950, premium: p4950.p, dte: 1, iv: iv(4950, T1) },
   { kind: 'put', qty: -1, strike: 4975, premium: p4975.p, dte: 1, iv: iv(4975, T1) },
@@ -44,7 +52,7 @@ const icLegs = [
 This Scenario Exercise is one trading day with HBR same-day options. You trade a $250,000 account, and your written plan caps the loss on any one day at 1%, {{ usd(budget, 0) }}. You trade only PM-settled, cash-settled HBR options.
 
 ```figure ladder
-{ caption: 'The trading day in hours, Eastern Time: decide and enter after the 9:30 a.m. open, a decision point at 1:30 p.m., and PM cash settlement on the 4:00 p.m. closing value. Nothing carries over to tomorrow.', alt: 'A time line from 9 a.m. to 5 p.m. with the open, the 1:30 p.m. decision and the 4:00 p.m. close marked, and the session shaded.', min: 9, max: 17, fmt: 'num', points: [{ x: 9.5, label: '9:30 open', hideValue: true, tone: 'accent' }, { x: 13.5, label: '1:30 p.m. decision', hideValue: true, tone: 'warn' }, { x: 16, label: '4:00 close: settles', hideValue: true, tone: 'ink' }], zones: [{ from: 9.5, to: 16, label: 'Same-day options trade', tone: 'accent' }] }
+{ caption: `The trading day in hours, Eastern Time, with what happens at each mark. 9:30 a.m.: the open, HBR at 5,000; you decide and enter the condor for about ${num(credit)} points. 1:30 p.m.: HBR has fallen to ${int(S1)}, and closing the condor would cost ${usd(closeLoss, 0)}, the decision of the last step. 4:00 p.m.: the close; the condor settles in cash on the closing value, and nothing carries over to tomorrow.`, alt: 'A time line from 9 a.m. to 5 p.m.: the 9:30 open with HBR at 5,000 and the entry, the 1:30 p.m. decision with HBR at 4,970, and the 4:00 p.m. close and cash settlement, with the session shaded.', min: 9, max: 17, fmt: 'num', points: [{ x: 9.5, label: `9:30: HBR 5,000, enter`, hideValue: true, tone: 'accent' }, { x: 13.5, label: `1:30: HBR ${int(S1)}, decide`, hideValue: true, tone: 'warn' }, { x: 16, label: '4:00: cash settles', hideValue: true, tone: 'ink' }], zones: [{ from: 9.5, to: 16, label: 'Same-day options trade', tone: 'accent' }] }
 ```
 
 
@@ -110,6 +118,17 @@ wrap: >-
   Every decision today came back to maximum loss. The condor was chosen and sized because its worst case was known and fitted the day's budget; the complex order at the mid protected the small same-day credit from bid-ask costs; and the exit rule existed because same-day gamma turns a small move into a large change in the position within minutes. Cash settlement at the close, European style and PM settlement removed every assignment and overnight question, which is why so much 0DTE trading uses index options. What they cannot remove is the arithmetic of a strategy that wins small most days and loses many times as much on a few.
 ```
 
+```figure payoffs
+{ caption: `The first decision's three choices at the 4:00 p.m. settlement, each panel with HBR from 4,880 to 5,120 and its worst case against the ${usd(budget, 0)} daily cap. One condor's loss stops at ${usd(maxLoss, 0)}, inside the cap. Five condors have the same shape at five times the size, ${usd(-payoff.extremes(five).maxLoss, 0)} at worst. The strangle collects more, ${num(strCredit)} points, but its loss keeps growing beyond the strikes, ${signedUsd(payoff.pnlAtExpiry(strangle, 4880), 0)} already at 4,880 or 5,120.`, alt: 'Three small payoff charts: one iron condor with capped losses, five iron condors with the same shape five times larger, and a short strangle whose losses keep growing on both sides.', cols: 1, panels: [
+  { title: '1 iron condor', tone: 'accent', legs: one, range: [4880, 5120], notes: [`Worst ${signedUsd(payoff.extremes(one).maxLoss, 0)}`, 'Inside the cap'] },
+  { title: '5 iron condors', tone: 'warn', legs: five, range: [4880, 5120], notes: [`Worst ${signedUsd(payoff.extremes(five).maxLoss, 0)}`, `Cap ${usd(budget, 0)}: far over`] },
+  { title: 'Naked strangle', tone: 'loss', legs: strangle, range: [4880, 5120], notes: ['Worst: no limit', 'Cannot be sized'], openBottom: true } ] }
+```
+
+```figure ladder
+{ caption: `The second decision as prices on one line, in index points of credit for one condor. The natural price, selling every short at its bid and buying every wing at its ask, is ${num(icNat)}; the mid is ${num(icMid)}. The gap, ${num(icMid - icNat)} points or ${usd(Number((icMid - icNat).toFixed(2)) * 100, 0)}, is what crossing all four spreads would give up; a complex order near the mid keeps most of it.`, alt: 'A price line of condor credits from the natural price to the mid, with the gap between them shaded as what crossing the spreads gives up.', min: icNat - 0.15, max: icMid + 0.15, fmt: 'num', points: [{ x: icNat, label: 'Natural', tone: 'warn' }, { x: icMid, label: 'Mid: your limit', tone: 'accent' }], zones: [{ from: icNat, to: icMid, label: 'Given up by crossing the spreads', tone: 'loss' }] }
+```
+
 ```figure payoff
-{ caption: `The iron condor at ${num(credit)} points: the dashed line is its value at 1:30 p.m. with 2.5 hours left, the solid line at the close. Closing at 4,970 then costs ${usd(closeLoss, 0)}; settling below 4,950 loses ${usd(-lowPnl, 0)}; a rebound between the short strikes keeps ${usd(recPnl, 0)}.`, alt: 'Expiration and 1:30 p.m. P&L of the HBR 4,950/4,975/5,025/5,050 iron condor, with the close-now outcome at 4,970, the maximum loss below 4,950 and the full credit between the short strikes marked.', underlying: 'HBR', legs: icLegs, range: [4880, 5100], today: 1 - 2.5 / 24, todayLabel: '1:30 p.m., 2.5 hours left', expiryLabel: 'At the 4:00 p.m. close', marks: [{ x: S1, label: `1:30 p.m.: ${int(S1)}` }], spot: false, breakevens: false, dots: [{ x: S1, y: -closeLoss, label: `Close now: ${signedUsd(-closeLoss, 0)}`, tone: 'loss', anchor: 'start', below: true }, { x: 4890, y: lowPnl, label: `Below 4,950: ${signedUsd(lowPnl, 0)}`, tone: 'loss', anchor: 'start', below: false }, { x: 5000, y: recPnl, label: `Rebound: ${signedUsd(recPnl, 0)}`, tone: 'gain', anchor: 'middle', below: false }] }
+{ caption: `The third decision. The iron condor at ${num(credit)} points: the dashed line is its value at 1:30 p.m. with 2.5 hours left, the solid line at the close. Closing at 4,970 then costs ${usd(closeLoss, 0)}; settling below 4,950 loses ${usd(-lowPnl, 0)}; a rebound between the short strikes keeps ${usd(recPnl, 0)}.`, alt: 'Expiration and 1:30 p.m. P&L of the HBR 4,950/4,975/5,025/5,050 iron condor, with the close-now outcome at 4,970, the maximum loss below 4,950 and the full credit between the short strikes marked.', underlying: 'HBR', legs: icLegs, range: [4880, 5100], today: 1 - 2.5 / 24, todayLabel: '1:30 p.m., 2.5 hours left', expiryLabel: 'At the 4:00 p.m. close', marks: [{ x: S1, label: `1:30 p.m.: ${int(S1)}` }], spot: false, breakevens: false, dots: [{ x: S1, y: -closeLoss, label: `Close now: ${signedUsd(-closeLoss, 0)}`, tone: 'loss', anchor: 'end', below: false }, { x: 4890, y: lowPnl, label: `Below 4,950: ${signedUsd(lowPnl, 0)}`, tone: 'loss', anchor: 'start', below: false }, { x: 5000, y: recPnl, label: `Rebound: ${signedUsd(recPnl, 0)}`, tone: 'gain', anchor: 'middle', below: false }] }
 ```

@@ -27,6 +27,7 @@ const maxP = credit * 100 * n;
 const target = 0.5 * maxP;
 const gap = payoff.pnlAt(legs, 85, 56, env);
 const s3late = payoff.pnlAt(legs, 103, 54, env);
+const xs = Array.from({ length: 53 }, (_, i) => 82 + i * 0.5);
 const nakedStress = -payoff.pnlAt([{ kind: 'put', qty: -10, strike: 95, premium: nakedPut.bid, dte: 58, iv: nakedPut.iv }], 70, 1, { ...env, ivShift: 0.3 });
 ```
 
@@ -37,7 +38,7 @@ You have a {{ usd(account, 0) }} account and a written rule: no single trade may
 ```
 
 ```figure timeline
-{ caption: `The trade's calendar: you sell the spreads today, face a sell-off on day 9, check in on day 30 (${longDate(expiryDate(30)).replace(', 2026', '')}), and must be out before the ${longDate('2027-01-12').replace(', 2027', '')} earnings report, three days before the spreads expire.`, alt: 'Timeline from November 18, 2026 to January 15, 2027 with the entry, a sell-off on day 9, a check on day 30, the earnings report and January expiration.', start: TODAY, end: expiryDate(58), events: [{ date: TODAY, label: 'Sell the spreads', tone: 'accent' }, { date: expiryDate(9), label: 'Day 9: sell-off', tone: 'ink' }, { date: expiryDate(30), label: 'Day 30: check-in', tone: 's4' }, { date: '2027-01-12', label: 'Earnings: be out', tone: 'warn' }, { date: expiryDate(58), label: 'Expiration', tone: 'muted' }] }
+{ caption: `The trade's calendar: you sell the spreads today, face a sell-off on day 9, check in on day 30 (${longDate(expiryDate(30)).replace(', 2026', '')}), and must be out before the ${longDate('2027-01-12').replace(', 2027', '')} earnings report, three days before the spreads expire.`, alt: 'Timeline from November 18, 2026 to January 15, 2027 with the entry, a sell-off on day 9, a check on day 30, the earnings report and January expiration.', start: TODAY, end: expiryDate(58), events: [{ date: TODAY, label: 'Sell the spreads', tone: 'accent' }, { date: expiryDate(9), label: 'Day 9: ACME $96.50', tone: 'ink' }, { date: expiryDate(30), label: 'Day 30: ACME $103', tone: 's4' }, { date: '2027-01-12', label: 'Earnings: be out', tone: 'warn' }, { date: expiryDate(58), label: 'Expiration', tone: 'muted' }] }
 ```
 
 
@@ -119,6 +120,10 @@ wrap: >-
 ```
 
 ```figure compare
-{ caption: `The ${int(n)} spreads at each moment of the Scenario: ${signedUsd(s2, 0)} in the day-9 scare, ${signedUsd(s3, 0)} at the day-30 target, and about ${signedUsd(gap, 0)} if held through earnings into a gap to $85.`, alt: 'Three bars of the position’s P&L: a small loss on day 9, a profit on day 30, and a large loss after an earnings gap.', fmt: 'signed', series: [{ name: `${int(n)} spreads`, tone: 'accent' }], groups: [{ label: 'Day 9: $96.50, vol up', values: [s2] }, { label: 'Day 30: $103', values: [s3] }, { label: 'Held into a gap to $85', values: [gap] }] }
+{ caption: `The first decision in numbers: the worst case of each size you could have chosen, against the ${usd(budget, 0)} the 2% rule allows. ${int(n)} spreads risk ${usd(maxLoss1 * n, 0)}; ${int(big)} spreads, sized by the probability of profit, ${usd(maxLoss1 * big, 0)}; one spread ${usd(maxLoss1, 0)}; and ten naked January 95 puts, sized by margin, about ${usd(nakedStress, 0)} if ACME gaps to $70 the next day.`, alt: 'Four bars of worst-case loss for the four sizing choices: within budget for the rule-sized and one-spread choices, about three times the budget for six spreads, and many times it for ten naked puts.', fmt: 'signed', axisFmt: 'usd0', series: [{ name: 'Worst case', tone: 'loss' }], groups: [{ label: `${int(n)} spreads (the rule)`, values: [-maxLoss1 * n] }, { label: `${int(big)} spreads`, values: [-maxLoss1 * big] }, { label: '1 spread', values: [-maxLoss1] }, { label: '10 naked puts, gap to $70', values: [-nakedStress] }] }
+```
+
+```figure line
+{ caption: `The ${int(n)} spreads' profit or loss against ACME's price at each moment of the Scenario: red on day 9, with implied volatility up 8 points; teal on day 30; dashed grey on day 56, the morning after earnings if you had held. Dashed black is the ${usd(target, 0)} profit target. Day 9 at $96.50 shows ${signedUsd(s2, 0)}, a volatility scare with the thesis intact; day 30 at $103 shows ${signedUsd(s3, 0)}, past the target; held into a gap to $85 the spreads lose about ${signedUsd(gap, 0)}, close to the full ${usd(maxLoss1 * n, 0)}.`, alt: 'Three P&L curves for the spreads against ACME: day 9 with higher volatility, day 30, and day 56 after earnings, with a profit-target line and dots at $96.50 on day 9, $103 on day 30 and $85 on day 56.', x: { min: 82, max: 108, fmt: 'strike', label: 'ACME price' }, y: { fmt: 'usd0', zero: true, min: -1000, max: 600 }, series: [{ name: 'Day 9, vol +8', tone: 'loss', points: xs.map((S) => [S, payoff.pnlAt(legs, S, 9, { ...env, ivShift: 0.08 })]) }, { name: 'Day 30', tone: 'accent', points: xs.map((S) => [S, payoff.pnlAt(legs, S, 30, env)]) }, { name: 'Day 56, after earnings', tone: 'muted', dash: true, points: xs.map((S) => [S, payoff.pnlAt(legs, S, 56, env)]) }, { name: 'Profit target', tone: 'ink', dash: true, points: [[82, target], [108, target]] }], marks: [{ x: 95, label: 'Invalidation $95' }], dots: [{ x: 96.5, y: s2, label: `Day 9: ${signedUsd(s2, 0)}, hold`, tone: 'loss', below: true, anchor: 'start' }, { x: 103, y: s3, label: `Day 30: ${signedUsd(s3, 0)}, close`, tone: 'accent', below: false, anchor: 'end', dy: -14 }, { x: 85, y: gap, label: `Gap to $85: ${signedUsd(gap, 0)}`, tone: 'muted', below: true, anchor: 'start' }] }
 ```
 

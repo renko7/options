@@ -46,6 +46,17 @@ const evAt = (w) => w * W - (1 - w) * Lo;
 const evZero = Lo / (W + Lo);
 const fGrid = Array.from({ length: 81 }, (_, i) => i * 0.005);
 const streakPath = (f) => Array.from({ length: 7 }, (_, i) => [i, start * Math.pow(1 - f, i)]);
+const streakRuns = (() => {
+  const u = sim.rng(2026), out = [];
+  for (let i = 0; i < paths; i++) {
+    let run = 0, maxRun = 0;
+    for (let t = 0; t < trades; t++) { run = u() < p ? 0 : run + 1; if (run > maxRun) maxRun = run; }
+    out.push(maxRun);
+  }
+  return out;
+})();
+const atLeast = (k) => streakRuns.filter((m) => m >= k).length / paths;
+const bestMed = res.reduce((a, x) => (x.median > a.median ? x : a));
 const row = (x) => `| ${pct(x.f, 0)} | ${pct(x.ruin, 1)} | ${usd(start * x.median, 0)} | ${usd(start * x.p10, 0)} |`;
 ```
 
@@ -65,7 +76,7 @@ A loss of a given percentage needs a larger percentage gain to undo it, because 
 Past about half the account, recovery stops being a matter of patience. That is why this Lesson defines **ruin** as the account falling to half its starting value at any point. [[Risk of ruin]] is the probability of that happening over a run of trades.
 
 ```figure line
-{ caption: `The gain needed to repair a drawdown grows faster than the drawdown: ${pct(recover(0.25), 0)} after a 25% loss, ${pct(recover(0.50), 0)} after 50% and ${pct(recover(0.75), 0)} after 75%.`, alt: 'Curve of the gain needed to recover against the size of the drawdown, rising steeply past 50 percent, with a dashed line where the gain equals the loss.', x: { min: 0, max: 0.8, fmt: 'pct', label: 'Drawdown' }, y: { fmt: 'pct', zero: true, label: 'Gain needed' }, series: [{ name: 'Gain needed to recover', tone: 'accent', points: ddGrid.map((d) => [d, recover(d)]) }, { name: 'Gain equal to the loss', tone: 'muted', dash: true, points: [[0, 0], [0.8, 0.8]] }], dots: [{ x: 0.25, y: recover(0.25), label: `25% → ${pct(recover(0.25), 0)}`, tone: 'ink', below: false, anchor: 'end' }, { x: 0.5, y: recover(0.5), label: `50% → ${pct(recover(0.5), 0)}`, tone: 'ink', below: false, anchor: 'end' }, { x: 0.75, y: recover(0.75), label: `75% → ${pct(recover(0.75), 0)}`, tone: 'ink', below: false, anchor: 'end' }] }
+{ caption: `Teal is the gain needed to get back to the starting balance after each drawdown; dashed grey is a gain equal to the loss, which is what intuition expects. The two part quickly: ${pct(recover(0.10), 1)} after a 10% loss, ${pct(recover(0.25), 0)} after 25%, ${pct(recover(0.50), 0)} after 50% and ${pct(recover(0.75), 0)} after 75%.`, alt: 'Curve of the gain needed to recover against the size of the drawdown, rising steeply past 50 percent, with a dashed line where the gain equals the loss.', x: { min: 0, max: 0.8, fmt: 'pct', label: 'Drawdown' }, y: { fmt: 'pct', zero: true, label: 'Gain needed' }, series: [{ name: 'Gain needed to recover', tone: 'accent', points: ddGrid.map((d) => [d, recover(d)]) }, { name: 'Gain equal to the loss', tone: 'muted', dash: true, points: [[0, 0], [0.8, 0.8]] }], dots: [{ x: 0.10, y: recover(0.10), label: `10% → ${pct(recover(0.10), 1)}`, tone: 'ink', below: false, anchor: 'end' }, { x: 0.25, y: recover(0.25), label: `25% → ${pct(recover(0.25), 0)}`, tone: 'ink', below: false, anchor: 'end' }, { x: 0.5, y: recover(0.5), label: `50% → ${pct(recover(0.5), 0)}`, tone: 'ink', below: false, anchor: 'end' }, { x: 0.75, y: recover(0.75), label: `75% → ${pct(recover(0.75), 0)}`, tone: 'ink', below: false, anchor: 'end' }] }
 ```
 
 
@@ -101,14 +112,18 @@ The same edge, the same win rate, the same sequence of luck. Only the size chang
 
 Look at the last column. It is what an unlucky but entirely ordinary trader would experience: not the worst account out of 2,000, just the tenth percentile. At 1%, 2% and 5% that trader still made money. At 10% and above, that trader lost money with a winning strategy.
 
-```figure compare
-{ caption: `Profit or loss of the tenth-percentile account on ${usd(start, 0)}: positive at 1%, 2% and 5% risk per trade (${signedUsd(start * r(0.05).p10 - start, 0)} at 5%), negative from 10% up (${signedUsd(start * r(0.10).p10 - start, 0)} at 10%).`, alt: 'Bars of the unlucky trader’s profit or loss for each risk fraction: positive for small fractions, negative for 10 percent and above.', series: [{ name: 'Unluckiest 10%', tone: 'accent' }], groups: res.map((x) => ({ label: `${pct(x.f, 0)} risk`, values: [start * x.p10 - start] })) }
+```figure line
+{ caption: `The table's last two columns as profit or loss on the ${usd(start, 0)} start after 200 trades, by risk per trade. Dashed grey is the median account; teal is the tenth-percentile account, an unlucky but ordinary trader. The median peaks at ${pct(bestMed.f, 0)} risk (${signedUsd(start * bestMed.median - start, 0)}) and then falls, but the unlucky trader is positive only at 1%, 2% and 5% (${signedUsd(start * r(0.05).p10 - start, 0)} at 5%) and loses money from 10% up (${signedUsd(start * r(0.10).p10 - start, 0)} at 10%, ${signedUsd(start * r(0.30).p10 - start, 0)} at 30%), with a winning strategy.`, alt: 'Two lines against the risk per trade: the median account’s profit rising to a peak and falling, and the tenth-percentile account’s profit, slightly positive up to 5 percent and negative from 10 percent up.', x: { min: 0, max: 0.3, fmt: 'pct', label: 'Risk per trade' }, y: { fmt: 'usd0', zero: true, label: 'Profit after 200 trades' }, series: [{ name: 'Median account', tone: 'muted', dash: true, points: res.map((x) => [x.f, start * x.median - start]) }, { name: 'Unluckiest 10%', tone: 'accent', points: res.map((x) => [x.f, start * x.p10 - start]) }], dots: [{ x: bestMed.f, y: start * bestMed.median - start, label: `Median at ${pct(bestMed.f, 0)}: ${signedUsd(start * bestMed.median - start, 0)}`, tone: 'muted', below: true, anchor: 'end' }, { x: 0.05, y: start * r(0.05).p10 - start, label: `5%: ${signedUsd(start * r(0.05).p10 - start, 0)}`, tone: 'accent', below: true, anchor: 'end' }, { x: 0.10, y: start * r(0.10).p10 - start, label: `10%: ${signedUsd(start * r(0.10).p10 - start, 0)}`, tone: 'loss', below: false, anchor: 'start' }, { x: 0.30, y: start * r(0.30).p10 - start, label: `30%: ${signedUsd(start * r(0.30).p10 - start, 0)}`, tone: 'loss', below: false, anchor: 'end' }] }
 ```
 
 
 ## Losing streaks are normal
 
 A {{ pct(q, 0) }} loss rate sounds low. But over 200 trades, {{ pct(r(0.02).streak4, 0) }} of the accounts above hit a streak of four or more losses in a row at some point, and {{ pct(r(0.02).streak5, 0) }} hit five or more. Streaks feel like evidence that something is broken; at this loss rate, they are just what 200 trades look like.
+
+```figure compare
+{ caption: `Each bar is the share of the 2,000 accounts that hit a losing streak of at least that length somewhere in their 200 trades, at this strategy's ${pct(q, 0)} loss rate. Three in a row is almost certain (${pct(atLeast(3), 0)}); ${pct(atLeast(4), 0)} saw four or more and ${pct(atLeast(5), 0)} five or more; even six or more happened to ${pct(atLeast(6), 0)} of the accounts.`, alt: 'Bars of the share of accounts with a losing streak of at least 3, 4, 5, 6, 7 and 8 trades, falling from nearly all to a small share.', fmt: 'pct', axisFmt: 'pct', series: [{ name: 'Accounts with such a streak', tone: 'loss' }], xLabel: 'Longest losing streak in the 200 trades, at least', groups: [3, 4, 5, 6, 7, 8].map((k) => ({ label: `${k} in a row`, values: [atLeast(k)] })) }
+```
 
 What a streak does depends entirely on size. Even a rarer streak of six straight losses at 2% per trade costs {{ pct(six2, 1) }} of the account. Six straight losses at 10% per trade cost {{ pct(six10, 1) }}, a drawdown that needs a gain of {{ pct(recover(six10), 0) }} to repair.
 
@@ -132,7 +147,7 @@ using \( p + q = 1 \). Here \( f^{*} = {{ num(p) }} - {{ num(q) }} / {{ num(W, 1
 Kelly is a ceiling, not a target. At the full Kelly fraction the account grows fastest in the very long run, yet the swings are brutal: in the table, risking {{ pct(0.20, 0) }}, a little above Kelly, halved {{ pct(r(0.20).ruin, 0) }} of the accounts. Near twice Kelly the growth rate falls to almost nothing: the expected log-growth per trade is {{ signed(growth(kelly), 4) }} at Kelly, {{ signed(growth(0.30), 4) }} at {{ pct(0.30, 0) }}, and {{ signed(growth(0.35), 4) }} at {{ pct(0.35, 0) }}. Beyond about twice Kelly, a trader loses money in the long run *with a winning strategy*.
 
 ```figure line
-{ caption: `Expected log-growth per trade peaks at the Kelly fraction, ${pct(kelly, 0)}, falls to almost nothing at ${pct(0.30, 0)} and turns negative beyond about twice Kelly.`, alt: 'Hump-shaped curve of growth per trade against the fraction risked, peaking at the Kelly fraction and crossing zero near twice Kelly.', x: { min: 0, max: 0.4, fmt: 'pct', label: 'Fraction of the account risked per trade' }, y: { fmt: 'pct1', zero: true, label: 'Growth per trade' }, series: [{ name: 'g(f)', tone: 'accent', points: fGrid.map((f) => [f, growth(f)]) }], marks: [{ x: kelly, label: `Kelly ${pct(kelly, 0)}` }], dots: [{ x: kelly, y: growth(kelly), tone: 'ink' }, { x: 0.30, y: growth(0.30), label: `${pct(0.30, 0)}: almost none`, tone: 'warn', below: false, anchor: 'start' }, { x: 0.35, y: growth(0.35), label: `${pct(0.35, 0)}: account shrinks`, tone: 'loss', below: true, anchor: 'end' }] }
+{ caption: `The curve is g(f), the expected growth of the account's logarithm per trade, for each fraction risked with this strategy's ${pct(p, 0)} win rate. It peaks at the Kelly fraction, ${pct(kelly, 0)} (${pct(growth(kelly), 2)} a trade), falls to almost nothing at ${pct(0.30, 0)} and turns negative beyond about twice Kelly.`, alt: 'Hump-shaped curve of growth per trade against the fraction risked, peaking at the Kelly fraction and crossing zero near twice Kelly.', x: { min: 0, max: 0.4, fmt: 'pct', label: 'Fraction of the account risked per trade' }, y: { fmt: 'pct1', zero: true, label: 'Growth per trade' }, series: [{ name: 'g(f)', tone: 'accent', points: fGrid.map((f) => [f, growth(f)]) }], marks: [{ x: kelly, label: `Kelly ${pct(kelly, 0)}` }], dots: [{ x: kelly, y: growth(kelly), label: `Peak ${pct(growth(kelly), 2)}`, tone: 'ink', below: true, anchor: 'end' }, { x: 0.30, y: growth(0.30), label: `${pct(0.30, 0)}: almost none`, tone: 'warn', below: false, anchor: 'start' }, { x: 0.35, y: growth(0.35), label: `${pct(0.35, 0)}: account shrinks`, tone: 'loss', below: true, anchor: 'end' }] }
 ```
 
 

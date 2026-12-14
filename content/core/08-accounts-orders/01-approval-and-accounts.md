@@ -16,6 +16,18 @@ const bsPut = (S) => bs.price({ S, K: 95, T: 30 / 365, r: RATE, q: ACME.q, sigma
 const putAt = (S) => bsPut(S) - bsPut(100) + prem; // anchored to the bid at $100
 const reqAt = (S) => 100 * Math.max(putAt(S) + 0.20 * S - Math.max(S - 95, 0), putAt(S) + 0.10 * 95);
 const sGrid = Array.from({ length: 41 }, (_, i) => 70 + i);
+const c105 = q30.rows.find((r) => r.strike === 105).call;
+const p90 = q30.rows.find((r) => r.strike === 90).put;
+const ccLegs = [{ kind: 'stock', qty: 100, price: 100 }, { kind: 'call', qty: -1, strike: 105, premium: c105.bid }];
+const lcLegs = [{ kind: 'call', qty: 1, strike: 105, premium: c105.ask }];
+const psLegs = [{ kind: 'put', qty: -1, strike: 95, premium: prem }, { kind: 'put', qty: 1, strike: 90, premium: p90.ask }];
+const ncLegs = [{ kind: 'call', qty: -1, strike: 105, premium: c105.bid }];
+const psMax = -payoff.extremes(psLegs).maxLoss;
+// Portfolio margin illustration: worst loss with ACME moved 15% either way, 30 days left
+const bp = (S, K, iv) => bs.price({ S, K, T: 30 / 365, r: RATE, q: ACME.q, sigma: iv, type: 'put' });
+const pmGrid = Array.from({ length: 61 }, (_, i) => 85 + i * 0.5);
+const pmNaked = Math.max(...pmGrid.map((S) => (bp(S, 95, p95.iv) - bp(100, 95, p95.iv)) * 100));
+const pmSpread = Math.max(...pmGrid.map((S) => (bp(S, 95, p95.iv) - bp(S, 90, p90.iv) - bp(100, 95, p95.iv) + bp(100, 90, p90.iv)) * 100));
 ```
 
 Before you place your first option order, your broker has to decide what you are allowed to do, and you have to decide what kind of account to do it in. Both choices set hard limits. A Learner approved only for covered calls cannot buy a call; a Learner with a cash account cannot sell a naked put however much money is in it. This Lesson explains the approval process and the two main account types, and shows the same trade under each.
@@ -39,8 +51,12 @@ Most brokers use four or five tiers, built roughly like this:
 | Third | Spreads (vertical, calendar, iron condors and so on) | Defined risk, but needs a margin account at most brokers |
 | Highest | Naked calls and puts; sometimes naked index options as a separate top tier | Large or unlimited risk |
 
-```figure flow
-{ caption: 'Approval levels climb with the size of the possible loss: from positions no riskier than owning the stock, to a loss capped at the premium, to defined-risk spreads, to naked options with large or unlimited loss.', alt: 'Four boxes from lowest to highest approval tier: covered calls, long options, spreads, naked options, each with the risk it carries.', steps: [{ label: 'Lowest', sub: 'covered calls; often cash-secured puts' }, { label: 'Second', sub: 'buy calls and puts: lose at most the premium' }, { label: 'Third', sub: 'spreads: defined risk, usually margin' }, { label: 'Highest', sub: 'naked options: large or unlimited risk', tone: 'warn' }], edges: ['', '', ''] }
+```figure payoffs
+{ caption: `One typical position from each approval tier, drawn as profit or loss at expiration with ACME from $80 to $125 (December options at this Lesson's quotes). The tiers climb with the size of the worst case: a covered call risks no more than the shares themselves; a long call can lose only its premium; a put spread's loss is capped by its long leg; a naked call's loss has no limit.`, alt: 'Four small payoff charts: covered call (rising then capped), long call (flat loss then rising), bull put spread (capped loss below $90, capped gain above $95), naked short call (flat gain then falling without limit).', cols: 2, panels: [
+  { title: 'Lowest tier: covered call', tone: 'call', legs: ccLegs, range: [80, 125], notes: ['100 ACME + short December 105 call', `Worst: ${signedUsd(payoff.extremes(ccLegs).maxLoss, 0)} if ACME goes to $0, as for the shares`] },
+  { title: 'Second tier: long call', tone: 'call', legs: lcLegs, range: [80, 125], notes: [`Buy the December 105 call for ${usd(c105.ask * 100, 0)}`, `Worst: ${signedUsd(-c105.ask * 100, 0)}, the premium`], openTop: true },
+  { title: 'Third tier: put spread', tone: 'put', legs: psLegs, range: [80, 125], notes: ['Short December 95 put, long 90 put', `Worst: ${signedUsd(-psMax, 0)}, capped by the long put`] },
+  { title: 'Highest tier: naked call', tone: 'call', legs: ncLegs, range: [80, 125], notes: [`Sell the December 105 call for ${usd(c105.bid * 100, 0)}`, 'Worst: no limit'], openBottom: true } ] }
 ```
 
 
@@ -58,10 +74,14 @@ In a cash account you pay for everything in full with your own money. For option
 - **Spreads:** some brokers allow defined-risk spreads in cash accounts (including IRAs) if the maximum loss is fully held in cash; many do not.
 - **Naked options:** never.
 
+```figure compare
+{ caption: `How much cash a cash account must hold for each position, per contract at this Lesson's December quotes: the ${usd(c105.ask * 100, 0)} premium for a long 105 call; the shares less the call premium, ${usd(10000 - c105.bid * 100, 0)}, for a covered call; the strike less the premium, ${usd(cashSecured, 0)}, for a cash-secured 95 put; and, where the broker allows spreads, the ${usd(psMax, 0)} maximum loss of the 95/90 put spread. Naked options are not allowed at any amount.`, alt: 'Bars of cash required in a cash account: small for the long call and the put spread, about ten thousand dollars for the covered call and the cash-secured put.', fmt: 'usd0', series: [{ name: 'Cash required, one contract', tone: 'accent' }], groups: [{ label: 'Long 105 call', values: [c105.ask * 100] }, { label: 'Covered call', values: [10000 - c105.bid * 100] }, { label: 'Cash-secured 95 put', values: [cashSecured] }, { label: '95/90 put spread', values: [psMax] }] }
+```
+
 Cash accounts have settlement rules. Option trades settle on T+1, so proceeds from a sale today are settled tomorrow. Buying with unsettled proceeds and then selling before they settle can break the rules below.
 
-```figure timeline
-{ caption: `Sell an option on ${longDate(TODAY)} and the cash is yours to use, but it is not settled until ${longDate(expiryDate(1))}. In a cash account, buying with it and selling again before it settles is what the rules below restrict.`, alt: 'Timeline of two days: the sale on the trade date with unsettled proceeds, and settlement one business day later.', start: TODAY, end: expiryDate(1), events: [{ date: TODAY, label: 'Sell: proceeds unsettled', tone: 'warn' }, { date: expiryDate(1), label: 'Proceeds settle (T+1)', tone: 'accent' }], spans: [{ from: TODAY, to: expiryDate(1), label: 'Unsettled funds' }] }
+```figure flow
+{ caption: `How unsettled cash catches a cash account. On ${longDate(TODAY)} you sell option A; its proceeds are usable at once but settle only on ${longDate(expiryDate(1))}. You buy option B with that money. What you do next decides the outcome on the right: selling B once A's cash has settled is fine; selling B the same day is a good-faith violation; buying without ever paying is freeriding, which brings a 90-day restriction.`, alt: 'Flowchart: sell option A on the trade date, proceeds settle the next business day; buy option B with the unsettled proceeds. Three outcomes: sell B after settlement, fine; sell B the same day, a good-faith violation; never pay for a purchase, freeriding and a 90-day restriction.', steps: [{ label: `${longDate(TODAY).replace(', 2026', '')}: sell option A`, sub: `proceeds settle ${longDate(expiryDate(1)).replace(', 2026', '')} (T+1)` }, { label: 'Buy option B', sub: "paid with A's unsettled proceeds" }], branches: [{ label: 'Sell B after A settles', sub: 'fine', tone: 'accent' }, { label: 'Sell B the same day', sub: 'good-faith violation; repeats bring restrictions', tone: 'warn' }, { label: 'Never pay, sell anyway', sub: 'freeriding: 90 days of cash up front', tone: 'loss' }] }
 ```
 
 
@@ -76,7 +96,7 @@ Cash accounts have settlement rules. Option trades settle on T+1, so proceeds fr
 A [[margin account]] lets you borrow from your broker against the securities in the account, and, for options, lets you carry positions secured by a margin requirement rather than by the full cash amount at risk. You sign a margin agreement, which gives the broker the right to sell your positions without asking you if your equity falls below its requirements.
 
 ```figure flow
-{ caption: 'What the margin agreement lets the broker do. When your equity falls below the requirement you get a margin call; if you do not meet it, or if markets move fast, the broker sells positions without asking.', alt: 'Flowchart: positions move against you, equity falls below the requirement, the broker issues a margin call, and you either deposit cash or close positions, or the broker liquidates them.', steps: [{ label: 'Position moves against you' }, { label: 'Equity below requirement', tone: 'warn' }, { label: 'Margin call', sub: 'deposit or reduce' }, { label: 'Not met: broker sells', sub: 'at market prices, without asking', tone: 'warn' }] }
+{ caption: `What the margin agreement lets the broker do, with the naked December 95 put from the example below. If ACME falls from $100 to $90, the put's requirement rises from ${usd(reqAt(100), 0)} to ${usd(reqAt(90), 0)} while the position loses money. When equity drops below the requirement you get a margin call; the two boxes on the right are the ways it ends.`, alt: `Flowchart: ACME falls and the naked put's requirement rises from ${usd(reqAt(100), 0)} to ${usd(reqAt(90), 0)}; equity falls below the requirement; a margin call follows. Two outcomes: you deposit cash or close positions yourself; or, if the call is not met or markets move fast, the broker sells positions at market prices without asking.`, steps: [{ label: 'ACME falls to $90', sub: `requirement ${usd(reqAt(100), 0)} → ${usd(reqAt(90), 0)}` }, { label: 'Equity below requirement', tone: 'warn' }, { label: 'Margin call', sub: 'deposit or reduce' }], branches: [{ label: 'You deposit or close', sub: 'you choose what and when', tone: 'accent' }, { label: 'Not met, or a fast market', sub: 'broker sells at market, without asking', tone: 'loss' }] }
 ```
 
 
@@ -87,7 +107,11 @@ A [[margin account]] lets you borrow from your broker against the securities in 
 
 Margin accounts are needed for most spreads and for any naked short option. The detailed requirements are in [the next Lesson](#core-08-option-margin).
 
-[[Portfolio margin]] is a separate kind of margin account for experienced traders with large balances. Instead of a fixed formula for each position, the requirement is set by the worst loss across a range of price moves for the portfolio as a whole, which is often much lower for hedged positions and can be higher for concentrated ones. FINRA's minimum equity for a portfolio margin account is $100,000 where the broker monitors it in real time intraday, and brokers commonly require more, along with a higher options approval level.
+[[Portfolio margin]] is a separate kind of margin account for experienced traders with large balances. Instead of a fixed formula for each position, the requirement is set by the worst loss across a range of price moves for the portfolio as a whole (for a single stock, moves of up to 15% either way), which is often much lower for hedged positions and can be higher for concentrated ones. FINRA's minimum equity for a portfolio margin account is $100,000 where the broker monitors it in real time intraday, and brokers commonly require more, along with a higher options approval level.
+
+```figure compare
+{ caption: `The same two positions under the two systems, per contract. Teal is the strategy-based (Reg T) requirement from the next Lesson's formulas; amber is a portfolio-margin style stress test: the worst loss if ACME moves anywhere from 15% down to 15% up (the range used for a single stock, as of 2026), valued with 30 days left. The naked December 95 put needs ${usd(nakedReq, 0)} under the formula and ${usd(pmNaked, 0)} under the stress test; the hedged 95/90 put spread ${usd(500, 0)} against ${usd(pmSpread, 0)}.`, alt: 'Grouped bars for a naked put and a put spread: the strategy-based requirement and the lower stress-test requirement for each.', fmt: 'usd0', series: [{ name: 'Strategy-based (Reg T)', tone: 'accent' }, { name: 'Stress test, ACME ±15%', tone: 'warn' }], groups: [{ label: 'Naked December 95 put', values: [nakedReq, pmNaked] }, { label: '95/90 put spread', values: [500, pmSpread] }] }
+```
 
 :::example One ACME put, three ways to carry it
 You want to sell one ACME December 95 put at {{ usd(prem) }}, collecting {{ usd(prem * 100) }}. You are willing to own 100 ACME shares at $95.
@@ -115,7 +139,7 @@ The margin requirement on a naked option is the minimum your broker holds, not t
 :::
 
 ```figure line
-{ caption: `The requirement on the short December 95 put rises as ACME falls: ${usd(reqAt(100), 0)} at $100, ${usd(reqAt(90), 0)} at $90, ${usd(reqAt(80), 0)} at $80. Each step down is new money the broker asks for, while the position is already losing.`, alt: 'Margin requirement of the short December 95 put against ACME price, rising steadily as the price falls from $110 to $70.', x: { min: 70, max: 110, fmt: 'strike', label: 'ACME price (30 days to expiration)' }, y: { fmt: 'usd0', label: 'Margin requirement', min: 0 }, series: [{ name: 'Requirement', tone: 'warn', points: sGrid.map((x) => [x, reqAt(x)]) }], dots: [{ x: 100, y: reqAt(100), label: `$100: ${usd(reqAt(100), 0)}`, tone: 'warn', anchor: 'start', below: false }, { x: 90, y: reqAt(90), label: `$90: ${usd(reqAt(90), 0)}`, tone: 'warn', anchor: 'start', below: false }, { x: 80, y: reqAt(80), label: `$80: ${usd(reqAt(80), 0)}`, tone: 'warn', anchor: 'start', below: false }] }
+{ caption: `The line is the margin requirement on one short December 95 put, recomputed at each ACME price with 30 days left. It rises as ACME falls: ${usd(reqAt(100), 0)} at $100, ${usd(reqAt(90), 0)} at $90, ${usd(reqAt(80), 0)} at $80. Each step down is new money the broker asks for, while the position is already losing.`, alt: 'Margin requirement of the short December 95 put against ACME price, rising steadily as the price falls from $110 to $70.', x: { min: 70, max: 110, fmt: 'strike', label: 'ACME price (30 days to expiration)' }, y: { fmt: 'usd0', label: 'Margin requirement', min: 0 }, series: [{ name: 'Requirement', tone: 'warn', points: sGrid.map((x) => [x, reqAt(x)]) }], dots: [{ x: 100, y: reqAt(100), label: `$100: ${usd(reqAt(100), 0)}`, tone: 'warn', anchor: 'start', below: false }, { x: 90, y: reqAt(90), label: `$90: ${usd(reqAt(90), 0)}`, tone: 'warn', anchor: 'start', below: false }, { x: 80, y: reqAt(80), label: `$80: ${usd(reqAt(80), 0)}`, tone: 'warn', anchor: 'start', below: false }] }
 ```
 
 

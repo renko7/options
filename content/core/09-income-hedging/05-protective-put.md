@@ -26,6 +26,11 @@ const d10stock = payoff.pnlAt(stock, crash, 10, env);
 const d10pp = payoff.pnlAt(pp, crash, 10, env);
 const d10ppV = payoff.pnlAt(pp, crash, 10, { ...env, ivShift: 0.10 });
 const shPnl = (x) => payoff.pnlAtExpiry(stock, x);
+const p85b = put(30, 85).bid;
+const c105b = chains[30].rows.find((r) => r.strike === 105).call.bid;
+const pspread = [...pp, { kind: 'put', qty: -1, strike: 85, premium: p85b }];
+const collarL = [...pp, { kind: 'call', qty: -1, strike: 105, premium: c105b }];
+const ext = (l) => payoff.extremes(l);
 ```
 
 A stock position has no floor. If you own 100 ACME at $100, a bad quarter, a lawsuit or a market panic can take any amount off it, and a stop-loss order only sells at whatever price the market offers once it is triggered, which after an overnight gap may be far below your stop. A [[protective put]] gives you a floor that does not depend on the market being orderly: the right to sell at the strike, whatever happens.
@@ -50,7 +55,7 @@ At expiration on {{ longDate(exp) }}:
 :::
 
 ```figure line
-{ caption: `The shares (dashed) and the put (orange) add up to the green line. Below $95 the put makes back every dollar the shares lose, so the total stops at ${usd(s.maxLoss)}; at $100 you are down the premium; at $120 you keep ${signedUsd(payoff.pnlAtExpiry(pp, 120))}.`, alt: 'Three lines: 100 shares, a long December 95 put, and their sum, flat below $95 and rising above.', height: 300, x: { min: 75, max: 130, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Protective put', tone: 'accent', points: legLine(pp, 75, 130) }, { name: '100 shares', tone: 'ink', dash: true, points: legLine(stock, 75, 130) }, { name: 'Long 95 put', tone: 'put', points: legLine(putLeg, 75, 130) }], dots: [{ x: 80, y: payoff.pnlAtExpiry(pp, 80), label: `$80: ${signedUsd(payoff.pnlAtExpiry(pp, 80), 0)}`, tone: 'loss', below: false, anchor: 'start' }, { x: 100, y: payoff.pnlAtExpiry(pp, 100), label: `$100: ${signedUsd(payoff.pnlAtExpiry(pp, 100), 0)}`, tone: 'loss', below: true, anchor: 'start' }, { x: 120, y: payoff.pnlAtExpiry(pp, 120), label: `$120: ${signedUsd(payoff.pnlAtExpiry(pp, 120), 0)}`, tone: 'gain', below: true, anchor: 'start' }] }
+{ caption: `Green is the protected position (100 shares plus the December 95 put) at expiration; dashed black is the shares alone; orange is the put on its own. Below $95 the put makes back every dollar the shares lose, so the green line stops at ${signedUsd(s.maxLoss)} however far ACME falls (at $80 the shares alone are down $2,000). At $100 you are down the premium; the break-even moves from $100 to ${usd(s.breakevens[0])}; at $120 you keep ${signedUsd(payoff.pnlAtExpiry(pp, 120))} against +$2,000.`, alt: 'Three lines: 100 shares, a long December 95 put, and their sum, flat below $95 and rising above.', height: 300, x: { min: 75, max: 131, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Shares + 95 put', tone: 'accent', points: legLine(pp, 75, 131) }, { name: '100 shares alone', tone: 'ink', dash: true, points: legLine(stock, 75, 131) }, { name: 'Long 95 put alone', tone: 'put', points: legLine(putLeg, 75, 131) }], dots: [{ x: 77, y: payoff.pnlAtExpiry(pp, 77), label: `Max loss ${signedUsd(s.maxLoss, 0)}`, tone: 'loss', below: false, anchor: 'start' }, { x: 100, y: payoff.pnlAtExpiry(pp, 100), label: `$100: ${signedUsd(payoff.pnlAtExpiry(pp, 100), 0)}`, tone: 'loss', below: true, anchor: 'start' }, { x: s.breakevens[0], y: 0, label: `Break-even ${usd(s.breakevens[0])}`, tone: 'accent', below: false, anchor: 'end' }, { x: 120, y: payoff.pnlAtExpiry(pp, 120), label: `$120: ${signedUsd(payoff.pnlAtExpiry(pp, 120), 0)}`, tone: 'gain', below: true, anchor: 'start' }] }
 ```
 
 
@@ -107,6 +112,14 @@ Start from what you are protecting against.
 :::practice How professionals cheapen protection
 They rarely buy outright puts and hold them. Common alternatives: buy a put and sell a lower-strike put against it (a put spread, see [Directional spreads](#core-10)), which protects a band of losses for less; sell a call to pay for the put (the [collar](#core-09-collar), next Lesson); or buy longer-dated puts and sell them back while they still have time value, rather than holding them to expiration.
 :::
+
+```figure payoffs
+{ caption: `The ways to protect 100 ACME shares from the practice note, as profit or loss at expiration from $75 to $125, all with December options. Each step cheapens the protection and gives something back: the put spread stops protecting below $85; the collar caps the gain at $105.`, alt: 'Four small payoff charts: shares alone, shares plus a 95 put, shares plus a 95/85 put spread, and a collar with the 95 put and the 105 call.', cols: 2, panels: [
+  { title: '100 shares, unprotected', tone: 'ink', legs: stock, range: [75, 125], notes: ['Cost: nothing', 'No floor, no cap'], openTop: true },
+  { title: 'Shares + 95 put', tone: 'accent', legs: pp, range: [75, 125], notes: [`Cost ${usd(cost * 100, 0)}`, `Floor ${signedUsd(ext(pp).maxLoss, 0)} at any price`], openTop: true },
+  { title: 'Shares + 95/85 put spread', tone: 'put', legs: pspread, range: [75, 125], notes: [`Cost ${usd((cost - p85b) * 100, 0)}`, `Protects only from $95 to $85`], openTop: true },
+  { title: 'Collar: + 95 put, − 105 call', tone: 's4', legs: collarL, range: [75, 125], notes: [`Net cost ${signedUsd((cost - c105b) * 100, 0)}`, `Floor ${signedUsd(ext(collarL).maxLoss, 0)}, cap ${signedUsd(ext(collarL).maxProfit, 0)}`] }] }
+```
 
 ## Before expiration
 

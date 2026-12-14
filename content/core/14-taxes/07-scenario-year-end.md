@@ -21,6 +21,13 @@ const c90jan = row(jan, 90).call.bid;
 const gainPlan = 10000;
 const taxIdx = gainPlan * blended;
 const taxEtf = gainPlan * ST;
+const nz = (parts) => parts.filter((p) => p.value > 0);
+const harvest = [
+  ['Buy 2 calls next day', 0, loss, 0],
+  ['Buy 200 in the IRA', 0, 0, loss],
+  ['Stay out 31 days', loss, 0, 0],
+  ['Write deep ITM puts', 0, loss, 0],
+];
 ```
 
 This Scenario applies the whole Module. As everywhere in it, the rates are illustrative assumptions ({{ pct(ST, 0) }} short-term, {{ pct(LT, 0) }} long-term), and this is general education, not tax advice.
@@ -92,8 +99,16 @@ wrap: >-
   Each decision depended on a rule your broker's forms would not have applied for you: wash sales triggered by options or by purchases in other accounts, the qualified covered call test that keeps stock and calls out of the straddle rules, and the Section 1256 status that separates SPX and XSP from SPY. The trading decision always comes first, but knowing the rules lets you choose between trades that are economically similar and taxed very differently.
 ```
 
+```figure stack
+{ caption: `The first decision in numbers: where the ${usd(loss, 0)} loss on the March lot ends up under each choice. Teal is deductible on the 2026 return, where it offsets your short-term option gains and saves about ${usd(lossValue)}; amber is postponed into the basis of the replacement; red is lost for good. Only staying out of ACME for 31 days keeps it all in 2026; writing deep in-the-money puts risks the same result as buying calls.`, alt: 'Four stacked bars, one per choice, each the size of the loss: buying two calls, all postponed; buying in the IRA, all lost; staying out 31 days, all deductible in 2026; writing deep in-the-money puts, at risk of being postponed.', labelWidth: 160, bars: harvest.map(([label, d, p, l]) => ({ label, parts: nz([{ label: 'Deductible 2026', value: d, tone: 'accent' }, { label: 'Postponed', value: p, tone: 'warn' }, { label: 'Lost for good', value: l, tone: 'loss' }]), total: usd(loss, 0) })) }
+```
+
 ```figure timeline
-{ caption: `The harvest that works: sell the March lot on ${longDate(TODAY)}, buy no ACME shares or calls in any account through ${longDate('2026-12-18')}, and the ${usd(loss, 0)} short-term loss stays on the 2026 return. Day 31, ${longDate('2026-12-19')}, is the first day back in.`, alt: 'Timeline from November 18 to December 31, 2026: sell the March lot, a 30-day span with no ACME purchases, the first safe day to buy back, and year end.', start: TODAY, end: '2026-12-31', events: [{ date: TODAY, label: 'Sell March lot at a loss', tone: 'loss' }, { date: '2026-12-19', label: 'Day 31: may buy ACME again', tone: 'accent' }, { date: '2026-12-31', label: 'Loss on 2026 return', tone: 'muted' }], spans: [{ from: TODAY, to: '2026-12-18', label: 'No ACME shares or calls, any account' }] }
+{ caption: `The harvest that works, as a calendar. The bracket is the 61-day window around the sale on ${longDate(TODAY)}: no ACME shares or calls bought in any account, your spouse's or an IRA, from ${longDate('2026-10-19')} through ${longDate('2026-12-18')}. Then the ${usd(loss, 0)} short-term loss stays on the 2026 return, worth about ${usd(lossValue)} at ${pct(ST, 0)}. Day 31, ${longDate('2026-12-19')}, is the first day back in.`, alt: 'Timeline from October 19 to December 31, 2026: the start of the window 30 days before the sale, the sale of the March lot, the end of the window, the first safe day to buy back, and year end.', start: '2026-10-19', end: '2026-12-31', events: [{ date: '2026-10-19', label: 'No ACME buys from here', tone: 'warn' }, { date: TODAY, label: `Sell March lot: ${signedUsd(-loss, 0)}`, tone: 'loss' }, { date: '2026-12-18', label: 'Window ends', tone: 'warn' }, { date: '2026-12-19', label: 'Day 31: may buy again', tone: 'accent' }, { date: '2026-12-31', label: `Saves ${usd(lossValue, 0)} for 2026`, tone: 'muted' }], spans: [{ from: '2026-10-19', to: '2026-12-18', label: 'No ACME shares or calls, any account' }] }
+```
+
+```figure line
+{ caption: `The second decision as a picture, with ACME at $100. The stepped line is the lowest qualified benchmark: no call with 30 days or fewer qualifies, and from 31 to 90 days the strike must be at or above $95. Each dot is one of the three calls: the January 105 (green, ${usd(c105 * 100, 0)} of premium) qualifies; the December 95 (red, ${usd(c95dec * 100, 0)}) fails on time, at exactly 30 days; the January 90 (red, ${usd(c90jan * 100, 0)}) fails on strike, below the benchmark.`, alt: 'Chart of strike against days to expiration: a benchmark at $95 from 31 to 90 days, the December 95 call at 30 days marked as failing, the January 105 above the benchmark qualifying, and the January 90 below it failing.', x: { min: 0, max: 90, fmt: 'int', label: 'Days to expiration when written' }, y: { fmt: 'strike', min: 85, max: 110, label: 'Strike' }, series: [{ name: 'Lowest qualified benchmark', tone: 'ink', points: [[31, 95], [90, 95]] }], marks: [{ x: 30, label: '30 days or fewer: never' }], dots: [{ x: 30, y: 95, label: 'Dec 95: no', tone: 'loss', below: true, anchor: 'end' }, { x: 58, y: 105, label: 'Jan 105: qualified', tone: 'gain', below: false, anchor: 'start' }, { x: 58, y: 90, label: 'Jan 90: deep ITM, no', tone: 'loss', below: true, anchor: 'start' }] }
 ```
 
 ```figure stack

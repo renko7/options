@@ -93,7 +93,7 @@ wrap: >-
 ```figure payoffs
 { withTool: true, caption: `The three trades from the first decision, five of each, as profit or loss at the January expiration (ACME $88 to $112), with what each showed the morning after ACME opened at ${usd(S1)} and implied volatility fell to ${pct(sb, 0)}. The long straddles gain from big moves either way but lose ${usd(-longFlat, 0)} if ACME opens unchanged; the short straddles win small and can lose without limit; the iron butterflies win the same way but cap the loss at ${usd(-fs.maxLoss, 0)}.`, alt: 'Three small payoff charts: five long straddles (a V), five short straddles (an upside-down V falling without limit) and five short iron butterflies (an upside-down V with flat wings), each with its morning-after result.', cols: 2, panels: [
   { title: 'Buy 5 straddles', tone: 'accent', legs: longStrad, range: [88, 112], notes: [`Pay ${usd(strad * 500, 0)}`, `Morning after, ${usd(S1)}: ${signedUsd(longNow, 0)}; at $100: ${signedUsd(longFlat, 0)}`] },
-  { title: 'Sell 5 straddles', tone: 'warn', legs: shortStrad, range: [88, 112], notes: [`Collect ${usd(strad * 500, 0)}; no limit on the loss`, `Morning after, ${usd(S1)}: ${signedUsd(shortNow, 0)}; at $110: ${signedUsd(short110, 0)}`], openBottom: true },
+  { title: 'Sell 5 straddles', tone: 'warn', legs: shortStrad, range: [88, 112], notes: [`Collect ${usd(strad * 500, 0)}; no limit on the loss`, `Morning after, ${usd(S1)}: ${signedUsd(shortNow, 0)}; at $110: ${signedUsd(short110, 0)}`] },
   { title: 'Sell 5 iron butterflies (your trade)', tone: 's4', legs: fly, range: [88, 112], notes: [`Collect ${usd(flyCredit, 0)}; worst case ${signedUsd(fs.maxLoss, 0)}`, `Morning after, ${usd(S1)}: ${signedUsd(flyNow, 0)}`] } ] }
 ```
 

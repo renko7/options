@@ -117,7 +117,7 @@ Now ACME drops to $94, through the put strike. The position delta has become {{ 
 :::
 
 ```figure line
-{ caption: `The purple line is the delta, in shares, of 5 short December 95 puts plus 5 short December 110 calls at each ACME price today. Between the strikes it stays small (${signed(gStr.delta, 0)} at $100); through the put strike it swings to ${signed(gStr94.delta, 0)} at $94, and through the call strike it turns just as hard the other way.`, alt: 'Line of the short strangle position delta against ACME price: near zero between $95 and $110, rising steeply positive as ACME falls and steeply negative as it rises.', x: { min: 85, max: 120, fmt: 'strike', label: 'ACME price' }, y: { fmt: 'num0', label: 'Position delta, shares', zero: true }, series: [{ name: 'Short strangle delta', tone: 's4', points: sG5.concat([115.25, 116, 117, 118, 119, 120]).filter((s) => s <= 120).map((s) => [s, strD(s)]) }], marks: [{ x: 95, label: 'Put 95' }, { x: 110, label: 'Call 110' }], dots: [{ x: 100, y: gStr.delta, label: `$100: ${signed(gStr.delta, 0)}`, anchor: 'start', below: false }, { x: 94, y: gStr94.delta, label: `$94: ${signed(gStr94.delta, 0)}`, anchor: 'start', below: false }] }
+{ caption: `The purple line is the delta, in shares, of 5 short December 95 puts plus 5 short December 110 calls at each ACME price today. Between the strikes it stays small (${signed(gStr.delta, 0)} at $100); through the put strike it swings to ${signed(gStr94.delta, 0)} at $94, and through the call strike it turns just as hard the other way.`, alt: 'Line of the short strangle position delta against ACME price: near zero between $95 and $110, rising steeply positive as ACME falls and steeply negative as it rises.', x: { min: 85, max: 120, fmt: 'strike', label: 'ACME price' }, y: { fmt: 'num0', label: 'Position delta, shares', zero: true }, series: [{ name: 'Short strangle delta', tone: 's4', points: sG5.concat([115.25, 116, 117, 118, 119, 120]).filter((s) => s <= 120).map((s) => [s, strD(s)]) }], marks: [{ x: 95, label: 'Put 95' }, { x: 110, label: 'Call 110' }], dots: [{ x: 100, y: gStr.delta, label: `$100: ${signed(gStr.delta, 0)}`, anchor: 'start', below: false }, { x: 94, y: gStr94.delta, label: `$94: ${signed(gStr94.delta, 0)}`, anchor: 'end', below: true }] }
 ```
 
 
@@ -144,9 +144,9 @@ Before looking at a single number, the signs of a position's Greeks say what kin
 ```figure payoffs
 { caption: `The table's seven positions as payoff pictures, using the December 100 options and 100 shares at $100 (profit or loss at expiration, ACME $85 to $115), with each panel's Greek signs underneath its title. The shape tells the signs: a straight line has no gamma; a line that bends up (a smile) is long gamma, pays time decay and gains from volatility; one that bends down (a frown) is short gamma and collects it.`, alt: 'Seven small payoff charts: long stock, long call, long put, short call, short put, long straddle and short straddle, each with its delta, gamma, theta and vega signs.', cols: 2, panels: [
   { title: 'Long stock', tone: 'accent', legs: sgn.stock, range: [85, 115], notes: ['Delta +, gamma 0, theta 0, vega 0'], openTop: true },
-  { title: 'Long call', tone: 'call', legs: sgn.lc, range: [85, 115], notes: ['Delta +, gamma +, theta −, vega +'], openTop: true },
+  { title: 'Long call', tone: 'call', legs: sgn.lc, range: [85, 115], notes: ['Delta +, gamma +, theta −, vega +'] },
   { title: 'Long put', tone: 'put', legs: sgn.lp, range: [85, 115], notes: ['Delta −, gamma +, theta −, vega +'] },
-  { title: 'Short call', tone: 'call', legs: sgn.sc, range: [85, 115], notes: ['Delta −, gamma −, theta +, vega −'], openBottom: true },
+  { title: 'Short call', tone: 'call', legs: sgn.sc, range: [85, 115], notes: ['Delta −, gamma −, theta +, vega −'] },
   { title: 'Short put', tone: 'put', legs: sgn.sp, range: [85, 115], notes: ['Delta +, gamma −, theta +, vega −'] },
   { title: 'Long straddle', tone: 's4', legs: sgn.ls, range: [85, 115], notes: ['Delta about 0, gamma +, theta −, vega +'] },
   { title: 'Short straddle', tone: 's4', legs: sgn.ss, range: [85, 115], notes: ['Delta about 0, gamma −, theta +, vega −'] } ] }

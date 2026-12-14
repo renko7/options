@@ -32,6 +32,16 @@ const callLegs = [{ kind: 'call', qty: 1, strike: 5000, premium: c5000.ask, dte:
 const euroPutExtr = (S) => bs.price({ S, K: 5000, T: 30 / 365, r: RATE, q: HBR.q, sigma: HBR.iv, type: 'put' }) - Math.max(5000 - S, 0);
 const hGrid = Array.from({ length: 49 }, (_, i) => 4000 + i * 25);
 const loss4000 = (4850 - 4000) * 100 - p4850.bid * 100;
+const short = (iso) => longDate(iso).replace(', 2026', '');
+const exp30 = expiryDate(30);
+const nextBD = expiryDate(33);
+const longLeg = (5000 - settleDown) * 100;
+const shortLeg = (4950 - settleDown) * 100;
+const a100 = chain(ACME, { dte: 30 }).rows.find((r) => r.strike === 100).call;
+const T30 = 30 / 365;
+const ivRow = [HBR.iv, ACME.iv];
+const moveRow = [HBR.iv * Math.sqrt(T30), ACME.iv * Math.sqrt(T30)];
+const costRow = [c5000.mid / HBR.spot, a100.mid / ACME.spot];
 ```
 
 An ACME option is a claim on 100 shares of one company. An [[index option]] is a claim on the *level* of a stock index: a number calculated from the prices of many stocks, which nobody can deliver. So index options are settled in cash, they are usually European-style, and they are large. Those three facts shape everything about how they are traded. This Module uses the Fictional Index, the Harbor 100 (HBR), at 5,000.
@@ -70,8 +80,12 @@ HBR settles at 4,930. The 5,000 put pays 70 points and the short 4,950 put costs
 Both legs settle in cash on the same number, so there is never a stock position left over and no question of one leg being assigned without the other. That is a real advantage over the same spread on ACME.
 :::
 
-```figure compare
-{ caption: `At a 4,930 settlement each leg settles in cash on the same number: the long 5,000 put receives ${usd((5000 - settleDown) * 100, 0)}, the short 4,950 put pays ${usd((4950 - settleDown) * 100, 0)}, so the spread collects its full width, ${usd(spreadPay, 0)}.`, alt: 'Three bars: cash received on the long 5,000 put, cash paid on the short 4,950 put, and the net amount, equal to the spread width.', series: [{ name: 'Cash at settlement', tone: 'put' }], groups: [{ label: 'Long 5,000 put', values: [(5000 - settleDown) * 100] }, { label: 'Short 4,950 put', values: [-(4950 - settleDown) * 100] }, { label: 'Spread, net', values: [spreadPay] }] }
+```figure payoff
+{ caption: `The HBR December 5,000/4,950 put spread at expiration, bought for ${num(debit)} points. The line is its profit or loss: the ${usd(debit * 100, 0)} debit lost at or above 5,000, rising $100 a point below that, and capped at the 50-point width below 4,950. A 4,930 settlement pays the full ${usd(spreadPay, 0)}, ${signedUsd(spreadPnl, 0)} after the debit.`, alt: `Expiration P&L of the HBR 5,000/4,950 put spread: flat loss of the debit above 5,000, rising to a flat gain of ${usd(spreadPnl, 0)} below 4,950, with the 4,930 settlement marked.`, underlying: 'HBR', legs: spreadLegs, range: [4880, 5070], ymin: -4200, ymax: 4200, dots: [{ x: settleDown, y: spreadPnl, label: `Settles 4,930: ${signedUsd(spreadPnl, 0)}`, tone: 'gain', anchor: 'start', below: false }, { x: 5005, y: -debit * 100, label: `5,000 or above: ${signedUsd(-debit * 100, 0)}`, tone: 'loss', anchor: 'start', below: true }] }
+```
+
+```figure exchange
+{ caption: `How the 4,930 settlement is paid, leg by leg, through the OCC. Top: on your long 5,000 put, a writer pays you 70 points × $100, ${usd(longLeg, 0)}. Bottom: on your short 4,950 put, you pay its holder 20 points × $100, ${usd(shortLeg, 0)}. Both legs settle in cash on the same number, so you net ${usd(spreadPay, 0)}, the spread's full width, and no stock or unmatched leg is left over.`, alt: `Exchange diagram with two rows. Long 5,000 put: the writer pays you ${usd(longLeg, 0)}. Short 4,950 put: you pay the holder ${usd(shortLeg, 0)}. Net ${usd(spreadPay, 0)}.`, left: 'You', leftSub: ['own the spread'], right: 'Writer', rightSub: ['of the 5,000 put'], repeatTitles: true, rows: [{ label: '', stages: [{ title: 'Long 5,000 put: 70 points in the money', flows: [{ dir: 'left', label: `${usd(longLeg, 0)} cash`, kind: 'cash' }], foot: ['You receive 70 × $100'] }] }, { label: '', stages: [{ title: 'Short 4,950 put: 20 points in the money', right: 'Holder', rightSub: ['of the 4,950 put'], flows: [{ dir: 'right', label: `${usd(shortLeg, 0)} cash`, kind: 'cash' }], foot: [`You pay 20 × $100; net ${usd(spreadPay, 0)} in, ${signedUsd(spreadPnl, 0)} after the debit`], footTone: 'gain' }] }] }
 ```
 
 
@@ -80,6 +94,10 @@ Both legs settle in cash on the same number, so there is never a stock position 
 - Expiring index options that are in the money by $0.01 or more are exercised automatically under the OCC's exercise-by-exception procedure, as for equity options.
 - Most US index options, including SPX and XSP, are European-style. A few are American-style (S&P 100 options under the symbol OEX are an example), so check each product's specifications.
 :::
+
+```figure timeline
+{ caption: `The settlement calendar for the HBR December 5,000 call bought today. ${short(TODAY)}: you pay the ${usd(callCost, 0)} premium. ${short(exp30)}: expiration; the official settlement value is set, and an option in the money by $0.01 or more is exercised automatically. ${short(nextBD)}: the next business day, when the cash (${usd(callPay, 0)} at a 5,180 settlement) is credited to the holder and debited from the writer.`, alt: `Timeline from ${short(TODAY)} to ${short(nextBD)}: premium paid today, settlement value set at expiration, cash credited the next business day.`, start: TODAY, end: nextBD, events: [{ date: TODAY, label: `Buy the call: ${usd(callCost, 0)}` }, { date: exp30, label: 'Expiration: settlement value set', tone: 'accent' }, { date: nextBD, label: 'Cash settles', tone: 'ink' }] }
+```
 
 ## What index options are used for
 
@@ -91,14 +109,22 @@ Index options let you trade the market as a whole in one position. The main uses
 
 Because one index option covers hundreds of stocks, index implied volatility is usually lower than the implied volatility of most of the individual stocks in it: their separate moves partly cancel out. That is why HBR's options are priced at {{ pct(HBR.iv, 0) }} volatility while ACME's are at {{ pct(ACME.iv, 0) }}.
 
+```figure compare
+{ caption: `The index against one of its stocks, 30 days out. Teal is HBR, purple is ACME. Implied volatility: ${pct(HBR.iv, 0)} against ${pct(ACME.iv, 0)}. The one-standard-deviation move it implies over the month: ${pct(moveRow[0])} of the level against ${pct(moveRow[1])}. And so the at-the-money 30-day call costs ${pct(costRow[0])} of the index against ${pct(costRow[1])} of the stock: index options are cheaper for their size because the components' separate moves partly cancel.`, alt: 'Grouped bars for HBR and ACME: implied volatility, the implied one-month move, and the at-the-money call price as a share of the underlying; HBR is lower on all three.', fmt: 'pct1', axisFmt: 'pct', series: [{ name: 'HBR (index)', tone: 'accent' }, { name: 'ACME (one stock)', tone: 's4' }], groups: [{ label: 'Implied volatility', values: ivRow }, { label: 'Implied 1-month move', values: moveRow }, { label: 'ATM 30-day call, % of price', values: costRow }] }
+```
+
 ## European style: no early assignment
 
 Because SPX-style index options are European, they can be exercised only at expiration. A writer of an HBR put cannot be assigned early, however deep in the money it goes. That removes the two early-assignment problems of [Exercise, assignment and expiration](#core-07): there is no [[dividend risk]] on short calls, and no early exercise of deep in-the-money puts. You know, on the day you open a short index option, that the only settlement date is expiration.
 
+```figure timeline
+{ caption: `What a writer can face between today and December expiration, short an ACME option against short an HBR option. The bracket: a short ACME option (American) can be assigned on any business day, and most likely the night before ACME's ${short(ACME_EX_DIVIDEND)} ex-dividend date if it is an in-the-money call. A short HBR option (European) has one settlement date, ${short(exp30)}, and nothing can happen before it.`, alt: `Timeline from ${short(TODAY)} to ${short(exp30)}: a bracket marking when an ACME option can be assigned, ACME's ex-dividend date as a peak risk for in-the-money calls, and expiration as the only settlement date for HBR.`, start: TODAY, end: exp30, events: [{ date: TODAY, label: 'Write ACME and HBR options' }, { date: ACME_EX_DIVIDEND, label: 'ACME ex-dividend: no HBR equivalent', tone: 'warn' }, { date: exp30, label: 'HBR: only settlement date', tone: 'accent' }], spans: [{ from: TODAY, to: exp30, label: 'ACME (American): assignable any business day' }] }
+```
+
 The trade-off is that a European option can be worth *less* than its intrinsic value before expiration (a deep in-the-money put, when interest rates are positive, for example), and you cannot fix that by exercising. You can only sell it.
 
 ```figure line
-{ caption: `The HBR December 5,000 put's value above intrinsic, in points. Near the money it carries time value; deep in the money it is worth less than intrinsic (${num(euroPutExtr(4200), 1)} points at 4,200), because the holder must wait for the cash and cannot exercise early.`, alt: 'Put value minus intrinsic value against HBR level: positive near 5,000, falling below zero deep in the money.', x: { min: 4000, max: 5200, fmt: 'index', label: 'HBR level (30 days to expiration)' }, y: { fmt: 'num0', label: 'Above intrinsic (points)', zero: true }, series: [{ name: 'December 5,000 put', tone: 'put', points: hGrid.map((x) => [x, euroPutExtr(x)]) }], marks: [{ x: 5000, label: 'Strike 5,000' }], dots: [{ x: 4200, y: euroPutExtr(4200), label: `4,200: ${num(euroPutExtr(4200), 1)} pts`, tone: 'put', anchor: 'start', below: false }] }
+{ caption: `The line is the HBR December 5,000 put's value above intrinsic, in points, at each index level with 30 days left. Near the money it carries time value, ${num(euroPutExtr(5000), 1)} points at the strike; deep in the money it is worth less than intrinsic (${num(euroPutExtr(4200), 1)} points at 4,200), because the holder must wait for the cash and cannot exercise early.`, alt: 'Put value minus intrinsic value against HBR level: positive near 5,000, falling below zero deep in the money.', x: { min: 4000, max: 5200, fmt: 'index', label: 'HBR level (30 days to expiration)' }, y: { fmt: 'num0', label: 'Above intrinsic (points)', zero: true, min: -40 }, series: [{ name: 'December 5,000 put', tone: 'put', points: hGrid.map((x) => [x, euroPutExtr(x)]) }], marks: [{ x: 5000, label: 'Strike 5,000' }], dots: [{ x: 4200, y: euroPutExtr(4200), label: `4,200: ${num(euroPutExtr(4200), 1)} pts`, tone: 'put', anchor: 'start', below: true }, { x: 5000, y: euroPutExtr(5000), label: `At the money: ${num(euroPutExtr(5000), 1)} pts`, tone: 'put', anchor: 'end', below: false, dx: -8 }] }
 ```
 
 
@@ -114,7 +140,7 @@ One HBR option has the same exposure to its index as {{ int(notional / acmeNotio
 :::
 
 ```figure compare
-{ caption: `One HBR contract controls ${usd(notional, 0)} of index; one ACME contract controls ${usd(acmeNotional, 0)} of stock, ${int(notional / acmeNotional)} times less.`, alt: 'Two bars of notional value: one HBR contract, very large, and one ACME contract, tiny by comparison.', fmt: 'usd0', series: [{ name: 'Notional value of one contract', tone: 'accent' }], groups: [{ label: 'One HBR option', values: [notional] }, { label: 'One ACME option', values: [acmeNotional] }] }
+{ caption: `One HBR contract controls ${usd(notional, 0)} of index; the at-the-money December call, with a delta of ${num(c5000.delta)}, moves like ${usd(deltaNotional, 0)} of it, ${usd(perPoint, 0)} per index point; one ACME contract controls ${usd(acmeNotional, 0)} of stock, ${int(notional / acmeNotional)} times less than HBR.`, alt: 'Two bars of notional value: one HBR contract, very large, and one ACME contract, tiny by comparison.', fmt: 'usd0', series: [{ name: 'Notional value of one contract', tone: 'accent' }], groups: [{ label: 'One HBR option', values: [notional] }, { label: 'HBR call, delta-equivalent', values: [deltaNotional] }, { label: 'One ACME option', values: [acmeNotional] }] }
 ```
 
 

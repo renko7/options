@@ -108,14 +108,18 @@ Crossing all four spreads would give up {{ pct((icMid - icNat) / icMid, 0) }} of
 { caption: `The same-day iron condor's credit: ${num(icMid)} points at the mid, ${num(icNat)} at the natural price. Crossing all four bid-ask spreads gives up ${pct((icMid - icNat) / icMid, 0)} of it before the trade starts.`, alt: 'Two horizontal bars: the credit at the mid, and the credit at the natural price with the part lost to bid-ask spreads shown as a separate segment.', fmt: 'num', labelWidth: 130, bars: [{ label: 'At the mid', parts: [{ label: 'Credit', value: icMid, tone: 'accent' }] }, { label: 'At the natural', parts: [{ label: 'Credit', value: icNat, tone: 'accent' }, { label: 'Lost to spreads', value: icMid - icNat, tone: 'loss' }], total: num(icNat) }] }
 ```
 
-```figure ladder
-{ caption: `Where the condor's result is decided: it profits if HBR settles between ${num(loBE)} and ${num(hiBE)}, which prices imply about ${pct(pWin, 0)} of the time, and loses up to ${usd(icMaxLoss, 0)} beyond the long strikes, against ${usd(icCredit * 100, 0)} to gain.`, alt: 'An HBR price line from 4,925 to 5,075 with the four strikes and two break-evens marked; the zone between the break-evens is shaded as profit and the zones outside as loss.', min: 4925, max: 5075, fmt: 'index', points: [{ x: 4950, label: 'Long put', tone: 'put' }, { x: 4975, label: 'Short put', tone: 'put' }, { x: 5025, label: 'Short call', tone: 'call' }, { x: 5050, label: 'Long call', tone: 'call' }], zones: [{ from: 4925, to: loBE, label: 'Loss', tone: 'loss' }, { from: loBE, to: hiBE, label: `Profit, about ${pct(pWin, 0)} of days`, tone: 'gain' }, { from: hiBE, to: 5075, label: 'Loss', tone: 'loss' }] }
+```figure payoff
+{ caption: `Where the condor's result is decided. The line is the same-day iron condor's profit or loss at the 4:00 p.m. settlement, opened at the ${num(icCredit)}-point mid credit: ${signedUsd(icCredit * 100, 0)} anywhere between the short strikes, 4,975 and 5,025; break-evens at ${num(loBE)} and ${num(hiBE)}; ${signedUsd(-icMaxLoss, 0)} beyond the long strikes, 4,950 and 5,050. Option prices imply HBR settles between the break-evens about ${pct(pWin, 0)} of the time.`, alt: `Expiration P&L of the HBR 4,950/4,975/5,025/5,050 iron condor: a flat gain of ${usd(icCredit * 100, 0)} between 4,975 and 5,025, sloping down to flat losses of ${usd(icMaxLoss, 0)} below 4,950 and above 5,050, with break-evens at ${num(loBE)} and ${num(hiBE)}.`, underlying: 'HBR', legs: legs, range: [4925, 5075], spot: false, breakevens: false, ymin: -3400, ymax: 1600, dots: [{ x: 5000, y: icCredit * 100, label: signedUsd(icCredit * 100, 0), tone: 'gain', anchor: 'middle', below: false }, { x: loBE, y: 0, label: `Break-even ${num(loBE, 0)}`, tone: 'ink', anchor: 'end', below: false }, { x: hiBE, y: 0, label: `Break-even ${num(hiBE, 0)}`, tone: 'ink', anchor: 'start', below: false }, { x: 4935, y: -icMaxLoss, label: `Below 4,950: ${signedUsd(-icMaxLoss, 0)}`, tone: 'loss', anchor: 'start', below: true }, { x: 5065, y: -icMaxLoss, label: `Above 5,050: ${signedUsd(-icMaxLoss, 0)}`, tone: 'loss', anchor: 'end', below: true }] }
 ```
 
 
 ### Behaviour
 
 Daily expirations make it possible to trade every day, and many traders do, several times a day. Gamma makes stop-losses slip, because the option can jump past the stop between checks. Losing days invite "making it back" before the close. Most 0DTE losses come from these habits rather than from any single trade.
+
+```figure flow
+{ caption: 'The habits behind most 0DTE losses, as a chain. Trading every day multiplies the number of decisions; gamma makes a stop-loss slip, because the option can jump past it between checks; a losing day invites a bigger trade to make it back; and the bigger trade comes late, when gamma is highest and time is shortest, so the day\'s loss grows instead of shrinking.', alt: 'Flowchart: trading every day, several times; a stop slips past its level as gamma jumps the option; a losing day invites making it back; a bigger trade near the close, at maximum gamma, enlarges the loss.', steps: [{ label: 'Trade every day', sub: 'several times a day' }, { label: 'Stop slips', sub: 'gamma jumps the option past it' }, { label: 'Losing day', sub: 'urge to make it back' }, { label: 'Bigger trade near the close', sub: 'highest gamma, least time', tone: 'loss' }], perRow: 4 }
+```
 
 ## Sizing a same-day trade
 
@@ -139,6 +143,10 @@ If you trade several times a day, the budget is for the day, not for each trade.
 :::practice How experienced 0DTE traders keep it survivable
 They trade only defined-risk structures, size each one so its maximum loss is a small fraction of the account, set a daily loss limit and stop trading for the day when it is hit, and avoid adding to a losing position near the close. Many trade 0DTE only on specific setups or events instead of every day. [Managing trades](#core-12) covers position sizing and loss limits in general.
 :::
+
+```figure flow
+{ caption: `The routine as a loop with one exit. Every trade is a defined-risk structure sized by its maximum loss against the day's budget (${usd(budget, 0)} on a ${usd(acct, 0)} account at 1%; ${int(nMini)} one-tenth-size condors at ${usd(miniLoss, 0)} each fit, one full-size condor at ${usd(icMaxLoss, 0)} does not). After each trade, the day's running loss decides: under the limit, carry on without adding to losers near the close; at the limit, stop for the day.`, alt: `Flowchart: choose a defined-risk structure; size it by maximum loss against the daily budget; trade. Then two outcomes: under the daily limit, continue without adding near the close; at the limit, stop for the day.`, steps: [{ label: 'Defined-risk only', sub: 'spreads, condors; never naked' }, { label: 'Size by max loss', sub: `budget ${usd(budget, 0)} a day` }, { label: 'Trade', sub: 'complex order near the mid' }], branches: [{ label: 'Daily loss under the limit', sub: 'carry on; no adding to losers near the close', tone: 'accent' }, { label: 'Daily limit hit', sub: 'stop trading for the day', tone: 'loss' }] }
+```
 
 The position builder holds the iron condor at mid prices. The tool's shortest expiration is one day, so treat its "today" line as a rough guide; the payoff at expiration is exact.
 

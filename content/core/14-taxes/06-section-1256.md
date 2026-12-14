@@ -30,6 +30,8 @@ const netLoss = Math.min(loss1256, carryoverNoElection);
 const prior = [['2023', 5000], ['2024', 0], ['2025', 9000]];
 let left = netLoss;
 const used = prior.map(([y, g]) => { const u = Math.min(left, g); left -= u; return [y, g, u]; });
+const short = (iso) => longDate(iso).replace(/, 20\d\d$/, '');
+const usedIn = (y) => used.find((u) => u[0] === y);
 const cbRow = ([y, g, u]) => `| ${y} | ${usd(g, 0)} | ${usd(u, 0)} | ${usd(u * 0.6, 0)} / ${usd(u * 0.4, 0)} |`;
 ```
 
@@ -47,6 +49,10 @@ In practice:
 - **ETF options**, including SPY, QQQ and IWM, are options to buy or sell shares, and ETF shares are stock. They are equity options, taxed under the ordinary rules of the earlier Lessons, even though SPY and SPX follow the same index.
 - **Options on individual stocks** are equity options.
 
+```figure flow
+{ caption: 'Sorting a listed option for tax. The left box is any listed option; the right boxes are the two treatments. The test is what the option is on, not what it tracks: SPY follows the same index as SPX, but it is an option on ETF shares, so it is an equity option.', alt: 'Flowchart: a listed option forks two ways: on a broad-based index such as SPX, XSP, NDX, RUT or HBR, a nonequity option and Section 1256 contract, taxed 60/40 and marked to market; on shares, an ETF such as SPY, QQQ or IWM or a single stock such as ACME, an equity option taxed by holding period.', steps: [{ label: 'A listed option', sub: 'what is it on?' }], branches: [{ label: 'Broad-based index', sub: 'SPX, XSP, NDX, RUT, HBR: Section 1256, 60/40, marked at year end', tone: 'accent', edge: 'an index' }, { label: 'Shares', sub: 'SPY, QQQ, IWM or ACME: equity option, by holding period', tone: 'warn', edge: 'ETF or stock' }] }
+```
+
 The Course's [[index option]] examples use HBR, the Harbor 100. For tax purposes, treat HBR options as you would SPX: cash-settled options on a broad-based index, listed on a US exchange. [Index options and 0DTE](#core-13) covers their mechanics.
 
 ## The 60/40 rule
@@ -56,7 +62,7 @@ Any capital gain or loss on a Section 1256 contract is treated as 60% long-term 
 :::
 
 ```figure stack
-{ caption: `How the ${usd(gain1)} gain in the example below splits: ${usd(gain1 * 0.6)} long-term and ${usd(gain1 * 0.4)} short-term, whatever the holding period. Taxed at the assumed rates, the long-term 60% costs ${usd(gain1 * 0.6 * LT)} and the short-term 40% ${usd(gain1 * 0.4 * ST)}.`, alt: 'Two stacked bars: the gain split 60 percent long-term and 40 percent short-term, and the tax on each part.', labelWidth: 120, bars: [{ label: 'Gain', parts: [{ label: '60% long', value: gain1 * 0.6, tone: 'accent' }, { label: '40% short', value: gain1 * 0.4, tone: 'warn' }], total: usd(gain1, 0) }, { label: 'Tax', parts: [{ label: 'LT', value: gain1 * 0.6 * LT, tone: 'accent' }, { label: 'ST', value: gain1 * 0.4 * ST, tone: 'warn' }], total: usd(tax1256, 0) }] }
+{ caption: `How the same ${usd(gain1)} twelve-day gain from the example below is characterized. Top: as an HBR (or SPX) option, a Section 1256 contract, it splits ${usd(gain1 * 0.6)} long-term (teal) and ${usd(gain1 * 0.4)} short-term (amber), whatever the holding period. Bottom: as an ACME or SPY option held twelve days, all of it is short-term.`, alt: 'Two stacked bars of the same gain: the index option split 60 percent long-term and 40 percent short-term; the equity option all short-term.', labelWidth: 150, bars: [{ label: 'HBR call: 60/40', parts: [{ label: '60% long-term', value: gain1 * 0.6, tone: 'accent' }, { label: '40% short', value: gain1 * 0.4, tone: 'warn' }], total: usd(gain1, 0) }, { label: 'ACME or SPY call', parts: [{ label: '100% short-term', value: gain1, tone: 'warn' }], total: usd(gain1, 0) }] }
 ```
 
 
@@ -70,12 +76,16 @@ On {{ longDate(TODAY) }} you buy one HBR December 5000 call at {{ usd(cost1) }},
 The 1256 treatment saves {{ usd(taxEq - tax1256) }}, about {{ pct(1 - blended / ST, 0) }} of the tax, on a twelve-day trade.
 :::
 
-```figure compare
-{ caption: `Tax on the same ${usd(gain1)} twelve-day gain under the Module's assumed rates: ${usd(tax1256)} as an HBR (or SPX) option at the blended ${pct(blended, 1)}, ${usd(taxEq)} as an SPY or ACME option at ${pct(ST, 0)}.`, alt: 'Two bars of tax: lower for the Section 1256 index option, higher for the equity option.', fmt: 'usd0', series: [{ name: 'Tax', tone: 'warn' }], groups: [{ label: 'Index option: 60/40', values: [tax1256] }, { label: 'Equity or ETF option', values: [taxEq] }] }
+```figure stack
+{ caption: `The tax on that gain at the Module's assumed rates (${pct(LT, 0)} long-term, ${pct(ST, 0)} short-term). Top: the HBR call's long-term 60% costs ${usd(gain1 * 0.6 * LT)} and its short-term 40% ${usd(gain1 * 0.4 * ST)}, ${usd(tax1256)} in all, a blended ${pct(blended, 1)}. Bottom: the same gain on an ACME or SPY call costs ${usd(taxEq)}. The difference, ${usd(taxEq - tax1256)}, is the value of 60/40 on a twelve-day trade.`, alt: 'Two stacked bars of tax: the index option’s tax split into a long-term and a short-term part, shorter in total than the equity option’s all short-term tax.', labelWidth: 150, bars: [{ label: 'Tax, HBR call', parts: [{ label: 'On 60% at LT', value: gain1 * 0.6 * LT, tone: 'accent' }, { label: 'On 40% at ST', value: gain1 * 0.4 * ST, tone: 'warn' }], total: usd(tax1256, 0) }, { label: 'Tax, ACME/SPY call', parts: [{ label: 'All at ST', value: taxEq, tone: 'warn' }], total: usd(taxEq, 0) }] }
 ```
 
 
-The rule cuts both ways. A Section 1256 *loss* is also 60% long-term, so that 60% is netted first against any long-term gains, which are taxed at the lower rate, rather than against short-term gains. For a trader who expects to lose money on index options, the treatment is less helpful than it looks.
+The rule cuts both ways. A Section 1256 *loss* is also 60% long-term, so that 60% is netted first against any long-term gains, which are taxed at the lower rate, rather than against short-term gains. For a trader who expects to lose money on index options, the treatment is less helpful than it looks. Against gains of both kinds, a loss the size of the example's gain saves about {{ usd(tax1256) }} of tax as an index-option loss, against {{ usd(taxEq) }} as an equity-option loss.
+
+```figure stack
+{ caption: `The mirror image, at the assumed rates: the tax a ${usd(gain1)} loss saves when you have gains of both kinds to offset. Top: as an HBR option loss, 60% of it offsets long-term gains taxed at ${pct(LT, 0)} (teal, ${usd(gain1 * 0.6 * LT)}) and 40% offsets short-term gains (amber, ${usd(gain1 * 0.4 * ST)}), saving ${usd(tax1256)}. Bottom: as an ACME or SPY option loss, all of it offsets short-term gains taxed at ${pct(ST, 0)}, saving ${usd(taxEq)}.`, alt: 'Two stacked bars of tax saved by the same loss: the index option’s split into a long-term and a short-term part, shorter in total than the equity option’s.', labelWidth: 150, bars: [{ label: 'Saved, HBR loss', parts: [{ label: '60% vs LT gains', value: gain1 * 0.6 * LT, tone: 'accent' }, { label: '40% vs ST gains', value: gain1 * 0.4 * ST, tone: 'warn' }], total: usd(tax1256, 0) }, { label: 'Saved, ACME/SPY loss', parts: [{ label: 'All vs ST gains', value: taxEq, tone: 'warn' }], total: usd(taxEq, 0) }] }
+```
 
 ## Mark-to-market at year end
 
@@ -84,7 +94,7 @@ A Section 1256 contract you hold at the end of the tax year is treated as sold a
 :::
 
 ```figure timeline
-{ caption: 'The HBR call in the example below is taxed twice over its life: once at the December 31 mark, as if sold, and again on the change from that mark when it is actually sold in February.', alt: 'Timeline from November 18, 2026 to March 19, 2027: buy the call, the December 31 mark-to-market in the 2026 tax year, the February 10 sale in 2027, and the March expiration.', start: TODAY, end: expiryDate(121), events: [{ date: TODAY, label: 'Buy HBR March call', tone: 'call' }, { date: '2027-02-10', label: 'Sold: change from mark', tone: 'accent' }, { date: '2026-12-31', label: 'Marked as if sold', tone: 'warn' }, { date: expiryDate(121), label: 'Expiration', tone: 'muted' }], spans: [{ from: TODAY, to: '2026-12-31', label: '2026' }, { from: '2027-01-01', to: expiryDate(121), label: '2027' }] }
+{ caption: `The HBR call in the example below is taxed twice over its life. The brackets are the 2026 and 2027 tax years. Bought on ${short(TODAY)} for ${usd(cost2 * 100)}, it is marked at ${usd(fmvDec31 * 100)} on December 31, as if sold, which puts ${signedUsd(y2026, 0)} on the 2026 return; sold on February 10 for ${usd(sale2 * 100)}, it puts the change from that mark, ${signedUsd(y2027, 0)}, on the 2027 return.`, alt: 'Timeline from November 18, 2026 to March 19, 2027: buy the call, the December 31 mark-to-market in the 2026 tax year, the February 10 sale in 2027, and the March expiration.', start: TODAY, end: expiryDate(121), events: [{ date: TODAY, label: `Buy HBR call: ${usd(cost2 * 100, 0)}`, tone: 'call' }, { date: '2026-12-31', label: `Marked ${usd(fmvDec31 * 100, 0)}: ${signedUsd(y2026, 0)}`, tone: 'warn' }, { date: expiryDate(121), label: 'Expiration', tone: 'muted' }, { date: '2027-02-10', label: `Sold ${usd(sale2 * 100, 0)}: ${signedUsd(y2027, 0)}`, tone: 'accent' }], spans: [{ from: TODAY, to: '2026-12-31', label: '2026' }, { from: '2027-01-01', to: expiryDate(121), label: '2027' }] }
 ```
 
 
@@ -99,7 +109,7 @@ Over the two years the total is {{ usd(y2026 + y2027) }}, exactly the trade's re
 :::
 
 ```figure compare
-{ caption: `Mark-to-market splits one trade across two returns: ${signedUsd(y2026)} taxed for 2026 at the year-end mark, ${signedUsd(y2027)} for 2027, adding up to the trade's real ${signedUsd(y2026 + y2027)}.`, alt: 'Three bars: a gain in 2026 from the year-end mark, a larger loss in 2027, and the small total.', fmt: 'signed', series: [{ name: 'Result, 60/40', tone: 'accent' }], groups: [{ label: '2026: at the Dec 31 mark', values: [y2026] }, { label: '2027: sale vs the mark', values: [y2027] }, { label: 'Whole trade', values: [y2026 + y2027] }] }
+{ caption: `Mark-to-market splits one trade across two returns. Each bar is a result taken into account, 60/40: ${signedUsd(y2026)} for 2026 at the year-end mark, ${signedUsd(y2027)} for 2027 from the mark to the sale, and the whole trade, ${signedUsd(y2026 + y2027)}, which is what the two add up to.`, alt: 'Three bars: a gain in 2026 from the year-end mark, a larger loss in 2027, and the small total.', fmt: 'signed', series: [{ name: 'Result, 60/40', tone: 'accent' }], groups: [{ label: '2026: at the Dec 31 mark', values: [y2026] }, { label: '2027: sale vs the mark', values: [y2027] }, { label: 'Whole trade', values: [y2026 + y2027] }] }
 ```
 
 
@@ -116,7 +126,7 @@ An individual with a net Section 1256 contracts loss can elect to carry it back 
 :::
 
 ```figure flow
-{ caption: 'The carryback election step by step: the loss goes to the earliest of the three prior years first, never more than that year’s net Section 1256 gain, and keeps its 60/40 split there.', alt: 'Flowchart: net Section 1256 loss; check box D on Form 6781; apply to the year three years back, then two, then one, each capped at that year’s 1256 gain; anything left carries forward.', steps: [{ label: 'Net 1256 loss', tone: 'loss' }, { label: 'Elect: box D, Form 6781' }, { label: 'Earliest year first', sub: 'up to its net 1256 gain, 60/40' }, { label: 'Then the next year', sub: 'three years back at most' }, { label: 'Rest carries forward', tone: 'muted' }], perRow: 5 }
+{ caption: `The carryback election step by step, with the numbers from the example below. Each box is one step, in order: the amount that can go back is the smaller of the 1256 loss and the carryover you would otherwise have; it goes to the earliest of the three prior years first, never more than that year's net Section 1256 gain, keeps its 60/40 split there, and anything left carries forward.`, alt: `Flowchart: a ${usd(loss1256, 0)} net Section 1256 loss in 2026; the amount available is the smaller of that and the ${usd(carryoverNoElection, 0)} carryover, ${usd(netLoss, 0)}; check box D on Form 6781; apply to 2023 first, up to its gain, then 2024 and 2025; the rest carries forward.`, steps: [{ label: 'Net 1256 loss', sub: `${usd(loss1256, 0)} in 2026`, tone: 'loss' }, { label: 'Amount to carry back', sub: `smaller of ${usd(loss1256, 0)} and ${usd(carryoverNoElection, 0)}: ${usd(netLoss, 0)}` }, { label: 'Elect', sub: 'box D, Form 6781' }, { label: 'Earliest year first', sub: `2023, capped at its ${usd(usedIn('2023')[1], 0)} gain, 60/40` }, { label: 'Then 2024, 2025', sub: 'three years back at most' }, { label: 'Rest carries forward', sub: `here ${usd(left, 0)}`, tone: 'muted' }], perRow: 3 }
 ```
 
 
@@ -130,8 +140,8 @@ In 2026 your only capital transactions are HBR options, with a net loss of {{ us
 The {{ usd(netLoss, 0) }} is absorbed by earlier gains on which you already paid tax, producing refunds for those years. Any part not absorbed would carry forward as usual.
 :::
 
-```figure compare
-{ caption: `Where the ${usd(netLoss, 0)} net 1256 loss goes: ${used.map(([y, g, u]) => `${usd(u, 0)} to ${y}`).join(', ')}. Each year can absorb no more than its own net 1256 gain.`, alt: 'Grouped bars for 2023, 2024 and 2025: each year’s net Section 1256 gain and the loss carried back to it.', fmt: 'usd0', series: [{ name: 'Net 1256 gain that year', tone: 'muted' }, { name: 'Loss carried back', tone: 'accent' }], groups: used.map(([y, g, u]) => ({ label: y, values: [g, u] })) }
+```figure timeline
+{ caption: `Where the ${usd(netLoss, 0)} goes, year by year. The 2026 loss is carried back over the bracket, three tax years at most, earliest first: ${used.map(([y, g, u]) => `${usd(u, 0)} to ${y} (its net 1256 gain was ${usd(g, 0)})`).join(', ')}. Each amount keeps the 60/40 split in its year, for example ${usd(usedIn('2023')[2] * 0.6, 0)} long-term and ${usd(usedIn('2023')[2] * 0.4, 0)} short-term in 2023.`, alt: `Timeline of the year ends of 2023 to 2026: the ${usd(loss1256, 0)} loss in 2026 and the amounts carried back to 2023, 2024 and 2025.`, start: '2023-12-31', end: '2026-12-31', events: [{ date: '2023-12-31', label: `2023: ${usd(usedIn('2023')[2], 0)} absorbed`, tone: 'accent' }, { date: '2024-12-31', label: `2024: ${usd(usedIn('2024')[2], 0)}, no 1256 gain`, tone: 'muted' }, { date: '2026-12-31', label: `2026: ${signedUsd(-loss1256, 0)}, box D`, tone: 'loss' }, { date: '2025-12-31', label: `2025: ${usd(usedIn('2025')[2], 0)} absorbed`, tone: 'accent' }], spans: [{ from: '2023-12-31', to: '2026-12-31', label: 'Earliest year first' }] }
 ```
 
 
@@ -143,12 +153,19 @@ The {{ usd(netLoss, 0) }} is absorbed by earlier gains on which you already paid
 | Broad-based index options (SPX, XSP, NDX, RUT) | Form 1099-B boxes 8–11, one aggregate profit or loss | [[Form 6781]] Part I, then Schedule D | 60/40 |
 | Straddle losses subject to deferral | Not computed by the broker | Form 6781 Part II | By the straddle rules |
 
+```figure exchange
+{ caption: `The table as a picture of what is reported where. In each row the left stage is what the broker sends you after year end; the right stage is what you file with the IRS. Stock and ETF options go trade by trade to Form 8949; index options arrive as one aggregate number for Form 6781 Part I; deferred straddle losses arrive as nothing at all, and you compute them on Form 6781 Part II.`, alt: 'Exchange diagram with three rows. Stock and ETF options: the broker sends Form 1099-B, one entry per trade; you file Form 8949 and Schedule D, by holding period. Index options: the broker sends one aggregate in boxes 8 to 11; you file Form 6781 Part I and Schedule D, 60/40. Straddle losses: the broker sends nothing; you file Form 6781 Part II.', left: 'Broker', right: 'You', boxWidth: 66, repeatTitles: true, rows: [
+  { label: 'Equity', tone: 'warn', stages: [{ title: 'After year end', flows: [{ dir: 'right', label: '1099-B, per trade', kind: 'other' }], foot: ['stock and ETF options, SPY too'] }, { title: 'Your return', left: 'You', right: 'IRS', flows: [{ dir: 'right', label: '8949, Sched. D', kind: 'other' }], foot: ['by holding period'] }] },
+  { label: 'Index', tone: 'accent', stages: [{ title: 'After year end', flows: [{ dir: 'right', label: '1099-B box 11', kind: 'other' }], foot: ['one aggregate profit or loss'] }, { title: 'Your return', left: 'You', right: 'IRS', flows: [{ dir: 'right', label: '6781 Part I', kind: 'other' }], foot: ['60/40 onto Schedule D'] }] },
+  { label: 'Strad.', tone: 'loss', stages: [{ title: 'After year end', flows: [], note: 'not computed', foot: ['the broker leaves it to you'] }, { title: 'Your return', left: 'You', right: 'IRS', flows: [{ dir: 'right', label: '6781 Part II', kind: 'other' }], foot: ['by the straddle rules'], footTone: 'warn' }] } ] }
+```
+
 :::rule Reporting Section 1256 contracts (as of 2026)
 Report gains and losses from all Section 1256 contracts open at year end or closed during the year in Part I of Form 6781, including the aggregate amount from box 11 of Form 1099-B. Form 6781 splits the net result 40% short-term (to Schedule D line 4) and 60% long-term (to Schedule D line 11).
 :::
 
 ```figure flow
-{ caption: 'The route for index options: one aggregate number from the 1099-B goes to Form 6781 Part I, which splits it 40/60 onto Schedule D. Stock and ETF options go trade by trade through Form 8949 instead.', alt: 'Flowchart: Form 1099-B box 11 aggregate; Form 6781 Part I; 40 percent to Schedule D line 4 short-term; 60 percent to Schedule D line 11 long-term.', steps: [{ label: 'Form 1099-B', sub: 'box 11, one aggregate' }, { label: 'Form 6781', sub: 'Part I', tone: 'accent' }, { label: '40% short-term', sub: 'Schedule D line 4', tone: 'warn' }, { label: '60% long-term', sub: 'Schedule D line 11', tone: 'accent' }], perRow: 4 }
+{ caption: `The route for index options, with the HBR December call from the first example as if it were your only Section 1256 trade of the year. The 1099-B shows one aggregate ${usd(gain1)} in box 11; Form 6781 Part I takes it and splits it onto Schedule D: ${usd(gain1 * 0.4)} short-term on line 4 and ${usd(gain1 * 0.6)} long-term on line 11.`, alt: `Flowchart: Form 1099-B box 11 aggregate ${usd(gain1)}; Form 6781 Part I; 40 percent, ${usd(gain1 * 0.4)}, to Schedule D line 4 short-term; 60 percent, ${usd(gain1 * 0.6)}, to Schedule D line 11 long-term.`, steps: [{ label: 'Form 1099-B', sub: `box 11: ${usd(gain1)} aggregate` }, { label: 'Form 6781', sub: 'Part I', tone: 'accent' }], branches: [{ label: '40% short-term', sub: `${usd(gain1 * 0.4)} to Schedule D line 4`, tone: 'warn', edge: '40%' }, { label: '60% long-term', sub: `${usd(gain1 * 0.6)} to Schedule D line 11`, tone: 'accent', edge: '60%' }] }
 ```
 
 
@@ -157,6 +174,10 @@ Report gains and losses from all Section 1256 contracts open at year end or clos
 :::rule Limits of broker reporting (as of 2026)
 Brokers must report wash sales only when the sale and the purchase are of covered securities with the same CUSIP number in the same account. In reporting basis and holding period, brokers are not required to consider transactions outside the account, and are not required to apply the constructive sale rules (section 1259), the straddle rules (section 1092) or the short sale holding-period rules for puts (section 1233(b)). You must apply all of these rules whether or not the broker did.
 :::
+
+```figure flow
+{ caption: 'What the 1099-B does for you and what it leaves. The left box is the broker’s form; the top right box is what it reports, the bottom right box what you must still work out yourself, each item from a Lesson in this Module.', alt: 'Flowchart: Form 1099-B forks two ways: reported by the broker, same-CUSIP same-account wash sales, basis for covered securities and the Section 1256 aggregate; left to you, wash sales across accounts, instruments or an IRA, straddle loss deferral, constructive sales, the put holding-period rules and in-the-money covered calls.', steps: [{ label: 'Your Form 1099-B', sub: 'what the broker computed' }], branches: [{ label: 'Done for you', sub: 'basis, dates, same-CUSIP same-account wash sales, the 1256 aggregate', tone: 'accent', edge: 'reported' }, { label: 'Left to you', sub: 'cross-account and IRA wash sales, straddles, constructive sales, put and covered-call holding periods', tone: 'warn', edge: 'not reported' }] }
+```
 
 So the checklist from this Module, before you file:
 

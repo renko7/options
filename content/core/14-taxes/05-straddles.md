@@ -59,6 +59,23 @@ const synth = [
   { kind: 'call', qty: -1, strike: 100, premium: c100bid, dte: 121, iv: mar.rows.find((r) => r.strike === 100).call.iv },
 ];
 const synthPnl = payoff.pnlAtExpiry(synth, 100);
+const short = (iso) => longDate(iso).replace(/, 20\d\d$/, '');
+const jan = chain(ACME, { dte: 58 });
+const jrow = (k) => jan.rows.find((r) => r.strike === k);
+const shares = [{ kind: 'stock', qty: 100, price: 100 }];
+const ccDeep = [shares[0], { kind: 'call', qty: -1, strike: 90, premium: jrow(90).call.bid }];
+const vert = [{ kind: 'put', qty: -1, strike: 95, premium: jrow(95).put.mid }, { kind: 'put', qty: 1, strike: 90, premium: jrow(90).put.mid }];
+const m100 = mar.rows.find((r) => r.strike === 100);
+const strad = [{ kind: 'call', qty: 1, strike: 100, premium: m100.call.ask }, { kind: 'put', qty: 1, strike: 100, premium: m100.put.ask }];
+const putAt = (S) => payoff.pnlAtExpiry(putLeg, S);
+const covered = Math.min(putLoss, unrec);
+const dayMs = 864e5;
+const addDays = (iso, d) => new Date(Date.parse(iso + 'T12:00:00Z') + d * dayMs).toISOString().slice(0, 10);
+const suspended = Math.round((Date.parse(expiryDate(58)) - Date.parse(TODAY)) / dayMs);
+const ltNormal = '2027-09-16';
+const ltSuspended = addDays(ltNormal, suspended);
+const lqbAt = (d, K) => (d <= 30 ? null : d > 365 ? lqbLong(K) : lqb(d, K));
+const qccTone = (c) => (verdict(c)[1].startsWith('No') ? 'loss' : c.K < asp ? 'warn' : 'gain');
 ```
 
 The rules in the previous Lessons treat each position on its own. Active option traders rarely hold positions on their own: they own stock and buy puts against it, write calls against it, or trade spreads whose legs offset each other. The tax code has rules for offsetting positions, written to stop investors from taking the loss leg of a hedge this year while deferring the gain leg. They apply to ordinary investors, not only to sophisticated traders, and brokers do not apply them for you.
@@ -76,8 +93,16 @@ The tax term is much broader than the option strategy called a [[straddle]]. A [
 - the two legs of a [[vertical spread]], an iron condor, or any other multi-leg option position on one underlying;
 - the option strategy called a straddle, of course.
 
+```figure payoffs
+{ caption: `The four kinds of tax straddle on ACME, each drawn as profit or loss at expiration from $80 to $120, with today's prices. In every panel one position gains when the other loses, which is what makes them offsetting: the shares against the put, the shares against a deep in-the-money call, the short 95 put against the long 90 put, and the call against the put.`, alt: 'Four small payoff charts: shares with a protective put, flat below $100; shares with a deep in-the-money January 90 call, flat above $90; a 95/90 put spread; and a long March 100 straddle, a V.', cols: 2, panels: [
+  { title: 'Shares + protective put', tone: 'put', legs: protLegs, range: [80, 120], notes: ['100 shares and a March 100 put', 'Below $100 the put offsets the shares'], openTop: true },
+  { title: 'Shares + non-qualified call', tone: 'call', legs: ccDeep, range: [80, 120], notes: [`Short January 90 call for ${usd(jrow(90).call.bid * 100, 0)}`, 'Deep in the money: not qualified'] },
+  { title: 'Vertical spread: 95/90 puts', tone: 'put', legs: vert, range: [80, 120], notes: ['Short 95 put against long 90 put', 'One leg gains as the other loses'] },
+  { title: 'Long straddle: March 100s', tone: 'accent', legs: strad, range: [80, 120], notes: [`Call and put, ${usd((m100.call.ask + m100.put.ask) * 100, 0)} together`, 'The legs move in opposite directions'], openTop: true } ] }
+```
+
 ```figure line
-{ caption: `Why stock plus a put is a tax straddle: at the March expiration, every dollar ACME falls below $100 is a $100 loss on the shares and a $100 gain on the put. The values move inversely, which is the test.`, alt: 'Two P&L lines against ACME’s price: 100 shares rising with the price, and a long March 100 put falling as the price rises and flat above $100.', x: { min: 80, max: 125, fmt: 'strike', label: 'ACME price at March expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: '100 shares bought at $100', tone: 'ink', points: pxs.map((S) => [S, (S - 100) * 100]) }, { name: 'Long March 100 put', tone: 'put', points: pxs.map((S) => [S, payoff.pnlAtExpiry(putLeg, S)]) }] }
+{ caption: `Why stock plus a put is a tax straddle. Black is the profit or loss at the March expiration on 100 ACME shares bought at $100; orange is a long March 100 put bought for ${usd(putCost * 100)}. Below $100 every dollar ACME falls is a $100 loss on the shares and a $100 gain on the put: at $90 the shares show ${signedUsd((90 - 100) * 100, 0)} and the put ${signedUsd(putAt(90), 0)}. The values move inversely, which is the test.`, alt: 'Two P&L lines against ACME’s price: 100 shares rising with the price, and a long March 100 put falling as the price rises and flat above $100.', x: { min: 80, max: 125, fmt: 'strike', label: 'ACME price at March expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: '100 shares bought at $100', tone: 'ink', points: pxs.map((S) => [S, (S - 100) * 100]) }, { name: 'Long March 100 put', tone: 'put', points: pxs.map((S) => [S, payoff.pnlAtExpiry(putLeg, S)]) }], dots: [{ x: 90, y: (90 - 100) * 100, label: `Shares at $90: ${signedUsd((90 - 100) * 100, 0)}`, tone: 'ink', below: true, anchor: 'start' }, { x: 90, y: putAt(90), label: `Put at $90: ${signedUsd(putAt(90), 0)}`, tone: 'put', below: false, anchor: 'start' }, { x: 112, y: (112 - 100) * 100, label: `Shares at $112: ${signedUsd((112 - 100) * 100, 0)}`, tone: 'ink', below: false, anchor: 'end' }, { x: 112, y: putAt(112), label: `Put: ${signedUsd(putAt(112), 0)}`, tone: 'put', below: true, anchor: 'end' }] }
 ```
 
 
@@ -86,6 +111,10 @@ The tax term is much broader than the option strategy called a [[straddle]]. A [
 :::rule Straddle loss deferral (as of 2026)
 You can deduct a loss on disposing of one position of a straddle only to the extent it exceeds the unrecognized gain, at the end of the tax year, in the offsetting positions you still hold. The deferred loss carries forward to the next year, where the same test is applied again. Rules similar to the wash sale rule also apply to straddle positions.
 :::
+
+```figure timeline
+{ caption: `The deferral test on the calendar, using the protective put in the Worked Example below. The put is sold at a ${usd(putLoss)} loss on December 15 while the shares, the offsetting position, stay open. At each year end the loss is compared with the unrecognized gain still in the shares (${usd(unrec, 0)} on ${longDate('2026-12-31')}); while that gain is larger, the loss waits, and the test is run again at the end of 2027.`, alt: 'Timeline from December 2026 to December 31, 2027: sell the put at a loss on December 15, the 2026 year-end test where the loss is deferred, the loss carried through 2027, and the 2027 year-end test.', start: '2026-12-08', end: '2027-12-31', events: [{ date: '2026-12-15', label: `Sell put: ${signedUsd(-putLoss, 0)}`, tone: 'loss' }, { date: '2026-12-31', label: 'Test: deferred', tone: 'warn' }, { date: '2027-12-31', label: 'Test again', tone: 'ink' }], spans: [{ from: '2027-01-01', to: '2027-12-31', label: `2027: the ${usd(putLoss, 0)} waits while the shares' gain is open` }] }
+```
 
 ## Holding periods are reset
 
@@ -114,8 +143,8 @@ By December 15 ACME is at $112 and you no longer want the protection. You sell t
 **Holding period.** You had held the shares for less than a year when you bought the put, so their holding period starts over when you sell the put, on December 15. To sell them for a long-term gain you now have to hold them past December 15, 2027, more than a year after the hedge came off, not September 2027.
 :::
 
-```figure compare
-{ withTool: true, caption: `The deferral test at year end: the ${usd(putLoss)} put loss is smaller than the ${usd(unrec, 0)} unrecognized gain on the shares, so ${deductible > 0 ? `only ${usd(deductible)} is deductible in 2026` : 'none of it is deductible in 2026'} and ${usd(deferred)} waits.`, alt: 'Two bars: the realized put loss and the much larger unrecognized gain on the shares still held.', fmt: 'usd0', series: [{ name: 'Amount at December 31', tone: 'accent' }], groups: [{ label: 'Put loss realized', values: [putLoss] }, { label: 'Unrecognized gain on shares', values: [unrec] }] }
+```figure stack
+{ withTool: true, caption: `The deferral test at December 31, 2026. Top: the ${usd(putLoss)} loss realized on the put. Bottom: the ${usd(unrec, 0)} unrecognized gain on the shares still held at $112. The loss is deductible only where it exceeds that gain, so ${deductible > 0 ? `only ${usd(deductible)} is deductible in 2026` : 'none of it is deductible in 2026'} and ${usd(deferred)} is deferred to 2027, where the test is run again.`, alt: 'Two stacked bars: the put loss, all of it deferred; the unrecognized gain on the shares, part of it matched against the put loss.', labelWidth: 150, bars: [{ label: 'Put loss, 2026', parts: [{ label: 'Deferred', value: deferred, tone: 'warn' }].concat(deductible > 0 ? [{ label: 'Deductible', value: deductible, tone: 'accent' }] : []), total: usd(putLoss, 0) }, { label: 'Open gain, shares', parts: [{ label: 'Matches the loss', value: covered, tone: 'warn' }, { label: 'Rest of the gain', value: unrec - covered, tone: 'muted' }], total: usd(unrec, 0) }] }
 ```
 
 
@@ -124,6 +153,10 @@ By December 15 ACME is at $112 and you no longer want the protection. You sell t
 ```
 
 The same deferral applies to spreads. If you close the losing leg of a [[vertical spread]] in December and keep the winning leg open over year end, the loss waits until the gain is realized. The straightforward fix is to close all legs of a spread together.
+
+```figure flow
+{ caption: 'Two ways to end a vertical spread in December. The left box is the spread; the right boxes are the two choices. Closing only the losing leg leaves the winning leg open with an unrecognized gain at year end, so the loss is deferred; closing both legs realizes the gain and the loss together, and they net on the same return.', alt: 'Flowchart: a vertical spread in December; close only the losing leg and keep the winner open over year end, and the loss waits until the gain is realized; close both legs together, and the loss and the gain net in the same year.', steps: [{ label: 'A vertical spread', sub: 'one leg at a loss, one at a gain' }], branches: [{ label: 'Close the loser only', sub: 'winner open over December 31: the loss is deferred', tone: 'warn', edge: 'one leg' }, { label: 'Close both legs', sub: 'gain and loss realized together, netted in this year', tone: 'accent', edge: 'both' }] }
+```
 
 ## The qualified covered call exception
 
@@ -134,7 +167,7 @@ Stock and a call you write on it are exempt from the straddle loss deferral rule
 :::
 
 ```figure flow
-{ caption: 'The qualified covered call tests in order. A call that fails any one of them makes stock plus call a tax straddle.', alt: 'Flowchart of tests: exchange-traded; written more than 30 days before expiration; not more than 12 months before (33 with the adjusted price); not deep in the money by the LQB test; then qualified.', steps: [{ label: 'Listed on an exchange?' }, { label: 'More than 30 days to expiry?', tone: 'warn' }, { label: '12 months or less?', sub: 'up to 33 with adjusted price' }, { label: 'Strike at or above the LQB?', tone: 'warn' }, { label: 'Qualified', tone: 'accent' }], edges: ['yes', 'yes', 'yes', 'yes'], perRow: 5 }
+{ caption: 'The qualified covered call tests in order, each box one test with a call from the table below that fails it. A yes moves to the next box; a call that fails any one of them makes stock plus call a tax straddle.', alt: 'Flowchart of tests: listed on an exchange; written more than 30 days before expiration, which the December 95 call fails; not more than 12 months before, or 33 with the adjusted price; strike at or above the lowest qualified benchmark, which the January 90 and March 85 calls fail; then qualified, like the January 105.', steps: [{ label: 'Listed on an exchange?', sub: 'every ACME call is' }, { label: 'More than 30 days?', sub: 'fails: December 95, 30 days', tone: 'warn' }, { label: '12 months or less?', sub: 'or 33 with the adjusted price' }, { label: 'Strike at or above LQB?', sub: 'fails: January 90, March 85', tone: 'warn' }, { label: 'Qualified', sub: 'e.g. January 105, March 90', tone: 'accent' }], edges: ['yes', 'yes', 'yes', 'yes'], perRow: 5 }
 ```
 
 
@@ -159,8 +192,8 @@ You own ACME, which closed at ${{ int(asp) }} yesterday, and consider writing on
 The December monthly fails for a reason that catches many writers: 30 days is not *more than* 30 days. The January 95 call qualifies even though it is in the money, while the January 90 call is deep in the money. The longer March expiration allows one more strike, so the March 90 call qualifies where the January 90 does not. The December 2027 call has more than 12 months to run, so its strikes are counted down from {{ usd(adjAsp) }}, the $100 price adjusted by 1.08: the second-highest strike below that is {{ usd(lqbLong(110), 0) }}, and the 110 strike is above it.
 :::
 
-```figure ladder
-{ caption: 'The days-to-expiration regimes behind the table: 30 days or fewer never qualifies, 31 to 90 days uses the first strike below the price, 91 days to 12 months the second, and longer terms count from an adjusted price.', alt: 'Ladder of days to expiration from 0 to 440 with zones for not qualified, first strike below, second strike below, and adjusted price, and the December, January, March and December 2027 calls marked.', min: 0, max: 440, fmt: 'days', points: [{ x: 30, label: 'Dec', tone: 'call' }, { x: 58, label: 'Jan', tone: 'call' }, { x: 121, label: 'Mar', tone: 'call' }, { x: 394, label: 'Dec 2027', tone: 'call' }], zones: [{ to: 30.5, label: 'Never', tone: 'warn' }, { from: 30.5, to: 90.5, label: '1st strike', tone: 'neutral' }, { from: 90.5, to: 365, label: '2nd strike below', tone: 'accent' }, { from: 365, label: 'Adjusted', tone: 's4' }] }
+```figure line
+{ caption: `The table as a picture, with ACME at $${int(asp)}. The stepped line is the lowest qualified benchmark for each term: none up to 30 days (no call qualifies), ${usd(lqb(58, 95), 0)} from 31 to 90 days, ${usd(lqb(121, 95), 0)} from 91 days to a year, and ${usd(lqbLong(110), 0)} beyond a year, counted from the adjusted ${usd(adjAsp)}. Each dot is a call from the table, at its days to expiration and strike: green qualifies, amber qualifies but is in the money, red does not.`, alt: 'Chart of strike against days to expiration with a stepped benchmark line and seven calls: the December 95 at 30 days fails, the January 105 and January 95 qualify, the January 90 fails, the March 90 qualifies in the money, the March 85 fails, and the December 2027 110 qualifies.', x: { min: 0, max: 420, fmt: 'int', label: 'Days to expiration when written' }, y: { fmt: 'strike', min: 80, max: 115, label: 'Strike' }, height: 300, series: [{ name: 'Lowest qualified benchmark', tone: 'ink', points: [[31, lqb(58, 95)], [90, lqb(58, 95)], [91, lqb(121, 95)], [365, lqb(121, 95)], [366, lqbLong(110)], [420, lqbLong(110)]] }], marks: [{ x: 30, label: '30 days: never' }], dots: calls.map((c, i) => ({ x: c.days, y: c.K, label: c.name.replace('December 2027', 'Dec 2027').replace('December', 'Dec').replace('January', 'Jan').replace('March', 'Mar'), tone: qccTone(c), below: [true, false, false, true, false, true, false][i], anchor: ['end', 'end', 'start', 'start', 'start', 'start', 'end'][i] })) }
 ```
 
 
@@ -169,6 +202,12 @@ Qualifying is not the end of it if the call is in the money.
 :::rule In-the-money qualified covered calls (as of 2026)
 If you write a qualified covered call with a strike below the applicable stock price, the stock's holding period does not include any period during which you are the writer of the call, and any loss on the call is treated as long-term if a gain on the stock would have been long-term at the time the loss was realized.
 :::
+
+For example, shares bought on September 15, 2026 would turn long-term after September 15, 2027. Write the in-the-money January 95 call against them on {{ longDate(TODAY) }} and stay the writer the {{ int(suspended) }} days to expiration, and those days do not count: the first long-term day moves to about {{ longDate(ltSuspended) }}.
+
+```figure timeline
+{ caption: `An in-the-money qualified covered call suspends the stock's holding period. The bracket is the ${int(suspended)} days you are the writer of the January 95 call, from ${short(TODAY)} to ${short(expiryDate(58))}; they do not count. Shares bought on ${longDate('2026-09-15')} would have been long-term from ${longDate(ltNormal)}; with the suspension, from about ${longDate(ltSuspended)}.`, alt: 'Timeline from September 2026 to November 2027: buy the shares, write the in-the-money call, the call expires, the date the shares would have turned long-term, and the later date after the suspension.', start: '2026-09-15', end: ltSuspended, events: [{ date: '2026-09-15', label: 'Buy shares', tone: 'ink' }, { date: TODAY, label: 'Write January 95 call', tone: 'call' }, { date: ltNormal, label: 'Was: long-term', tone: 'muted' }, { date: expiryDate(58), label: 'Call ends', tone: 'call' }, { date: ltSuspended, label: 'Now: long-term', tone: 'accent' }], spans: [{ from: TODAY, to: expiryDate(58), label: 'Not counted' }] }
+```
 
 ## Constructive sales
 
@@ -182,15 +221,19 @@ You bought 100 ACME shares at ${{ int(csBasis) }} in 2024. On {{ longDate(TODAY)
 That is a [[constructive sale]]. You recognize a {{ usd(csGain, 0) }} long-term gain on your 2026 return as if you had sold the shares today, and the shares start a new holding period. Unless the short is closed by January 30, 2027 and the shares are then held unhedged for 60 days, the attempt to defer fails.
 :::
 
+```figure exchange
+{ caption: `Shorting against the box, from the example. In 2024 you bought 100 ACME shares for $${int(csBasis * 100)}; on ${short(TODAY)} you sell 100 borrowed shares short for $${int(csPx * 100)} and keep your own. The price is locked in, so the law treats it as a sale of your shares: a ${usd(csGain, 0)} long-term gain on the 2026 return.`, alt: `Exchange diagram between you and the market: in 2024 you pay $${int(csBasis * 100)} for 100 shares; on November 18, 2026 you deliver 100 borrowed shares and receive $${int(csPx * 100)}, a constructive sale with a ${usd(csGain, 0)} gain.`, left: 'You', right: 'Market', rows: [{ stages: [{ title: '2024: buy 100 shares', flows: [{ dir: 'right', label: `$${int(csBasis * 100)}`, kind: 'cash' }, { dir: 'left', label: '100 ACME shares', kind: 'shares' }], foot: [`Basis $${int(csBasis)} a share`] }, { title: `${short(TODAY)}: sell short`, flows: [{ dir: 'right', label: '100 borrowed shares', kind: 'shares' }, { dir: 'left', label: `$${int(csPx * 100)}`, kind: 'cash' }], foot: ['Constructive sale of your shares:', `${signedUsd(csGain, 0)} long-term, 2026 return`], footTone: 'warn' }] }] }
+```
+
 ```figure timeline
-{ caption: `Shorting against the box on ${longDate(TODAY)} realizes the ${usd(csGain, 0)} gain in 2026. The only escape: close the short by January 30, 2027, then hold the shares unhedged for 60 days.`, alt: 'Timeline from November 18, 2026 to March 31, 2027: the short sale, year end, the January 30 deadline to close the short, and the end of the 60 unhedged days.', start: TODAY, end: '2027-03-31', events: [{ date: TODAY, label: 'Short against the box: sale', tone: 'warn' }, { date: '2026-12-31', label: 'Gain on 2026 return', tone: 'muted' }, { date: '2027-01-30', label: 'Close short by here', tone: 'accent' }, { date: '2027-03-31', label: '60 days unhedged', tone: 'ink' }], spans: [{ from: '2027-01-30', to: '2027-03-31', label: 'Hold, no hedge' }] }
+{ caption: `Shorting against the box on ${longDate(TODAY)} realizes the ${usd(csGain, 0)} gain in 2026. The only escape: close the short by January 30, 2027, then hold the shares unhedged for 60 days.`, alt: 'Timeline from November 18, 2026 to March 31, 2027: the short sale, year end, the January 30 deadline to close the short, and the end of the 60 unhedged days.', start: TODAY, end: '2027-03-31', events: [{ date: TODAY, label: 'Short against the box: sale', tone: 'warn' }, { date: '2026-12-31', label: `${signedUsd(csGain, 0)} on 2026 return`, tone: 'muted' }, { date: '2027-01-30', label: 'Close short by here', tone: 'accent' }, { date: '2027-03-31', label: '60 days unhedged', tone: 'ink' }], spans: [{ from: '2027-01-30', to: '2027-03-31', label: 'Hold, no hedge' }] }
 ```
 
 
 Options are not on the statute's list, and no regulations adding them have been issued. But the reason the rule exists is to tax positions that eliminate the risk and reward of owning the stock. A combination of options that does nearly that (for example, a long put and a short call at the same strike and expiration on stock you own, which together behave like a forward sale) is the kind of hedge to discuss with a tax professional before you put it on.
 
-```figure payoff
-{ caption: `Stock plus a long March 100 put and a short March 100 call: the P&L at expiration is ${signedUsd(synthPnl, 0)} at every price. The risk and reward of owning the shares are gone, which is what the constructive sale rule is aimed at.`, alt: 'Payoff of 100 shares with a long 100 put and a short 100 call: a flat line at the same value across all prices.', legs: synth, range: [80, 125], breakevens: false, expiryLabel: 'At March expiration' }
+```figure line
+{ caption: `Dashed black is 100 ACME shares bought at $100 on their own; teal is the same shares with a long March 100 put (paid ${usd(putCost * 100)}) and a short March 100 call (received ${usd(c100bid * 100)}), at the March expiration. The shares alone swing from ${signedUsd((80 - 100) * 100, 0)} at $80 to ${signedUsd((125 - 100) * 100, 0)} at $125; the hedged position is ${signedUsd(synthPnl, 0)} at every price. The risk and reward of owning the shares are gone, which is what the constructive sale rule is aimed at.`, alt: 'Two lines against ACME at March expiration: the shares alone, rising steeply, and the shares with a long 100 put and short 100 call, flat at the same value everywhere.', x: { min: 80, max: 125, fmt: 'strike', label: 'ACME price at March expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: '100 shares alone', tone: 'ink', dash: true, points: pxs.map((S) => [S, (S - 100) * 100]) }, { name: 'Shares + long put + short call', tone: 'accent', flat: true, points: pxs.map((S) => [S, payoff.pnlAtExpiry(synth, S)]) }], dots: [{ x: 85, y: payoff.pnlAtExpiry(synth, 85), label: `Hedged: ${signedUsd(synthPnl, 0)} at any price`, tone: 'accent', below: false, anchor: 'start' }, { x: 85, y: (85 - 100) * 100, label: `Shares alone at $85: ${signedUsd((85 - 100) * 100, 0)}`, tone: 'ink', below: true, anchor: 'start' }, { x: 120, y: (120 - 100) * 100, label: `at $120: ${signedUsd((120 - 100) * 100, 0)}`, tone: 'ink', below: false, anchor: 'end' }] }
 ```
 
 

@@ -19,6 +19,14 @@ const req2later = 2 * 100 * Math.max(p95later + 0.2 * 90, p95later + 9.5);
 const call = req2later - eqLater;
 // Figures
 const worst2 = 2 * (95 - p95bid) * 100;
+const twoPuts = [{ kind: 'put', qty: -2, strike: 95, premium: p95bid }];
+const wipe = 95 - p95bid - cash / 200; // ACME level at which the two puts lose the whole account
+const sAll = Array.from({ length: 56 }, (_, i) => i * 2);
+const hol = ['2026-11-26', '2026-12-25'];
+const addBD = (iso, n) => { let d = new Date(iso + 'T12:00:00Z'); let k = 0; while (k < n) { d = new Date(d.getTime() + 864e5); const w = d.getUTCDay(); const t = d.toISOString().slice(0, 10); if (w !== 0 && w !== 6 && !hol.includes(t)) k++; } return d.toISOString().slice(0, 10); };
+const d5 = addBD(TODAY, 5);
+const d15 = addBD(TODAY, 15);
+const short = (iso) => longDate(iso).replace(', 2026', '');
 ```
 
 Your broker's screen shows a number called [[buying power]]. New option traders often treat it as "how much I can trade". It is more specific than that, and it behaves differently for options than for stock. This Lesson explains what the number means, how a margin call arises when a position moves against you, and the rules on day trading, which changed in 2026.
@@ -42,15 +50,15 @@ Now you sell two naked ACME December 95 puts at {{ usd(p95bid) }}. Each requires
 The order ticket's preview shows this before you send. Brokers' exact calculations differ (house requirements, how premium is credited), so treat the ticket's number as the real one.
 :::
 
-```figure compare
-{ caption: `The same ${usd(cash, 0)} of cash buys ${usd(stockBP, 0)} of stock but only ${usd(cash, 0)} of options; selling two naked December 95 puts then uses about ${usd(cash - optBPafter, 0)}, leaving ${usd(optBPafter, 0)}.`, alt: 'Three bars: stock buying power, option buying power, and option buying power after selling two puts.', fmt: 'usd0', series: [{ name: 'Buying power', tone: 'accent' }], groups: [{ label: 'Stock', values: [stockBP] }, { label: 'Options', values: [cash] }, { label: 'Options, after two short puts', values: [optBPafter] }] }
+```figure stack
+{ caption: `What the same ${usd(cash, 0)} of cash can open in a margin account. Top: stock, half paid with your cash and half borrowed, ${usd(stockBP, 0)}. Middle: options, which cannot be bought on margin, ${usd(cash, 0)}. Bottom: after selling two naked December 95 puts, their requirement less the premium uses ${usd(cash - optBPafter, 0)}, leaving ${usd(optBPafter, 0)} of option buying power.`, alt: `Three horizontal bars. Stock buying power: ${usd(cash, 0)} of your cash plus ${usd(cash, 0)} borrowed. Option buying power: ${usd(cash, 0)}. After two short puts: ${usd(cash - optBPafter, 0)} used and ${usd(optBPafter, 0)} left.`, fmt: 'usd0', labelWidth: 170, bars: [{ label: 'Stock buying power', parts: [{ label: 'Your cash', value: cash, tone: 'accent' }, { label: 'Borrowed', value: cash, tone: 'muted' }] }, { label: 'Option buying power', parts: [{ label: 'Your cash', value: cash, tone: 'accent' }] }, { label: 'After two short puts', parts: [{ label: 'Left', value: optBPafter, tone: 'accent' }, { label: 'Used', value: cash - optBPafter, tone: 'warn' }], total: `${usd(optBPafter, 0)} left` }] }
 ```
 
 
 The danger is reading buying power as safety. Option buying power after the two puts is still about {{ usd(optBPafter) }}, so the ticket would let you sell several more. The number tells you what the broker will *permit* today, not what you can *afford to lose*. Sizing is covered in [Managing trades](#core-12).
 
-```figure compare
-{ caption: `Buying power is permission, not safety. After the two puts the ticket still shows about ${usd(optBPafter, 0)} available, but if ACME went to zero the puts would cost ${usd(worst2, 0)}, nearly twice the ${usd(cash, 0)} in the account.`, alt: 'Three bars: the account equity, the buying power left after two short puts, and the much larger worst-case loss on the puts.', fmt: 'usd0', series: [{ name: 'Two naked December 95 puts', tone: 'put' }], groups: [{ label: 'Account equity', values: [cash] }, { label: 'Buying power left', values: [optBPafter] }, { label: 'Worst-case loss', values: [worst2] }] }
+```figure line
+{ caption: `Buying power is permission, not safety. Orange is the profit or loss at expiration of the two naked December 95 puts; dashed black is the ${usd(cash, 0)} in the account, drawn as a loss. Below ${usd(wipe)} the puts lose more than the whole account, and at $0 they lose ${usd(worst2, 0)}; above $95 they keep the ${usd(p95bid * 200, 0)} premium. The ticket still showed ${usd(optBPafter, 0)} of buying power after you sold them.`, alt: `Profit and loss of two short December 95 puts from ACME $0 to $110: flat at the premium above $95, falling to ${signedUsd(-worst2, 0)} at $0, crossing the minus ${usd(cash, 0)} account line at ${usd(wipe)}.`, x: { min: 0, max: 110, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true, min: -24000 }, series: [{ name: 'Two naked December 95 puts', tone: 'put', points: sAll.map((x) => [x, payoff.pnlAtExpiry(twoPuts, x)]) }, { name: 'The whole account', tone: 'ink', dash: true, flat: true, points: [[0, -cash], [110, -cash]] }], dots: [{ x: wipe, y: -cash, label: `Below ${usd(wipe, 0)}: account gone`, tone: 'loss', anchor: 'start', below: true }, { x: 0, y: -worst2, label: `ACME $0: ${signedUsd(-worst2, 0)}`, tone: 'loss', anchor: 'start', below: true, dx: 6 }, { x: 104, y: payoff.pnlAtExpiry(twoPuts, 104), label: signedUsd(p95bid * 200, 0), tone: 'gain', anchor: 'middle', below: true }] }
 ```
 
 
@@ -60,6 +68,10 @@ A margin call is a demand for more equity. There are two kinds:
 
 - A **Reg T call** (also called a Fed call) when a new position is opened without enough initial margin. It usually has to be met within a few business days.
 - A **maintenance call** (or house call) when losses push your equity below the maintenance requirement on positions you already hold. Brokers often give little time, and can liquidate positions without waiting at all.
+
+```figure flow
+{ caption: `The two kinds of margin call start from the same gap between equity and requirement but differ in cause and in how long you get. Top: a Reg T (Fed) call comes from opening a position without enough initial margin, and usually allows a few business days. Bottom: a maintenance (house) call comes from losses on positions you already hold, like the example below, where the shortfall is ${usd(call, 0)}; it may allow almost no time.`, alt: `Flowchart: equity falls short of a requirement. Two kinds: a Reg T call after opening a position without enough initial margin, met within a few business days; a maintenance call after losses on existing positions, with little time and possible immediate liquidation, ${usd(call, 0)} in the example.`, steps: [{ label: 'Equity short of a requirement', tone: 'warn' }], branches: [{ label: 'Reg T (Fed) call', sub: 'new position without enough initial margin; usually a few business days', tone: 'warn' }, { label: 'Maintenance (house) call', sub: `losses on positions held: ${usd(call, 0)} in the example; little or no time`, tone: 'loss' }] }
+```
 
 :::example The two puts go wrong
 Start with {{ usd(startEq) }} of equity and two naked ACME December 95 puts sold at {{ usd(p95bid) }}, requiring {{ usd(req1 * 2) }} in total. Twenty days later ACME has fallen to $90 and each put is worth about {{ usd(p95later) }}.
@@ -91,7 +103,7 @@ Brokers liquidate when your account is under water, which is when the stock has 
 A day trade is opening and closing the same position on the same day in a margin account: buying an ACME call at 10:00 and selling it at 14:00, for example. For more than twenty years US margin accounts were governed by the pattern-day-trader rule. In 2026 FINRA replaced it, but brokers are allowed to phase in the new rule, so you may still meet the old one.
 
 ```figure timeline
-{ caption: `The changeover: approved April 14, 2026 and effective June 4, 2026, with brokers free to phase it in until October 20, 2027. On the Course's today, ${longDate(TODAY)}, your broker may be on either rule.`, alt: 'Timeline from April 2026 to October 2027: SEC approval, the effective date, today, and the end of the phase-in, with the phase-in period bracketed.', start: '2026-04-01', end: '2027-11-15', events: [{ date: '2026-04-14', label: 'SEC approves' }, { date: '2026-06-04', label: 'Effective', tone: 'accent' }, { date: '2027-10-20', label: 'Phase-in ends', tone: 'ink' }, { date: TODAY, label: 'Course today', tone: 'warn' }], spans: [{ from: '2026-06-04', to: '2027-10-20', label: 'Old or new rule, depending on the broker' }] }
+{ caption: `The changeover: approved April 14, 2026 and effective June 4, 2026, with brokers free to phase it in until October 20, 2027. On the Course's today, ${longDate(TODAY)}, your broker may be on either rule.`, alt: 'Timeline from April 2026 to October 2027: SEC approval, the effective date, today, and the end of the phase-in, with the phase-in period bracketed.', start: '2026-04-01', end: '2027-11-15', events: [{ date: '2026-04-14', label: 'SEC approves (2026)' }, { date: '2026-06-04', label: 'Effective', tone: 'accent' }, { date: '2027-10-20', label: 'Phase-in ends (2027)', tone: 'ink' }, { date: TODAY, label: 'Course today', tone: 'warn' }], spans: [{ from: '2026-06-04', to: '2027-10-20', label: 'Old or new rule, depending on the broker' }] }
 ```
 
 
@@ -112,6 +124,10 @@ A day trade is opening and closing the same position on the same day in a margin
 { caption: 'Under the new rule an intraday deficit is a debt to be met promptly, not a strike against a day-trade count. Only a practice of leaving deficits unmet past the fifth business day brings the 90-day freeze.', alt: 'Flowchart: a trade creates an intraday margin deficit; you meet it promptly by deposit or by reducing positions; if you habitually leave deficits unmet past day five, the account is frozen for 90 days against new shorts and borrowing.', steps: [{ label: 'Trade creates a deficit', sub: 'required margin above equity, even briefly' }, { label: 'Meet it promptly', sub: 'deposit, or trades that add cushion', tone: 'accent' }, { label: 'Habitually unmet past day 5', sub: 'small deficits excepted', tone: 'warn' }, { label: '90-day freeze', sub: 'no new shorts or borrowing; closing allowed', tone: 'warn' }], edges: ['', 'if not', ''] }
 ```
 
+```figure timeline
+{ caption: `The new rule's clock for an intraday deficit created on ${short(TODAY)}, counted in business days (Thanksgiving, ${short('2026-11-26')}, does not count). Meet it as promptly as possible. If you habitually leave deficits unmet, one still open at the close of the fifth business day, ${short(d5)}, freezes the account for 90 days against new shorts and borrowing. At the close of the 15th business day, ${short(d15)}, the deficit stops being outstanding.`, alt: `Timeline from ${short(TODAY)} to ${short(d15)}: the deficit arises; the close of business day 5, when a habitual failure brings a 90-day freeze; the close of business day 15, when the deficit is no longer outstanding.`, start: TODAY, end: d15, events: [{ date: TODAY, label: 'Trade creates a deficit', tone: 'warn' }, { date: d5, label: 'Day 5 close: habitual? 90-day freeze', tone: 'loss' }, { date: d15, label: 'Day 15 close: no longer outstanding', tone: 'muted' }], spans: [{ from: TODAY, to: d5, label: 'Meet it promptly' }] }
+```
+
 
 Two consequences matter for option traders:
 
@@ -119,6 +135,10 @@ Two consequences matter for option traders:
 2. **Under the new rule, there is no count, but there is a cost to running a deficit.** If during the day your positions require more margin than your equity covers, even briefly, you must make it good. Brokers will likely block orders that would create a deficit, so in practice the order ticket enforces it.
 
 Cash accounts were never subject to the pattern-day-trader rule, and they are not subject to the intraday margin rule. They are limited instead by settlement: you can trade only with settled funds, and option sale proceeds settle the next business day.
+
+```figure flow
+{ caption: 'One same-day round trip, buying an ACME call at 10:00 and selling it at 14:00, under the three regimes you may meet. Old rule: in a margin account under $25,000 it is your fourth day trade in five business days, and you are flagged a pattern day trader. New rule: nothing is counted; only an intraday deficit must be made good. Cash account: neither rule applies, but you may trade only with settled funds.', alt: 'Flowchart: a day trade in an ACME call leads to three cases: under the old rule, the fourth in five days flags a pattern day trader below $25,000; under the new rule, no count, only intraday deficits must be met; in a cash account, only settled funds may be used.', steps: [{ label: 'Day trade', sub: 'buy an ACME call at 10:00, sell at 14:00' }], branches: [{ label: 'Old rule, margin under $25,000', sub: '4th in 5 business days: pattern day trader, day trading blocked', tone: 'loss' }, { label: 'New rule (from June 4, 2026)', sub: 'no count; meet any intraday deficit promptly', tone: 'accent' }, { label: 'Cash account', sub: 'neither rule; settled funds only', tone: 'muted' }] }
+```
 
 :::key
 Option buying power is one dollar per dollar of excess equity, because short-dated options cannot be bought on margin; selling options uses buying power equal to their requirement less the premium. Losses on naked positions cut equity while raising the requirement, which produces maintenance calls the broker can enforce by liquidating. The pattern-day-trader rule ($25,000, four day trades in five days) was replaced in 2026 by intraday margin standards, effective June 4, 2026, with brokers allowed to phase in until October 20, 2027.

@@ -32,6 +32,10 @@ const cal = [
   { kind: 'call', qty: 1, strike: 100, premium: bs.price({ S: 100, K: 100, T: 126 / 365, r: RATE, q: ACME.q, sigma: 0.30, type: 'call' }), dte: 126, iv: 0.30 },
 ];
 const calG = payoff.positionGreeks(cal, 100, 0, env);
+const sc = (legs, n) => legs.map((l) => ({ ...l, qty: l.qty * n }));
+const ic2 = sc(ic, 2), if6 = sc(ifly, 6);
+const at = (l, x) => payoff.pnlAtExpiry(l, x);
+const ext = (l) => payoff.extremes(l), bes = (l) => payoff.breakevens(l);
 const strangleMar = bs.price({ S: 100, K: 95, T: 35 / 365, r: RATE, q: ACME.q, sigma: 0.26, type: 'put' }) + bs.price({ S: 100, K: 105, T: 35 / 365, r: RATE, q: ACME.q, sigma: 0.26, type: 'call' });
 const strJun = bs.price({ S: 100, K: 100, T: 126 / 365, r: RATE, q: ACME.q, sigma: 0.30, type: 'call' }) + bs.price({ S: 100, K: 100, T: 126 / 365, r: RATE, q: ACME.q, sigma: 0.30, type: 'put' });
 const strJunTheta = payoff.positionGreeks([
@@ -117,6 +121,18 @@ steps:
 wrap: >-
   Each decision started from volatility, not direction. Before earnings, implied volatility priced a bigger move than ACME usually makes, so the trade was to sell it, with a structure whose worst case fit the risk rule. After the announcement the edge was gone and only gamma risk remained, so the trade was to close. A month later, cheap near-term volatility and richer event volatility further out called for the one structure that is short gamma and long vega: the calendar.
 ```
+
+The first decision in pictures: each panel is one of the four answers, sized as in the question, as profit or loss at the January 15 expiration, with the $1,000 risk rule and ACME's past moves (4% on average, 9% at most) in mind.
+
+```figure payoffs
+{ caption: `The four answers to the first decision, from $85 to $115 at January 15 expiration. The first line under each title is the premium paid or collected; the second is the worst case and the range where it profits. Only the two panels on the right sell the rich event volatility with a worst case inside the $1,000 rule; of those, the condors profit across ACME's usual 4% move and the butterflies do not.`, alt: 'Four small payoff charts: one long January 100 straddle, two short straddles, two 90/95/105/110 iron condors, and six 95/100/105 iron butterflies.', cols: 2, panels: [
+  { title: 'Buy one 100 straddle', tone: 'accent', legs: ls, range: [85, 115], notes: [`Pay ${usd(strad * 100, 0)}`, `Profits only beyond ${usd(bes(ls)[0])} / ${usd(bes(ls)[1])}`], openTop: true },
+  { title: 'Two iron condors', tone: 's4', legs: ic2, range: [85, 115], notes: [`Collect ${usd(2 * icCredit, 0)}; worst ${signedUsd(ext(ic2).maxLoss, 0)}`, `Profits from ${usd(ics.breakevens[0])} to ${usd(ics.breakevens[1])}`] },
+  { title: 'Sell two 100 straddles', tone: 'put', legs: ss, range: [85, 115], notes: [`Collect ${usd(strad * 200, 0)}; no floor`, `At $109: ${signedUsd(at(ss, 109), 0)}; at $115: ${signedUsd(at(ss, 115), 0)}`] },
+  { title: 'Six iron butterflies', tone: 'call', legs: if6, range: [85, 115], notes: [`Collect ${usd(-6 * payoff.netPremium(ifly), 0)}; worst ${signedUsd(ext(if6).maxLoss, 0)}`, `Profits from ${usd(ifs.breakevens[0])} to ${usd(ifs.breakevens[1])}`] }] }
+```
+
+The builder holds one of the condors from the best answer; set ACME to $103.50 and two days passed to see the second decision.
 
 ```tool position-builder
 { title: 'January 90/95/105/110 iron condor before earnings', legs: ic, range: [85, 115] }

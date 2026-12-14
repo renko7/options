@@ -42,6 +42,9 @@ const putAt = (S) => bs.price({ S, K: 90, T: 57 / 365, r: RATE, q: ACME.q, sigma
 const marginAt = (S) => { const v = putAt(S); return Math.max((v + 0.20 * S - Math.max(0, S - 90)) * 100, (v + 0.10 * 90) * 100); };
 const lossAt = (S) => (putAt(S) - putPrem) * 100;
 const crossS = Array.from({ length: 351 }, (_, i) => 100 - i * 0.1).find((S) => lossAt(S) >= margin);
+const openN = 10;
+const stressMoves = [[0.10, s10], [0.20, s20], [0.30, s30], [0.50, s50]];
+const allowedBy = (s) => Math.max(0, Math.floor(stressBudget / s));
 ```
 
 Most accounts that blow up do not blow up because the trader picked the wrong direction. They blow up because one trade, or several trades that turned out to be the same trade, was too big. [[Position sizing]] is the part of the [[trading plan]] that decides whether being wrong is an inconvenience or a disaster, and it is the part you control completely.
@@ -85,7 +88,7 @@ Two refinements matter as soon as you hold more than one position.
 **Correlation.** Five bullish put spreads on five technology stocks are not five independent trades. In a sell-off they lose together. Count positions that depend on the same move as one position when you check the limits.
 
 ```figure stack
-{ caption: `Five put spreads on one sector, each within the ${pct(corrPct, 0)} limit, add up to a single ${pct(corrN * corrPct, 0)} bet when the sector sells off.`, alt: `Two bars: one spread risking ${pct(corrPct, 0)}, and ${corrN} spreads on the same sector stacking up to ${pct(corrN * corrPct, 0)}.`, fmt: 'pct', labelWidth: 150, bars: [{ label: 'One spread', parts: [{ label: '', value: corrPct, tone: 'accent' }], total: '' }, { label: 'Five, one sector', parts: Array.from({ length: corrN }, () => ({ label: '', value: corrPct, tone: 'warn' })) }] }
+{ caption: `Each block is one position's max loss as a share of the account, ${pct(corrPct, 0)} each. Top: one put spread, inside the limit. Middle: five put spreads on five technology stocks, each inside the limit, which lose together in a sector sell-off and so are one ${pct(corrN * corrPct, 0)} bet. Bottom: ${int(openN)} open positions at ${pct(corrPct, 0)} each put ${pct(openN * corrPct, 0)} of the account at risk at once, which is what a total-open-risk limit caps.`, alt: `Three bars: one spread risking ${pct(corrPct, 0)}; ${corrN} spreads on the same sector stacking up to ${pct(corrN * corrPct, 0)}; ${openN} open positions stacking up to ${pct(openN * corrPct, 0)}.`, fmt: 'pct', labelWidth: 150, bars: [{ label: 'One spread', parts: [{ label: '', value: corrPct, tone: 'accent' }] }, { label: 'Five, one sector', parts: Array.from({ length: corrN }, () => ({ label: '', value: corrPct, tone: 'warn' })) }, { label: `${int(openN)} open positions`, parts: Array.from({ length: openN }, () => ({ label: '', value: corrPct, tone: 'muted' })) }] }
 ```
 
 
@@ -96,6 +99,10 @@ A [[naked|naked option]] short put or a short [[strangle]] has [[undefined risk]
 :::rule Margin on a short equity option (as of 2026)
 Under FINRA Rule 4210 and the exchanges' rules, the minimum initial and maintenance margin for an uncovered equity option in a [[margin account]] is the option's current market value (at entry, the premium received) plus 20% of the underlying's value, minus any amount by which the option is out of the money, but not less than the option's value plus 10% of the underlying's value (for a call) or 10% of the strike (for a put). Brokers may require more. Details are in [Accounts and orders](#core-08).
 :::
+
+```figure stack
+{ caption: `The rule's two tests, per share, for the January 90 put in the example below. Top: the premium (${usd(putPrem)}) plus 20% of ACME's $100 less the $10 the put is out of the money. Bottom: the floor, the premium plus 10% of the $90 strike. The larger, ${usd(marginA / 100)} a share or ${usd(margin)} per put, is the requirement.`, alt: `Two stacked bars per share: premium plus 20 percent of the underlying minus the out-of-the-money amount, ${usd(marginA / 100)}; premium plus 10 percent of the strike, ${usd(marginB / 100)}.`, labelWidth: 170, bars: [{ label: '20% test (applies)', parts: [{ label: 'Premium', value: putPrem, tone: 'put' }, { label: '20% × $100 − $10 OTM', value: 0.20 * 100 - otm, tone: 'accent' }], total: usd(marginA / 100) }, { label: '10% floor', parts: [{ label: 'Premium', value: putPrem, tone: 'put' }, { label: '10% × $90', value: 0.10 * 90, tone: 'muted' }], total: usd(marginB / 100) }] }
+```
 
 :::example Margin versus stress loss on a naked ACME put
 You sell one January 90 put at the bid, {{ usd(putPrem) }}. ACME is at $100, so the put is $10 out of the money.
@@ -126,7 +133,7 @@ A −30% gap costs {{ usd(s30) }}, more than the {{ usd(margin) }} margin. The m
 The gap between {{ int(nByMargin) }} and {{ int(nByStress) }} is the whole story of how short-premium accounts fail. Margin also gets worse exactly when you can least afford it: at $70, with the put's implied volatility up, the requirement on that one put rises to about {{ usd(marginNew70) }}, so the trader sized by margin gets a margin call in the middle of the crash and is forced to buy back at the worst prices.
 
 ```figure line
-{ withTool: true, caption: `One January 90 put the day after a gap. The loss passes the ${usd(margin, 0)} posted at entry once ACME is below about ${usd(crossS, 0)}; at $70 it is ${usd(s30, 0)}, and the requirement has climbed to ${usd(marginNew70, 0)}, so the margin call arrives in the middle of the fall.`, alt: 'Lines against the ACME price after a gap, from $100 down to $65: the margin posted at entry as a flat line, the current margin requirement rising, and the loss on the put rising past the entry margin.', x: { min: 100, max: 65, fmt: 'strike', label: 'ACME the day after a gap (implied vol up one point per 1% of gap)' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Margin posted at entry', tone: 'muted', dash: true, points: [[100, margin], [65, margin]] }, { name: 'Margin required now', tone: 'accent', points: gapGrid.map((S) => [S, marginAt(S)]) }, { name: 'Loss on the put', tone: 'loss', points: gapGrid.map((S) => [S, lossAt(S)]) }], dots: [{ x: crossS, y: margin, label: 'Loss passes entry margin', tone: 'ink', below: false, anchor: 'end' }, { x: 70, y: s30, label: `At $70: ${usd(s30, 0)}`, tone: 'loss', below: false, anchor: 'end' }] }
+{ withTool: true, caption: `One short January 90 put the day after a gap, with implied volatility up one point per 1% of gap. Red is the loss on the put, teal the margin the broker requires at that price, dashed grey the ${usd(margin, 0)} posted at entry. The dots are the example's table: ${usd(s10, 0)} at $90, ${usd(s20, 0)} at $80, ${usd(s30, 0)} at $70. The loss passes the entry margin once ACME is below about ${usd(crossS, 0)}, and at $70 the requirement has climbed to ${usd(marginNew70, 0)}, so the margin call arrives in the middle of the fall.`, alt: 'Lines against the ACME price after a gap, from $100 down to $65: the margin posted at entry as a flat line, the current margin requirement rising, and the loss on the put rising past the entry margin.', x: { min: 100, max: 65, fmt: 'strike', label: 'ACME the day after a gap (implied vol up one point per 1% of gap)' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Margin posted at entry', tone: 'muted', dash: true, points: [[100, margin], [65, margin]] }, { name: 'Margin required now', tone: 'accent', points: gapGrid.map((S) => [S, marginAt(S)]) }, { name: 'Loss on the put', tone: 'loss', points: gapGrid.map((S) => [S, lossAt(S)]) }], dots: [{ x: 90, y: s10, label: `−10%: ${usd(s10, 0)}`, tone: 'loss', below: true, anchor: 'start' }, { x: 80, y: s20, label: `−20%: ${usd(s20, 0)}`, tone: 'loss', below: true, anchor: 'start' }, { x: 70, y: s30, label: `−30%: loss ${usd(s30, 0)}`, tone: 'loss', below: false, anchor: 'end' }, { x: 70, y: marginNew70, label: `Margin required ${usd(marginNew70, 0)}`, tone: 'accent', below: false, anchor: 'end' }] }
 ```
 
 
@@ -145,6 +152,12 @@ The stress move should be a move the underlying can actually make, not one you t
 - **Upside** matters for short calls. A takeover can add 30% to 50% overnight.
 
 Then apply the same percentage rule you use for defined-risk trades, usually with a somewhat higher limit, since the stress move is rarer than an ordinary max loss: 3% to 5% of the account per position is a common range. If the answer is "less than one contract", the honest conclusion is that the account is too small for that naked position, and a spread with a defined max loss is the trade that fits. [Neutral and volatility strategies](#core-11) builds those spreads.
+
+The choice of stress move decides the answer. With the example's {{ usd(stressBudget, 0) }} limit, a −10% stress allows {{ int(allowedBy(s10)) }} January 90 puts, −30% allows {{ int(allowedBy(s30)) }}, and −50% allows {{ int(allowedBy(s50)) }}.
+
+```figure compare
+{ caption: `How many short January 90 puts a ${usd(stressBudget, 0)} stress limit (${pct(stressLimitPct, 0)} of ${usd(account, 0)}) allows, for each stress move from the example's table. Each label gives the move and the loss on one put in it; the bar is the stress limit divided by that loss, rounded down. A −10% test allows ${int(allowedBy(s10))}; the −50% test a single stock can deliver allows ${int(allowedBy(s50))}, which says the account is too small for this naked put.`, alt: `Grouped bars for stress moves of minus 10, 20, 30 and 50 percent: the loss per put rises and the number of puts allowed falls to ${int(allowedBy(s50))}.`, fmt: 'num0', axisFmt: 'num0', series: [{ name: 'Puts allowed', tone: 'accent' }], groups: stressMoves.map(([g, s]) => ({ label: `−${pct(g, 0)}: ${usd(s, 0)} a put`, values: [allowedBy(s)] })) }
+```
 
 :::warning Portfolio margin makes this more important, not less
 [[Portfolio margin]] sets requirements from a stress test of the whole account, and for hedged books it can be far lower than [[Reg T margin]]. Lower margin means more contracts are possible, so the gap between what you can trade and what you should trade gets wider. The stress-loss limit has to come from you.
