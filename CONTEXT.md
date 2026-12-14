@@ -67,7 +67,7 @@ An interactive calculator or visualizer built into the Course (for example the p
 _Avoid_: Widget, calculator, simulator (as a general term)
 
 **Figure**:
-A static diagram placed after the paragraph whose idea it shows: a mechanism, a number, a comparison, or a relationship such as who owes what to whom. Any numbers in it come from the same computations as the text, and it always carries a caption and alt text. A Figure is read; a Tool is used.
+A static diagram placed after the paragraph whose idea it shows: a mechanism, a number, a comparison, or a relationship such as who owes what to whom. It explains its point on its own: parties named, amounts on every arrow, outcomes labelled. Any numbers in it come from the same computations as the text, and it always carries a caption and alt text. A Figure is read; a Tool is used.
 _Avoid_: Image, picture, chart (as a general term), illustration
 
 **Quiz**:

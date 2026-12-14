@@ -19,6 +19,9 @@ const shortCall = [{ kind: 'call', qty: -1, strike: 105, premium: callPrem }];
 const g = (a, b, st = 0.5) => Array.from({ length: Math.round((b - a) / st) + 1 }, (_, i) => a + i * st);
 const sharesLegs = [{ kind: 'stock', qty: 100, price: 100 }];
 const shortLegs = [{ kind: 'stock', qty: -100, price: 100 }];
+const hiS = 130, loS = 70;
+const callGain = (hiS - 105) * 100, putGain = (95 - loS) * 100;
+const shortPut = [{ kind: 'put', qty: -1, strike: 95, premium: putPrem }];
 ```
 
 When you buy 100 shares of ACME at $100, you have committed $10,000 and you own the stock. Every dollar it moves is a dollar per share to you, in either direction, for as long as you hold it.
@@ -89,6 +92,22 @@ Options are contracts between two parties. For every buyer there is a seller.
 
 When the holder of a call uses it, which is called [[exercise]], a call writer somewhere must sell 100 shares at the strike, even if the stock is far higher. When a put holder exercises, a put writer must buy 100 shares at the strike, even if the stock has collapsed. The writer who is picked to fulfil an exercise receives an [[assignment]].
 
+```figure exchange
+{ caption: `Both sides of the same two contracts, from the trade to exercise. The holder pays the premium and gets the right; the writer collects it and takes on the obligation. If ACME ends far from the strike, the writer must still deliver at the strike: selling shares worth ${usd(hiS * 100, 0)} for ${usd(10500, 0)} on the call, or paying ${usd(9500, 0)} for shares worth ${usd(loS * 100, 0)} on the put. The premium the writer kept covers only a small part of that ${usd(2500, 0)} gap.`, alt: `Exchange diagram with a call row and a put row. At the trade, the holder pays the writer the premium. On exercise of the call with ACME at ${usd(hiS, 0)}, the holder pays $10,500 and the writer delivers 100 shares worth ${usd(hiS * 100, 0)}. On exercise of the put with ACME at ${usd(loS, 0)}, the holder delivers 100 shares worth ${usd(loS * 100, 0)} and the writer pays $9,500.`, left: 'Holder', right: 'Writer', leftSub: ['long', 'owns the right'], rightSub: ['short', 'owes the obligation'], rows: [
+  { label: 'Call', tone: 'call', stages: [
+    { title: 'Call: the trade', flows: [{ dir: 'right', label: `premium ${usd(callPrem * 100, 0)}`, kind: 'cash' }], foot: ['Holder: right to buy 100 at $105', 'Writer: must sell 100 at $105 if assigned'] } ] },
+  { label: '', stages: [
+    { title: `Call: exercise, with ACME at ${usd(hiS, 0)}`, flows: [{ dir: 'right', label: '$10,500 (the strike)', kind: 'cash' }, { dir: 'left', label: `100 shares (worth ${usd(hiS * 100, 0)})`, kind: 'shares' }], foot: [`Holder: ${signedUsd(callGain - callPrem * 100, 0)} after the premium`, `Writer: ${signedUsd(-(callGain - callPrem * 100), 0)} after the premium`], footTone: 'loss' } ] },
+  { label: 'Put', tone: 'put', stages: [
+    { title: 'Put: the trade', flows: [{ dir: 'right', label: `premium ${usd(putPrem * 100, 0)}`, kind: 'cash' }], foot: ['Holder: right to sell 100 at $95', 'Writer: must buy 100 at $95 if assigned'] } ] },
+  { label: '', stages: [
+    { title: `Put: exercise, with ACME at ${usd(loS, 0)}`, flows: [{ dir: 'right', label: `100 shares (worth ${usd(loS * 100, 0)})`, kind: 'shares' }, { dir: 'left', label: '$9,500 (the strike)', kind: 'cash' }], foot: [`Holder: ${signedUsd(putGain - putPrem * 100, 0)} after the premium`, `Writer: ${signedUsd(-(putGain - putPrem * 100), 0)} after the premium`], footTone: 'loss' } ] } ], repeatTitles: true, boxWidth: 118 }
+```
+
+```figure flow
+{ caption: 'How a writer gets picked. You never choose who fills your exercise: the OCC assigns it at random to a brokerage firm with short positions in that series, and the firm passes it to one of its customers who wrote it, by a random or first-in, first-out method. That writer gets the assignment notice, usually the next morning.', alt: 'Flowchart: the holder submits exercise; the OCC assigns it at random to a clearing firm with writers of that series; the firm allocates it to one of its writers; that writer is assigned and must deliver.', steps: [{ label: 'Holder exercises', sub: 'tells their broker' }, { label: 'OCC receives it', sub: 'from the broker' }, { label: 'OCC picks a firm', sub: 'at random, among firms short the series' }, { label: 'Firm picks a writer', sub: 'random or first-in, first-out' }, { label: 'That writer is assigned', sub: 'must deliver at the strike', tone: 'loss' }], perRow: 5 }
+```
+
 So the four basic positions are:
 
 | Position | You paid or received | You have | You want ACME to |
@@ -97,6 +116,14 @@ So the four basic positions are:
 | Short call | received premium | the obligation to sell at the strike if assigned | stay below the strike |
 | Long put | paid premium | the right to sell at the strike | fall well below the strike |
 | Short put | received premium | the obligation to buy at the strike if assigned | stay above the strike |
+
+```figure payoffs
+{ caption: `The four basic positions as pictures, using the two options in this Lesson (profit or loss at expiration, ACME from $80 to $130). The two calls are the same contract seen from opposite sides, and so are the two puts: whatever one side gains, the other loses. Holders' losses stop at the premium; writers' gains stop at the premium.`, alt: 'Four small payoff charts: long call (flat loss then rising), long put (rising as the stock falls, flat loss above the strike), short call (flat gain then falling), short put (flat gain above the strike, falling below).', cols: 2, panels: [
+  { title: 'Long call: the holder', tone: 'call', legs: callLegs, range: [80, 130], notes: [`Paid ${usd(callPrem * 100, 0)} for the right to buy at $105`, `Worst: ${signedUsd(-callPrem * 100, 0)}. Best: no limit`], openTop: true },
+  { title: 'Long put: the holder', tone: 'put', legs: putLegs, range: [80, 130], notes: [`Paid ${usd(putPrem * 100, 0)} for the right to sell at $95`, `Worst: ${signedUsd(-putPrem * 100, 0)}. Best: ${signedUsd(payoff.extremes(putLegs).maxProfit, 0)} if ACME goes to $0`] },
+  { title: 'Short call: the writer', tone: 'call', legs: shortCall, range: [80, 130], notes: [`Received ${usd(callPrem * 100, 0)}; must sell at $105 if assigned`, `Best: ${signedUsd(callPrem * 100, 0)}. Worst: no limit`], openBottom: true },
+  { title: 'Short put: the writer', tone: 'put', legs: shortPut, range: [80, 130], notes: [`Received ${usd(putPrem * 100, 0)}; must buy at $95 if assigned`, `Best: ${signedUsd(putPrem * 100, 0)}. Worst: ${signedUsd(payoff.extremes(shortPut).maxLoss, 0)} if ACME goes to $0`] } ] }
+```
 
 The holder's risk is limited to the premium. The writer's reward is limited to the premium, and their risk can be large; for a short call, it has no upper limit, because there is no limit to how high a stock can go. [Payoffs at expiration](#core-03) works through all four in detail.
 

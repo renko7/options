@@ -162,6 +162,17 @@ A ` ```tool <name> ` block holds a JavaScript object literal (evaluated with the
 
 A Figure is a static diagram placed right after the paragraph whose idea it shows (see `Figure` in CONTEXT.md). Add one after each paragraph that explains a mechanism, a number, a comparison or a relationship (who owes what to whom, what happens when an event occurs), typically 5 to 8 per Lesson; transitional paragraphs, lists that restate a table, and Quiz text get none. Every Figure must say something its paragraph cannot say as quickly in words. `content/core/03-payoffs` is the reference Module.
 
+**Where Figures are required** (no one should have to ask for these):
+
+- every relationship between parties (who pays, who owns a right, who owes an obligation, who gets assigned): an `exchange` Figure with each party's role written in its box (`leftSub`, `rightSub`) and the outcome worked out underneath (`foot`);
+- every Worked Example: its outcomes marked as labelled dots on the chart (prices, P&L, break-evens, worst cases);
+- every comparison of an option position with the stock alternative (long call vs buying shares, long put vs selling short, covered call vs shares…): both lines on one chart, labelled points where they differ, and a range tight enough that the smaller line is not squashed flat;
+- every table of positions or alternatives: `payoffs` small multiples or a `compare` chart;
+- every process or sequence (exercise, assignment, settlement, order routing, rolling): a `flow` with a `sub` line on each step, or an `exchange`;
+- every rule with dates or deadlines: a `timeline`.
+
+**The detail standard.** A Figure must explain its point on its own, without the paragraph: name every party, put the amount on every arrow, label every number the paragraph uses, and state the result (who gains or loses how much). Its caption says, in plain words, what each line or box is ("Blue is your profit or loss on one December 105 call; dashed black is 100 shares"), then the point with the key numbers. Prefer one detailed Figure over two thin ones. Labels must not sit on lines; set `below`/`anchor` on dots and check a screenshot.
+
 A ` ```figure <kind> ` block holds a JavaScript object literal evaluated in the `calc` scope, like a Tool block. Every Figure needs:
 
 - `caption`: one or two sentences that state what the picture shows, with its key numbers (use a template literal: `` caption: `Below $80 the call stops losing ${usd(cost)}.` ``);
@@ -178,7 +189,8 @@ The build refuses a Figure without either, and a Figure placed directly before a
 | `timeline` | dates and events | `start`, `end` (ISO dates), `events: [{date, label, tone}]`, `spans: [{from, to, label}]` |
 | `flow` | a process or a chain of cause and effect | `steps: [{label, sub, tone}]`, `perRow`, `edges` (labels between steps) |
 | `compare` | a few alternatives side by side (signed values allowed) | `series: [{name, tone}]`, `groups: [{label, values: […]}]`, `fmt`, `axisFmt` |
-| `exchange` | who gives what to whom: two parties and the cash, shares or options that pass between them, stage by stage | `left`, `right` (party names), `rows: [{label, tone, stages: [{title, flows: [{dir: 'right'\|'left', label, kind: 'cash'\|'shares'\|'option'\|'other'}], note}]}]` (up to 2 stages per row; keep flow labels under about 18 characters) |
+| `exchange` | who gives what to whom: two parties and the cash, shares or options that pass between them, stage by stage | `left`, `right` (party names), `leftSub`, `rightSub` (lines written in each party's box, e.g. `['long', 'owns the right']`), `rows: [{label, tone, stages: [{title, flows: [{dir: 'right'\|'left', label, kind: 'cash'\|'shares'\|'option'\|'other'}], foot: [lines], footTone}]}]`, `repeatTitles`, `boxWidth`. Use one stage per row when flow labels are long; `foot` lines state each side's result |
+| `payoffs` | small multiples: several positions side by side, each with its own mini payoff and key facts | `panels: [{title, tone, legs, range, notes: [lines], openTop, openBottom}]`, `cols` (default 2); extremes are labelled automatically, with "at $X" when read at the edge of the range |
 
 The build warns when a series spans under 6% of a chart's y-axis next to a larger one (it reads as flat, often as zero): narrow the range, label its level with a dot, or chart it separately. If flatness is the point (a hedged P&L, an at-the-money delta), set `flat: true` on that series.
 

@@ -6,7 +6,7 @@ import * as lib from '../src/lib/index.js';
 
 const { payoff, usd, num, pct, int, signedUsd } = lib;
 
-export const FIGURE_KINDS = ['payoff', 'ladder', 'stack', 'timeline', 'line', 'flow', 'compare', 'exchange'];
+export const FIGURE_KINDS = ['payoff', 'ladder', 'stack', 'timeline', 'line', 'flow', 'compare', 'exchange', 'payoffs'];
 
 const W = 640;
 let uid = 0;
@@ -422,16 +422,19 @@ KINDS.exchange = function exchange(c) {
   const nStages = Math.max(...rowsCfg.map((r) => r.stages.length));
   const labelW = rowsCfg.some((r) => r.label) ? 56 : 0;
   const stageW = (W - labelW) / nStages;
-  const boxW = Math.min(76, stageW * 0.25), boxPad = 6;
+  const boxW = c.boxWidth ?? Math.min(c.leftSub || c.rightSub ? 96 : 76, stageW * 0.3), boxPad = 6;
   const mk = `ex${++uid}`;
   let out = '<defs>' + Object.values(KIND_TONE).map((t) => `<marker id="${mk}${t}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="fi-${t}"/></marker>`).join('') + '</defs>';
   let y = 0;
   const usedKinds = new Set();
+  const lines = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
   rowsCfg.forEach((r, ri) => {
     const nFlows = Math.max(...r.stages.map((st) => st.flows.length), 1);
     const titleH = r.stages.some((st) => st.title) && (ri === 0 || c.repeatTitles) ? 22 : 4;
     const flowH = 34;
-    const bodyH = Math.max(46, nFlows * flowH + 14);
+    const maxSub = Math.max(0, ...r.stages.flatMap((st) => [lines(st.leftSub ?? c.leftSub).length, lines(st.rightSub ?? c.rightSub).length]));
+    const bodyH = Math.max(46, nFlows * flowH + 14, 30 + maxSub * 14);
+    const maxFoot = Math.max(0, ...r.stages.map((st) => lines(st.foot).length));
     const top = y + titleH;
     if (r.label) out += text(4, top + bodyH / 2 + 5, r.label, `rlab pt-${tone(r.tone || 'ink')}`, 'start');
     r.stages.forEach((st, si) => {
@@ -440,8 +443,15 @@ KINDS.exchange = function exchange(c) {
       const lx = x0, rx = x1 - boxW;
       out += `<rect x="${r2(lx)}" y="${r2(top)}" width="${r2(boxW)}" height="${r2(bodyH)}" rx="6" class="box box-ink"/>`;
       out += `<rect x="${r2(rx)}" y="${r2(top)}" width="${r2(boxW)}" height="${r2(bodyH)}" rx="6" class="box box-ink"/>`;
-      out += text(lx + boxW / 2, top + bodyH / 2 + 4, st.left || c.left, 'bx', 'middle');
-      out += text(rx + boxW / 2, top + bodyH / 2 + 4, st.right || c.right, 'bx', 'middle');
+      const party = (x, name, subs) => {
+        const n = subs.length;
+        let ty = top + bodyH / 2 + 4 - n * 7;
+        out += text(x + boxW / 2, ty, name, 'bx', 'middle');
+        subs.forEach((sline) => { ty += 14; out += text(x + boxW / 2, ty, sline, 'bs', 'middle'); });
+      };
+      party(lx, st.left || c.left, lines(st.leftSub ?? c.leftSub));
+      party(rx, st.right || c.right, lines(st.rightSub ?? c.rightSub));
+      lines(st.foot).forEach((fl, fi) => { out += text((x0 + x1) / 2, top + bodyH + 18 + fi * 15, fl, fi === lines(st.foot).length - 1 && st.footTone ? `fn pt-${st.footTone}` : 'fn', 'middle'); });
       const fy0 = top + (bodyH - (st.flows.length - 1) * flowH) / 2 + 6;
       st.flows.forEach((f, fi) => {
         const t = KIND_TONE[f.kind] || 'muted';
@@ -458,12 +468,72 @@ KINDS.exchange = function exchange(c) {
       const xd = labelW + si * stageW;
       out += `<line x1="${r2(xd)}" x2="${r2(xd)}" y1="${r2(top - 4)}" y2="${r2(top + bodyH + 4)}" class="mark"/>`;
     }
-    y = top + bodyH + 14;
+    y = top + bodyH + 14 + (maxFoot ? maxFoot * 15 + 8 : 0);
   });
   const names = { cash: 'Cash', shares: 'Shares', option: 'The option', other: 'Other' };
   const items = [...usedKinds].map((k) => ({ label: names[k] || k, tone: KIND_TONE[k] || 'muted' }));
   if (items.length > 1) { out += legend(items, y + 10, labelW + 6); y += 24; }
   return { body: out, height: y + 2 };
+};
+
+// Payoffs: small multiples of positions, each with its own mini payoff and key facts.
+// cfg: { panels: [{ title, tone, legs, range, notes: [lines], underlying }], cols }
+KINDS.payoffs = function payoffs(c) {
+  const cols = c.cols ?? 2;
+  const gap = 18, pw = (W - gap * (cols - 1)) / cols;
+  const noteN = Math.max(0, ...c.panels.map((p) => (p.notes || []).length));
+  const chartH = 104, headH = 22 + noteN * 15 + 6, ph = headH + chartH + 24;
+  let out = '';
+  c.panels.forEach((p, i) => {
+    const id = `pm${++uid}`;
+    const ox = (i % cols) * (pw + gap), oy = Math.floor(i / cols) * (ph + gap);
+    const t = tone(p.tone || 'accent');
+    out += `<rect x="${r2(ox)}" y="${r2(oy)}" width="${r2(pw)}" height="${r2(ph)}" rx="8" class="panel"/>`;
+    out += text(ox + 12, oy + 20, p.title, `ptitle pt-${t}`);
+    (p.notes || []).forEach((n, k) => { out += text(ox + 12, oy + 38 + k * 15, n, 'pnote'); });
+    const cx0 = ox + 12, cx1 = ox + pw - 12, cy0 = oy + headH, cy1 = oy + headH + chartH;
+    const [lo, hi] = p.range;
+    const n = 120, xsv = Array.from({ length: n + 1 }, (_, k) => lo + (hi - lo) * k / n);
+    const ysv = xsv.map((x) => payoff.pnlAtExpiry(p.legs, x));
+    const ext = Math.max(...ysv.map(Math.abs)) * 1.3 || 1;
+    const X = (v) => cx0 + (v - lo) / (hi - lo) * (cx1 - cx0);
+    const Y = (v) => (cy0 + cy1) / 2 - v / ext * (chartH / 2);
+    const d = xsv.map((x, k) => `${k ? 'L' : 'M'}${r2(X(x))},${r2(Y(ysv[k]))}`).join('');
+    const area = `M${r2(X(lo))},${r2(Y(0))}` + d.replace(/^M/, 'L') + `L${r2(X(hi))},${r2(Y(0))}Z`;
+    out += `<defs><clipPath id="${id}g"><rect x="${r2(cx0)}" y="${r2(cy0)}" width="${r2(cx1 - cx0)}" height="${r2(Y(0) - cy0)}"/></clipPath><clipPath id="${id}l"><rect x="${r2(cx0)}" y="${r2(Y(0))}" width="${r2(cx1 - cx0)}" height="${r2(cy1 - Y(0))}"/></clipPath></defs>`;
+    out += `<path d="${area}" class="wash-gain" clip-path="url(#${id}g)"/><path d="${area}" class="wash-loss" clip-path="url(#${id}l)"/>`;
+    out += `<line x1="${r2(cx0)}" x2="${r2(cx1)}" y1="${r2(Y(0))}" y2="${r2(Y(0))}" class="zero"/>`;
+    for (const k of [...new Set(p.legs.filter((l) => l.kind !== 'stock').map((l) => l.strike))]) {
+      out += `<line x1="${r2(X(k))}" x2="${r2(X(k))}" y1="${r2(cy0)}" y2="${r2(cy1)}" class="mark"/>`;
+      out += text(X(k), cy1 + 14, `$${num(k, 0)}`, 'tk', 'middle');
+    }
+    out += `<path d="${d}" class="ln st-${t}"/>`;
+    out += text(cx0, cy1 + 14, `$${num(lo, 0)}`, 'tk', 'start');
+    out += text(cx1, cy1 + 14, `$${num(hi, 0)}`, 'tk', 'end');
+    if (p.yLabels !== false) {
+      const label = (k, isMax) => {
+        const v = ysv[k], x = X(xsv[k]), y = Y(v);
+        const flat = (ysv[k - 1] !== undefined && Math.abs(ysv[k - 1] - v) < 1e-9) || (ysv[k + 1] !== undefined && Math.abs(ysv[k + 1] - v) < 1e-9);
+        // label on the outside of the extreme (above a maximum, below a minimum), anchored inward
+        const above = isMax;
+        const anchor = x < (cx0 + cx1) / 2 ? 'start' : 'end';
+        const dx = anchor === 'start' ? 6 : -6;
+        const yy = Math.max(cy0 + 11, Math.min(cy1 - 3, above ? y - 7 : y + 15));
+        const atEdge = (k === 0 || k === ysv.length - 1) && !flat;
+        const where = atEdge ? ` at $${num(xsv[k], 0)}` : '';
+        const extra = where + (isMax ? (p.openTop ? ' and rising' : '') : (p.openBottom ? ' and falling' : ''));
+        out += text(x + dx, yy, `${v >= 0 ? '+' : ''}${usd(v, 0)}${extra}`, 'pval', anchor);
+      };
+      let kMax = 0, kMin = 0;
+      ysv.forEach((v, k) => { if (v > ysv[kMax] + 1e-9) kMax = k; if (v < ysv[kMin] - 1e-9) kMin = k; });
+      // prefer the right-most point of a rising maximum / falling minimum at the edge
+      if (p.openTop) kMax = ysv.length - 1;
+      if (p.openBottom) kMin = ysv.length - 1;
+      label(kMax, true); label(kMin, false);
+    }
+  });
+  const rowsN = Math.ceil(c.panels.length / cols);
+  return { body: out, height: rowsN * ph + (rowsN - 1) * gap + 2 };
 };
 
 /** Render one Figure to HTML. Throws with a readable message on a bad config. */

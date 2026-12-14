@@ -554,3 +554,9 @@ table.chain { border-collapse: collapse; width: 100%; font-family: var(--font-mo
 .math-display { display: block; overflow-x: auto; overflow-y: hidden; max-width: 100%; }
 .prose .katex { display: inline-block; max-width: 100%; overflow-x: auto; overflow-y: hidden; vertical-align: middle; }
 .prose .math-display .katex { display: block; }
+.fig .fn { font-size: 12px; fill: var(--ink-2); }
+.fig .fn.pt-loss, .fig .fn.pt-gain { font-weight: 650; }
+.fig .panel { fill: var(--bg); stroke: var(--line); stroke-width: 1; }
+.fig .ptitle { font-family: var(--font-display); font-weight: 750; font-size: 14px; }
+.fig .pnote { font-size: 12px; fill: var(--ink-2); }
+.fig .pval { font-family: var(--font-mono); font-size: 11.5px; fill: var(--ink); font-weight: 600; }
