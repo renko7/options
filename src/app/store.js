@@ -43,6 +43,21 @@ export async function load(name) {
   }
 }
 
+/**
+ * Read a document and say whether the read succeeded: { ok, data }. ok is false when the account
+ * store is unavailable or the read failed, so callers never save a fresh document over a real one.
+ */
+export async function loadDoc(name) {
+  if (!(await ready)) return { ok: false, data: null };
+  try {
+    const snap = await ref(name).get();
+    return { ok: true, data: snap.exists ? structuredClone(snap.data()) : null };
+  } catch (e) {
+    console.error('load', name, e);
+    return { ok: false, data: null };
+  }
+}
+
 // One write at a time per document, coalescing bursts: the latest body wins.
 const pending = new Map(); // name -> { body, timer, writing }
 /** Save one of the Learner's documents (whole-document write, debounced). */

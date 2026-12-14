@@ -71,7 +71,7 @@ export function slapsForOrder(mission, acct, state, order, res, before) {
       }
     }
     if (qty > 0 && Math.abs(q.delta) < 0.08 && F.daysBetween(state.date, ins.expiry) <= 10 && !hedgesStock(acct, ins)) {
-      out.push(make('lottery-ticket', state.date, `A ${num(Math.abs(q.delta), 2)}-delta option with ${F.daysBetween(state.date, ins.expiry)} days left expires worthless roughly ${Math.round((1 - Math.abs(q.delta)) * 10)} times in 10. You paid ${usd(n * F.MULT * res.price, 0)} for it.`, n * F.MULT * res.price));
+      out.push(make('lottery-ticket', state.date, `${Math.abs(q.delta) < 0.01 ? 'An option with a delta under 0.01' : `A ${num(Math.abs(q.delta), 2)}-delta option`} with ${F.daysBetween(state.date, ins.expiry)} days left ${Math.abs(q.delta) < 0.05 ? 'almost never finishes in the money' : `expires worthless roughly ${Math.round((1 - Math.abs(q.delta)) * 10)} times in 10`}. You paid ${usd(n * F.MULT * res.price, 0)} for it.`, n * F.MULT * res.price));
     }
   }
   return out;

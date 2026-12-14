@@ -102,5 +102,5 @@ export function finish(s, n = 120) {
     riskBreach ? `Your worst case reached ${usd(s.worst, 0)}, over the ${usd(m.riskLimit, 0)} limit.` : `Your worst case stayed within ${usd(m.riskLimit, 0)} (largest ${usd(s.worst, 0)}).`,
     s.path.spike ? `This afternoon's spike: HBR jumped ${(s.path.spike.size * 100).toFixed(1)}% at ${I.clock(s.path.spike.minute)}.` : 'This afternoon had no spike.',
   ].filter(Boolean);
-  return { score, stars: starsFor(score), pnl, replay, raw, caps, penalty, slaps: s.slaps, riskBreach, worst: s.worst, parts: { execution, risk, objective }, notes };
+  return { score, stars: starsFor(score), pnl, decisionPnl: pnl, ev: mean, replay, raw, caps, penalty, slaps: s.slaps, riskBreach, worst: s.worst, parts: { execution, risk, objective }, notes };
 }

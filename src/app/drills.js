@@ -15,7 +15,8 @@ let record = null;
 let loading = null;
 function loadRecord() {
   if (!loading) {
-    loading = store.load('drills').then((r) => {
+    loading = store.loadDoc('drills').then(({ ok, data: r }) => {
+      readOk = ok;
       const base = DR.emptyRecord();
       record = r && typeof r === 'object' && r.types
         ? { ...base, ...r, sprints: { ...base.sprints, ...(r.sprints || {}) } }
@@ -25,7 +26,9 @@ function loadRecord() {
   }
   return loading;
 }
-const saveRecord = () => store.save('drills', record);
+// only save over the account copy once it was read successfully (or found absent)
+let readOk = false;
+const saveRecord = () => { if (readOk) store.save('drills', record); };
 
 const seed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 const moduleLabel = (id) => { const [track, n] = id.split('-'); return `${track === 'core' ? 'Core' : 'Advanced'} Module ${Number(n)}`; };

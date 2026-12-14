@@ -337,6 +337,10 @@ export function finish(s, n = 120) {
   const mean = results.reduce((a, b) => a + b, 0) / n;
   const sorted = [...results].sort((a, b) => a - b);
   const sd = Math.sqrt(results.reduce((a, b) => a + (b - mean) ** 2, 0) / Math.max(1, n - 1));
+  // the starting book left untouched, on this path and on the Replay paths: what the decisions changed
+  const untouched = F.replayDecisions(m.market, s.startAccount, [], s.seed);
+  const baseMean = s.startAccount && Object.keys(s.startAccount.positions).length
+    ? Array.from({ length: n }, (_, k) => F.replayDecisions(m.market, s.startAccount, [], 50000 + k)).reduce((a, b) => a + b, 0) / n : 0;
   const replay = { n, results, mean, sd, p10: sorted[Math.floor(n * 0.1)], p50: sorted[Math.floor(n * 0.5)], p90: sorted[Math.floor(n * 0.9)], rank: results.filter((x) => x < pnl).length / n };
 
   const fills = s.acct.fills.filter((f) => f.why !== 'preload' && f.ins.type !== 'stock');
@@ -376,6 +380,7 @@ export function finish(s, n = 120) {
   const stars = starsFor(score);
   return {
     score, stars, pnl, replay, raw, caps, penalty, slaps: s.slaps, riskBreach,
+    decisionPnl: pnl - untouched, ev: mean - baseMean,
     parts: { execution, risk, objective: obj.score },
     worst, notes: [
       ...obj.notes,

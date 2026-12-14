@@ -608,3 +608,42 @@ a.mission-card:hover { border-color: var(--accent); }
 .fl-big { font-family: var(--font-display); font-stretch: 80%; font-weight: 800; font-size: 72px; line-height: 1; }
 .fl-notes { font-family: var(--font-body); font-size: 16px; line-height: 1.6; max-width: 80ch; }
 .fl-h2 { font-family: var(--font-display); font-stretch: 88%; font-size: var(--step-2); margin: 24px 0 4px; }
+/* career panel */
+.career { display: grid; grid-template-columns: minmax(200px, 280px) minmax(0, 1fr); gap: 14px; margin-top: 18px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.career-rank { display: flex; flex-direction: column; gap: 6px; }
+.career-rank b { font-family: var(--font-display); font-stretch: 88%; font-size: 1.6rem; line-height: 1.1; }
+.career-stats { display: flex; flex-wrap: wrap; gap: 10px; align-content: flex-start; }
+.career-stats .fl-stat { background: var(--bg); flex: 1 1 140px; }
+@media (max-width: 700px) { .career { grid-template-columns: minmax(0, 1fr); } }
+.mission-grid.launch .mission-card.hot { border-color: var(--accent); border-width: 2px; }
+.fl-stat b.pos, .stat b.pos, td.pos { color: var(--gain); }
+.fl-stat b.neg, .stat b.neg, td.neg, .tool-kind.neg, .fl-breakdown li.neg { color: var(--loss); }
+.fl-greeks { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); margin-top: 10px; }
+.fl-parts { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); margin: 16px 0; }
+.fl-exps { flex-wrap: wrap; }
+.fl-hint { border-left: 3px solid var(--accent); padding-left: 10px; }
+.fl-alarm { background: color-mix(in srgb, var(--loss) 14%, transparent); color: var(--loss); border: 1px solid var(--loss); border-radius: 4px; padding: 8px 10px; font-weight: 700; font-size: 14px; }
+.fl-rowbtns { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.slap-toast { cursor: pointer; }
+.fl-resting { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.fl-ticket .btn.side-buy { color: var(--loss); font-weight: 700; }
+.fl-ticket .btn.side-sell { color: var(--gain); font-weight: 700; }
+.fl-ticket td.num { font-family: var(--font-mono); font-size: 13px; white-space: nowrap; }
+.fl-breakdown { list-style: none; padding: 0; margin: 12px 0 0; font-family: var(--font-mono); font-size: 14px; display: flex; flex-direction: column; gap: 3px; }
+.fl-banner { font-family: var(--font-display); font-stretch: 90%; font-weight: 750; font-size: 1.25rem; padding: 12px 16px; border-radius: var(--radius); margin: 8px 0 16px; }
+.fl-banner.bad { background: var(--loss); color: var(--bg); }
+.fl-banner.good { background: var(--gain); color: var(--bg); }
+/* Slaps */
+.slap-scrim { position: fixed; inset: 0; z-index: 100; background: color-mix(in srgb, var(--ink) 55%, transparent); display: grid; place-items: center; padding: 16px; }
+.slap { width: min(560px, 100%); max-height: calc(100vh - 32px); overflow: auto; background: var(--bg); border: 3px solid var(--loss); border-radius: var(--radius); padding: 18px 20px; box-shadow: 0 18px 48px rgba(0,0,0,.35); animation: slap-in .18s ease-out; }
+@keyframes slap-in { from { transform: translateX(-14px) rotate(-1deg); } 50% { transform: translateX(8px); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .slap { animation: none; } }
+.slap-kicker { font-family: var(--font-mono); text-transform: uppercase; letter-spacing: .08em; color: var(--loss); font-weight: 700; font-size: 13px; }
+.slap-item { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 10px; }
+.slap-item:first-of-type { border-top: 0; }
+.slap-item b { font-family: var(--font-display); font-stretch: 90%; font-size: 1.3rem; }
+.slap-item p { margin: 6px 0; font-size: 15px; line-height: 1.5; }
+.slap-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; font-family: var(--font-mono); font-size: 13px; color: var(--loss); font-weight: 650; }
+.slap-toasts { position: fixed; right: 16px; bottom: 16px; z-index: 90; display: flex; flex-direction: column; gap: 8px; width: min(420px, calc(100vw - 32px)); pointer-events: none; }
+.slap-toast { pointer-events: auto; background: var(--bg); border: 2px solid var(--loss); border-left-width: 6px; border-radius: var(--radius); padding: 10px 12px; font-size: 13.5px; box-shadow: 0 10px 30px rgba(0,0,0,.25); animation: slap-in .18s ease-out; }
+.slap-toast .slap-meta { display: inline; }
