@@ -74,7 +74,7 @@ so \(X\) is \(+\sigma\sqrt{\Delta t}\) with probability \(p\) and \(-\sigma\sqrt
 \[ p \approx \frac{(r - q)h^2 + \sigma h - \tfrac12\sigma^2 h^2}{2\sigma h} = \frac12 + \frac{r - q - \tfrac12\sigma^2}{2\sigma}\,\sqrt{\Delta t} . \]
 
 **Step 4: the moments in the limit.** Substituting, \(2p - 1 \approx (r - q - \tfrac12\sigma^2)\sqrt{\Delta t}/\sigma\), so
-\[ E[X] \approx \bigl(r - q - \tfrac12\sigma^2\bigr)\Delta t, \qquad \operatorname{Var}[X] = \sigma^2\Delta t\,\bigl(1 - (2p-1)^2\bigr) \approx \sigma^2\Delta t - \frac{(r - q - \tfrac12\sigma^2)^2}{\sigma^2}\,\sigma^2\Delta t^2 . \]
+\[ E[X] \approx \bigl(r - q - \tfrac12\sigma^2\bigr)\Delta t, \qquad \operatorname{Var}[X] = \sigma^2\Delta t\,\bigl(1 - (2p-1)^2\bigr) \approx \sigma^2\Delta t - \bigl(r - q - \tfrac12\sigma^2\bigr)^2\Delta t^2 . \]
 Over \(N = T/\Delta t\) independent steps the log return to expiration has mean \(\approx (r - q - \tfrac12\sigma^2)T\) and variance \(\approx \sigma^2 T\), with errors that shrink in proportion to \(\Delta t\). By the [[central limit theorem]], the sum of many small independent steps is normal. So as \(N \to \infty\), \(\ln S_T\) is normal with exactly the mean and variance of [[geometric Brownian motion]] growing at \(r - q\): the tree converges to the lognormal model that Black-Scholes assumes.
 :::
 

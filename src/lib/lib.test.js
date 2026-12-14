@@ -256,3 +256,15 @@ test('SVI fit recovers a known slice', () => {
   const fit = surface.fitSVI(pts, T);
   assert.ok(fit.rmse < 5e-4, `rmse ${fit.rmse}`);
 });
+
+test('exercise boundary with discrete dividends uses the true node prices', () => {
+  // Deep ITM call, large dividend just before expiry: exercise nodes sit just before the ex-date,
+  // and each reported S must actually be worth exercising (intrinsic > 0, above the strike).
+  const o = { S: 100, K: 80, T: 0.25, r: 0.04, sigma: 0.2, type: 'call', steps: 200, dividends: [{ t: 0.2, amount: 5 }] };
+  const b = binomial.exerciseBoundary(o);
+  assert.ok(b.length > 0);
+  assert.ok(b.every((x) => x.t < 0.2 + 1e-9), 'exercise only before the ex-date');
+  assert.ok(b.every((x) => x.S > 80), 'boundary above the strike');
+  // with no dividends the American call is never exercised early
+  assert.equal(binomial.exerciseBoundary({ ...o, dividends: [] }).length, 0);
+});

@@ -108,7 +108,7 @@ Take the December 100 call at {{ pct(sig, 0) }} volatility, worth {{ usd(c.v, 4)
 | \(-rV\) | financing the option's value | {{ signedUsd(c.tR, 4) }} |
 | **Sum** | | **{{ signedUsd(c.res, 6) }}** |
 
-The four terms cancel to within the rounding of the finite differences. The library's analytic Greeks agree with the estimates: theta {{ signedUsd(g.annual.theta, 4) }} a year, delta {{ num(g.delta, 5) }}, gamma {{ num(g.gamma, 5) }}.
+The four terms cancel to within the rounding of the finite differences. The closed-form Greeks agree with the estimates: theta {{ signedUsd(g.annual.theta, 4) }} a year, delta {{ num(g.delta, 5) }}, gamma {{ num(g.gamma, 5) }}.
 
 The December 100 put, with the same inputs, leaves a sum of {{ signedUsd(p.res, 6) }}; the same equation, a different payoff. Repeating the call check at every whole-dollar price from $80 to $120, the largest leftover is {{ usd(maxRes, 6) }} a year.
 :::

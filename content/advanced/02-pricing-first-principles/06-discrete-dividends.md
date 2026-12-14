@@ -102,7 +102,7 @@ and the put by parity, \(P = C - S^*_0 + K e^{-rT}\).
 gives exactly the escrowed European price, expiration by expiration.
 :::
 
-This is the [[escrowed dividend model]]: the dividend is treated as cash held in escrow inside the share price, certain to be paid out, and only the rest of the share is volatile. The binomial tree in the library uses the same idea. It builds the tree on \(S^*\) and adds back the present value of the remaining dividends at each node, so that early exercise is judged against the real share price.
+This is the [[escrowed dividend model]]: the dividend is treated as cash held in escrow inside the share price, certain to be paid out, and only the rest of the share is volatile. The binomial tree used in this Module applies the same idea. It builds the tree on \(S^*\) and adds back the present value of the remaining dividends at each node, so that early exercise is judged against the real share price.
 
 ```figure flow
 { caption: `The escrowed dividend model for the December options: take the ${usd(PV, 4)} present value of the Dec 10 dividend out of the $100 share, price the option on the remaining ${usd(100 - PV, 4)} with no dividend, and add the dividend back at each tree node to test early exercise.`, alt: 'Flowchart: share price, subtract the present value of the dividend, price the option on the risky part, add the dividend back at each node to judge exercise.', steps: [{ label: 'ACME $100', sub: 'share with a $0.50 dividend ahead' }, { label: 'Subtract PV(D)', sub: `risky part ${usd(100 - PV, 2)}` }, { label: 'Price on S*', sub: 'Black-Scholes or tree, q = 0' }, { label: 'American?', sub: 'add PV of remaining dividends at each node to test exercise', tone: 'accent' }], perRow: 4 }

@@ -51,10 +51,15 @@ export function price(o) {
 export function exerciseBoundary(o) {
   const res = price({ ...o, american: true, keepTree: true });
   const { u, d, dt } = res;
+  // Node prices must match the tree in price(): escrowed S* plus the PV of dividends still to come.
+  const r = o.r ?? 0, T = o.T;
+  const divs = (o.dividends || []).filter((x) => x.t > 0 && x.t <= T);
+  const pvDivs = (t) => divs.reduce((acc, x) => acc + (x.t > t + 1e-12 ? x.amount * Math.exp(-r * (x.t - t)) : 0), 0);
+  const Sstar = o.S - pvDivs(0);
   const out = [];
   res.early.forEach((flags, i) => {
     if (!flags) return;
-    const nodes = flags.map((ex, j) => ({ ex, S: o.S * u ** j * d ** (i - j) })).filter((n) => n.ex);
+    const nodes = flags.map((ex, j) => ({ ex, S: Sstar * u ** j * d ** (i - j) + pvDivs(i * dt) })).filter((n) => n.ex);
     if (!nodes.length) return;
     out.push({ t: i * dt, S: o.type === 'put' ? Math.max(...nodes.map((n) => n.S)) : Math.min(...nodes.map((n) => n.S)) });
   });

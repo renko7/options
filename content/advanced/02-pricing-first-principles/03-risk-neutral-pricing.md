@@ -52,6 +52,18 @@ const qITM = bs.probITM({ S: 100, K: 120, T: TL, r: RATE, q: ACME.q, sigma: sigL
 const pITM = bs.probITM({ S: 100, K: 120, T: TL, r: 0.10, q: ACME.q, sigma: sigL, type: 'call' });
 const fwdL = bs.forward({ S: 100, T: TL, r: RATE, q: ACME.q });
 const fwdLP = 100 * Math.exp(muP * TL);
+// martingale check by simulation: average discounted value of a dividend-reinvested share, weekly for 394 days
+const nM = 2000, stepsM = 56;
+const avgDisc = (mu) => {
+  const acc = new Array(stepsM + 1).fill(0);
+  for (let i = 0; i < nM; i++) {
+    const path = sim.gbmPath({ S0: 100, mu, sigma: sigL, T: TL, steps: stepsM, seed: 1000 + i });
+    path.forEach((x, k) => { acc[k] += Math.exp(-(RATE - ACME.q) * TL * k / stepsM) * x / nM; });
+  }
+  return acc.map((v, k) => [394 * k / stepsM, v]);
+};
+const mQ = avgDisc(RATE - ACME.q), mP = avgDisc(muP);
+const endQ = mQ[stepsM][1], endP = mP[stepsM][1];
 // quiz
 const qDigital = Math.exp(-RATE * T) * bs.probITM({ S: 100, K: 105, T, r: RATE, q: ACME.q, sigma: sig5, type: 'call' });
 ```
@@ -65,6 +77,10 @@ Write the two-step tree's answer out in full. Let \(V_{uu}\), \(V_{ud}\) and \(V
 The bracket is an expected value: each terminal payoff times the probability of reaching it, where the middle node can be reached by two paths (up-down and down-up). The same expansion for \(N\) steps, by induction, gives
 \[ V_0 = e^{-rT} \sum_{j=0}^{N} \binom{N}{j} p^{j} (1-p)^{N-j}\, \text{payoff}\bigl(S\,u^{j} d^{\,N-j}\bigr) . \]
 Backward induction and "discount the expected payoff" are the same calculation, arranged differently.
+
+```figure stack
+{ caption: `The weights in the two-step expectation: ${pct(t2.p ** 2, 1)} on two ups, ${pct(2 * t2.p * (1 - t2.p), 1)} on one of each (two paths) and ${pct((1 - t2.p) ** 2, 1)} on two downs. Only the top node pays, ${usd(Vuu)}, so the call is worth the discounted ${pct(t2.p ** 2, 1)} of ${usd(Vuu)}: ${usd(pathSum)}.`, alt: 'One stacked bar split into the risk-neutral probabilities of the three terminal nodes of the two-step tree.', fmt: 'pct1', labelWidth: 120, bars: [{ label: 'Terminal nodes', total: '100%', parts: [{ label: '2 ups', value: t2.p ** 2, tone: 'call' }, { label: '1 of each', value: 2 * t2.p * (1 - t2.p), tone: 'muted' }, { label: '2 downs', value: (1 - t2.p) ** 2, tone: 'put' }] }] }
+```
 
 :::example The December 100 call as an expectation
 On the two-step tree from the previous Lesson (\(p\) = {{ num(t2.p, 4) }}, payoffs {{ usd(Vuu) }}, {{ usd(Vud) }}, {{ usd(Vdd) }}):
@@ -97,6 +113,10 @@ using \(p u + (1-p) d = e^{(r-q)\Delta t}\), the definition of \(p\). The discou
 :::example Checking the martingale property on the tree
 On the two-step December tree, \(p u + (1-p) d\) = {{ num(t2.p, 4) }} × {{ num(t2.u, 6) }} + {{ num(1 - t2.p, 4) }} × {{ num(t2.d, 6) }} = {{ num(growStep, 8) }}, and \(e^{(r-q)\Delta t} = e^{0.02 \times 15/365}\) = {{ num(growExact, 8) }}. In the 100,000-path simulation used below, ACME's average December price is {{ usd(mcFwd, 3) }}, against a forward of {{ usd(fwd, 3) }}: under \(Q\) the stock is expected to reach its forward and no further.
 :::
+
+```figure line
+{ caption: `The average, across ${int(nM)} simulated paths, of a dividend-reinvested ACME share discounted at the risk-free rate, week by week for 394 days. Under the risk-neutral drift it stays near $100, apart from simulation noise (ending at ${usd(endQ)}): a martingale. Under a 10% real-world return it drifts up, to ${usd(endP)}.`, alt: 'Two lines over 394 days: a flat line near $100 for the risk-neutral average, and a rising line for the real-world average.', x: { min: 0, max: 394, fmt: 'num0', label: 'Days from today' }, y: { fmt: 'usd', label: 'Average discounted value' }, series: [{ name: 'Risk-neutral (Q)', tone: 'accent', points: mQ }, { name: 'Real-world, 10% return (P)', tone: 's3', dash: true, points: mP }] }
+```
 
 This is the general statement behind every result in the Module, known as the *fundamental theorem of asset pricing*. It is stated here without proof, which needs measure theory beyond this Course. A market has no arbitrage if and only if there is a set of probabilities \(Q\) under which the discounted value of every traded asset, dividends reinvested, is a martingale. If, in addition, every payoff can be replicated (the market is *complete*), that \(Q\) is unique. The one-step model showed both halves in miniature: \(0 < p < 1\) exactly when there was no arbitrage, and replication pinned \(p\) down to one number.
 

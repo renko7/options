@@ -48,7 +48,7 @@ const pv95 = 95 * Math.exp(-RATE * T) * normal.cdf(g95.d2);
 const assetOrNothing = A;
 ```
 
-The Core Track stated the Black-Scholes formula and used it. With risk-neutral pricing in hand, deriving it takes one integral: the call is worth its discounted expected payoff under \(Q\), the stock is lognormal under \(Q\), and a change of variable plus one algebraic trick turns the integral into the formula. This Lesson does that integral with every step shown, reads off what \(N(d_1)\) and \(N(d_2)\) are, derives delta from the result, and checks each piece against the pricing library's numbers for the December 105 call.
+The Core Track stated the Black-Scholes formula and used it. With risk-neutral pricing in hand, deriving it takes one integral: the call is worth its discounted expected payoff under \(Q\), the stock is lognormal under \(Q\), and a change of variable plus one algebraic trick turns the integral into the formula. This Lesson does that integral with every step shown, reads off what \(N(d_1)\) and \(N(d_2)\) are, derives delta from the result, and checks each piece numerically on the December 105 call.
 
 ## What is being computed
 
@@ -108,7 +108,7 @@ With \(S\) = $100, \(K\) = $105, \(T = 30/365\), \(r\) = 4%, \(q\) = 2% and \(\s
 
 - \(d_2 = -z^*\) = {{ num(g.d2, 4) }} and \(d_1 = d_2 + \sigma\sqrt{T}\) = {{ num(g.d1, 4) }}.
 - Stock term \(A = 100\,e^{-0.02 \times 30/365}\,N(d_1)\) = {{ num(A, 6) }}; strike term \(B = 105\,e^{-0.04 \times 30/365}\,N(d_2)\) = {{ num(B, 6) }}.
-- Formula: \(C = A - B\) = **{{ usd(call, 4) }}**, the same as the library's Black-Scholes price.
+- Formula: \(C = A - B\) = **{{ usd(call, 4) }}**, the December 105 call's Black-Scholes price.
 
 Now skip the algebra and integrate Step 1 directly, adding up \(e^{-rT}(x - 105)f(x)\) over {{ int(nGrid) }} small slices from $105 to {{ usd(xHi, 0) }}. The sum is {{ usd(intCall, 4) }}. Its two halves match the two terms: \(e^{-rT}\int_K^\infty x f(x)\,dx\) = {{ num(intA, 6) }} against \(A\) = {{ num(A, 6) }}, and \(\int_K^\infty f(x)\,dx\) = {{ num(I0, 6) }} against \(N(d_2)\) = {{ num(Nd2, 6) }}.
 
