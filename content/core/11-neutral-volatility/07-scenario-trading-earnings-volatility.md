@@ -13,6 +13,8 @@ const evIV = (K) => smileIV(ACME, K, 30 / 365) * 2;
 const px = (K, type) => bs.price({ S: 100, K, T: T1, r: RATE, q: ACME.q, sigma: evIV(K), type });
 const L = (kind, qty, K) => ({ kind, qty, strike: K, premium: px(K, kind), dte: 4, iv: evIV(K) });
 const strad = px(100, 'call') + px(100, 'put');
+const decideDay = '2027-01-11', pastAvg = 0.04, pastMax = 0.09;
+const earnToExp = Math.round((Date.parse(expiryDate(58)) - Date.parse(earn)) / 864e5);
 const ic = [L('put', 1, 90), L('put', -1, 95), L('call', -1, 105), L('call', 1, 110)];
 const ics = payoff.summary(ic);
 const icCredit = -payoff.netPremium(ic);
@@ -41,11 +43,11 @@ const strJunTheta = payoff.positionGreeks([
 This exercise follows one trader through ACME's earnings announcement on {{ longDate(earn) }} and the month after it. Prices in it are theoretical values at the implied volatilities given; real fills would be a little worse.
 
 ```figure timeline
-{ caption: `The week of the trade. You decide on Monday, January 11; ACME reports after the close on ${longDate(earn)}; the January options you trade expire three days later, on ${longDate(expiryDate(58))}.`, alt: 'Timeline from January 11 to January 15, 2027: decision on Monday, earnings after the close on Tuesday, January expiration on Friday.', start: '2027-01-11', end: expiryDate(58), events: [{ date: '2027-01-11', label: 'Decide: ACME $100', tone: 'ink' }, { date: earn, label: 'Earnings after the close', tone: 'warn' }, { date: expiryDate(58), label: 'January expiration', tone: 'accent' }] }
+{ caption: `The week of the trade. You decide on ${longDate(decideDay)}; ACME reports after the close on ${longDate(earn)}; the January options you trade expire ${earnToExp} days later, on ${longDate(expiryDate(58))}.`, alt: `Timeline from ${longDate(decideDay)} to ${longDate(expiryDate(58))}: decision on Monday, earnings after the close on Tuesday, January expiration on Friday.`, start: decideDay, end: expiryDate(58), events: [{ date: decideDay, label: 'Decide: ACME $100', tone: 'ink' }, { date: earn, label: 'Earnings after the close', tone: 'warn' }, { date: expiryDate(58), label: 'January expiration', tone: 'accent' }] }
 ```
 
 ```figure compare
-{ caption: `The numbers the decision turns on: the January straddle implies a move of about ${pct(strad / 100, 1)}, against ACME's average reaction of 4% over its last eight reports and its largest, 9%.`, alt: 'Three bars: the implied move from the straddle price, the average past earnings move, and the largest past move.', series: [{ name: 'Size of the move', tone: 'accent' }], groups: [{ label: 'Implied by the straddle', values: [strad / 100] }, { label: 'Average past reaction', values: [0.04] }, { label: 'Largest past reaction', values: [0.09] }], fmt: 'pct1', axisFmt: 'pct' }
+{ caption: `The numbers the decision turns on: the January straddle implies a move of about ${pct(strad / 100, 1)}, against ACME's average reaction of ${pct(pastAvg, 0)} over its last eight reports and its largest, ${pct(pastMax, 0)}.`, alt: 'Three bars: the implied move from the straddle price, the average past earnings move, and the largest past move.', series: [{ name: 'Size of the move', tone: 'accent' }], groups: [{ label: 'Implied by the straddle', values: [strad / 100] }, { label: 'Average past reaction', values: [pastAvg] }, { label: 'Largest past reaction', values: [pastMax] }], fmt: 'pct1', axisFmt: 'pct' }
 ```
 
 

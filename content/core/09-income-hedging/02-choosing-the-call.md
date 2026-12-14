@@ -45,7 +45,11 @@ const legLine = (legs, a, b) => gr(a, b).map((x) => [x, payoff.pnlAtExpiry(legs,
 const callDelta = (k, d) => bs.greeks({ S: 100, K: k, T: d / 365, r: RATE, q: ACME.q, sigma: smileIV(ACME, k, d / 365), type: 'call' }).delta;
 const kAtDelta = (target, d) => { let k = 100; while (callDelta(k, d) > target && k < 150) k += 0.05; return k; };
 const k35 = kAtDelta(0.35, 30), k20 = kAtDelta(0.20, 30);
-const exDayBefore = '2026-12-09';
+const dayMs = 864e5;
+const isoDay = (t) => new Date(t).toISOString().slice(0, 10);
+const exDayBefore = (() => { let t = Date.parse(ACME_EX_DIVIDEND) - dayMs; while ([0, 6].includes(new Date(t).getUTCDay())) t -= dayMs; return isoDay(t); })();
+const tlStart = isoDay(Date.parse(exDayBefore) - dayMs);
+const exLeft = Math.round((Date.parse(expiryDate(30)) - Date.parse(ACME_EX_DIVIDEND)) / dayMs);
 ```
 
 The [previous Lesson](#core-09-covered-call) fixed the strike at 105 and the expiration at December. In practice those are the two decisions that make or break a covered call, and professionals make them with the Greeks rather than by feel.
@@ -71,7 +75,7 @@ The pattern is the whole trade-off:
 :::
 
 ```figure line
-{ caption: `Three covered calls on the same 100 shares. The 100 call pays the most but caps the profit at ${usd(R[100].s.maxProfit)} from $100 up; the 105 caps at ${usd(R[105].s.maxProfit)}; the 110 keeps $10 of upside, capping at ${usd(R[110].s.maxProfit)}, and its line barely sits above the shares'.`, alt: 'Three covered-call P&L lines on 100 ACME shares, with short calls at 100, 105 and 110: each rises with the stock and goes flat at its strike; the lower the strike, the higher the line below it and the lower the cap.', x: { min: 85, max: 120, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Short 100 call', tone: 'call', points: legLine(ccLegs(100), 85, 120) }, { name: 'Short 105 call', tone: 'accent', points: legLine(ccLegs(105), 85, 120) }, { name: 'Short 110 call', tone: 's4', points: legLine(ccLegs(110), 85, 120) }], dots: [{ x: 100, y: R[100].s.maxProfit, label: `Cap ${usd(R[100].s.maxProfit, 0)}`, tone: 'call', below: false, anchor: 'end' }, { x: 105, y: R[105].s.maxProfit, label: `Cap ${usd(R[105].s.maxProfit, 0)}`, tone: 'accent', below: false, anchor: 'end' }, { x: 110, y: R[110].s.maxProfit, label: `Cap ${usd(R[110].s.maxProfit, 0)}`, tone: 's4', below: false, anchor: 'end' }] }
+{ caption: `Three covered calls on the same 100 shares. The 100 call pays the most but caps the profit at ${usd(R[100].s.maxProfit)} from $100 up; the 105 caps at ${usd(R[105].s.maxProfit)}; the 110 keeps $10 of upside, capping at ${usd(R[110].s.maxProfit)}, but pays the least, so its line is the lowest below $100.`, alt: 'Three covered-call P&L lines on 100 ACME shares, with short calls at 100, 105 and 110: each rises with the stock and goes flat at its strike; the lower the strike, the higher the line below it and the lower the cap.', x: { min: 85, max: 120, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Short 100 call', tone: 'call', points: legLine(ccLegs(100), 85, 120) }, { name: 'Short 105 call', tone: 'accent', points: legLine(ccLegs(105), 85, 120) }, { name: 'Short 110 call', tone: 's4', points: legLine(ccLegs(110), 85, 120) }], dots: [{ x: 100, y: R[100].s.maxProfit, label: `Cap ${usd(R[100].s.maxProfit, 0)}`, tone: 'call', below: false, anchor: 'end' }, { x: 105, y: R[105].s.maxProfit, label: `Cap ${usd(R[105].s.maxProfit, 0)}`, tone: 'accent', below: false, anchor: 'end' }, { x: 110, y: R[110].s.maxProfit, label: `Cap ${usd(R[110].s.maxProfit, 0)}`, tone: 's4', below: false, anchor: 'start' }] }
 ```
 
 
@@ -87,7 +91,7 @@ Many systematic covered-call writers sell calls around 0.20 to 0.35 delta, 30 to
 :::
 
 ```figure ladder
-{ caption: `Where the common 0.20 to 0.35 delta range falls in the December chain: from about ${usd(k35)} to ${usd(k20)}. The 105 call sits inside it; the 110 call is below 0.20 delta.`, alt: 'Price ladder from $95 to $120 showing ACME at $100, the 105 and 110 strikes, and a shaded zone for 0.20 to 0.35 delta calls between about $104 and $108, around the 105 strike.', min: 95, max: 120, points: [{ x: 100, label: 'ACME', tone: 'ink' }, { x: 105, label: 'Strike', tone: 'call' }, { x: 110, label: 'Strike', tone: 'call' }], zones: [{ from: k35, to: k20, label: '0.35 to 0.20 delta', tone: 'call' }] }
+{ caption: `Where the common 0.20 to 0.35 delta range falls in the December chain: from about ${usd(k35)} to ${usd(k20)}. The 105 call sits inside it; the 110 call is below 0.20 delta.`, alt: `Price ladder from $95 to $120 showing ACME at $100, the 105 and 110 strikes, and a shaded zone for 0.20 to 0.35 delta calls between about ${usd(k35)} and ${usd(k20)}, around the 105 strike.`, min: 95, max: 120, points: [{ x: 100, label: 'ACME', tone: 'ink' }, { x: 105, label: 'Strike', tone: 'call' }, { x: 110, label: 'Strike', tone: 'call' }], zones: [{ from: k35, to: k20, label: '0.35 to 0.20 delta', tone: 'call' }] }
 ```
 
 
@@ -161,7 +165,7 @@ US stock trades settle one business day after the trade (T+1), so the ex-dividen
 :::
 
 ```figure timeline
-{ caption: `The dates in the example. The holder exercises on ${longDate(exDayBefore)}, the business day before the ex-date; you learn of the assignment on the morning of ${longDate(ACME_EX_DIVIDEND)}, already without the shares and the dividend, eight days before the December expiration.`, alt: 'Timeline from December 8 to December 18: exercise on December 9, ex-dividend date and assignment notice on December 10, expiration on December 18.', start: '2026-12-08', end: expiryDate(30), events: [{ date: exDayBefore, label: 'Holder exercises', tone: 'call' }, { date: ACME_EX_DIVIDEND, label: 'Ex-date: you learn of assignment', tone: 'warn' }, { date: expiryDate(30), label: 'December expiration', tone: 'ink' }], spans: [{ from: ACME_EX_DIVIDEND, to: expiryDate(30), label: 'Call would have had 8 days left' }] }
+{ caption: `The dates in the example. The holder exercises on ${longDate(exDayBefore)}, the business day before the ex-date; you learn of the assignment on the morning of ${longDate(ACME_EX_DIVIDEND)}, already without the shares and the dividend, ${exLeft} days before the December expiration.`, alt: `Timeline from ${longDate(tlStart)} to ${longDate(expiryDate(30))}: exercise on ${longDate(exDayBefore)}, ex-dividend date and assignment notice on ${longDate(ACME_EX_DIVIDEND)}, expiration on ${longDate(expiryDate(30))}.`, start: tlStart, end: expiryDate(30), events: [{ date: exDayBefore, label: 'Holder exercises', tone: 'call' }, { date: ACME_EX_DIVIDEND, label: 'Ex-date: you learn of assignment', tone: 'warn' }, { date: expiryDate(30), label: 'December expiration', tone: 'ink' }], spans: [{ from: ACME_EX_DIVIDEND, to: expiryDate(30), label: `Call would have had ${exLeft} days left` }] }
 ```
 
 

@@ -46,6 +46,7 @@ const g1 = payoff.positionGreeks(bullCall, 100, 0, env), g2 = payoff.positionGre
 const gr = (a, b, st = 0.5) => Array.from({ length: Math.round((b - a) / st) + 1 }, (_, i) => a + i * st);
 const legLine = (legs, a, b) => gr(a, b).map((x) => [x, payoff.pnlAtExpiry(legs, x)]);
 const nakedP = [{ kind: 'put', qty: -1, strike: 100, premium: p100.bid }];
+const W100 = (105 - 100) * 100, k100 = 100 * 100, k95 = 95 * 100;
 const valCS = (S) => 100 * (Math.max(S - 100, 0) - Math.max(S - 105, 0));
 const valPS = (S) => 100 * (Math.max(100 - S, 0) - Math.max(105 - S, 0));
 const d10 = payoff.pnlAt(bup, 100, 10, env), d10v = payoff.pnlAt(bup, 100, 10, { ...env, ivShift: 0.05 }), d10at96 = payoff.pnlAt(bup, 96, 10, env);
@@ -75,7 +76,7 @@ At entry the position has a delta of {{ num(gup.delta, 1) }} shares, theta {{ si
 :::
 
 ```figure exchange
-{ caption: `Who owes what. Today you collect ${usd(bupFill * 100)} net. If ACME ends at or below $95, you are assigned on the 100 put and pay ${usd(10000, 0)} for 100 shares, then exercise the 95 put and sell them for ${usd(9500, 0)}: $500 out, less the credit, ${usd(-bups.maxLoss)}.`, alt: `Exchange diagram between you and the market. Today: you receive a net credit of ${usd(bupFill * 100)}. At expiration below $95: you pay $10,000 and receive 100 shares on the short put, then deliver the shares and receive $9,500 on the long put.`, left: 'You', right: 'Market', rows: [{ stages: [{ title: 'Today: open the spread', flows: [{ dir: 'left', label: `net credit ${usd(bupFill * 100, 0)}`, kind: 'cash' }, { dir: 'right', label: 'short 100 put', kind: 'option' }, { dir: 'left', label: 'long 95 put', kind: 'option' }] }, { title: 'If ACME ≤ $95 at expiry', flows: [{ dir: 'right', label: '$10,000 (100 put)', kind: 'cash' }, { dir: 'left', label: '100 ACME shares', kind: 'shares' }, { dir: 'right', label: '100 ACME shares', kind: 'shares' }, { dir: 'left', label: '$9,500 (95 put)', kind: 'cash' }] }] }] }
+{ caption: `Who owes what. Today you collect ${usd(bupFill * 100)} net. If ACME ends at or below $95, you are assigned on the 100 put and pay ${usd(k100, 0)} for 100 shares, then exercise the 95 put and sell them for ${usd(k95, 0)}: ${usd(k100 - k95, 0)} out, less the credit, ${usd(-bups.maxLoss)}.`, alt: `Exchange diagram between you and the market. Today: you receive a net credit of ${usd(bupFill * 100)}. At expiration below $95: you pay ${usd(k100, 0)} and receive 100 shares on the short put, then deliver the shares and receive ${usd(k95, 0)} on the long put.`, left: 'You', right: 'Market', rows: [{ stages: [{ title: 'Today: open the spread', flows: [{ dir: 'left', label: `net credit ${usd(bupFill * 100, 0)}`, kind: 'cash' }, { dir: 'right', label: 'short 100 put', kind: 'option' }, { dir: 'left', label: 'long 95 put', kind: 'option' }] }, { title: 'If ACME ≤ $95 at expiry', flows: [{ dir: 'right', label: `${usd(k100, 0)} (100 put)`, kind: 'cash' }, { dir: 'left', label: '100 ACME shares', kind: 'shares' }, { dir: 'right', label: '100 ACME shares', kind: 'shares' }, { dir: 'left', label: `${usd(k95, 0)} (95 put)`, kind: 'cash' }] }] }] }
 ```
 
 
@@ -107,7 +108,7 @@ Under FINRA and Reg T rules, a credit spread in a margin account requires collat
 :::
 
 ```figure compare
-{ caption: `Collateral for a bullish bet at the 100 strike: the 95/100 bull put spread ties up ${usd(-bups.maxLoss)}, its maximum loss; the 100 put sold cash-secured ties up ${usd(10000, 0)}.`, alt: 'Two bars of collateral: a small one for the 95/100 bull put spread and a much larger one for a cash-secured 100 put.', series: [{ name: 'Collateral', tone: 'accent' }], groups: [{ label: '95/100 bull put spread', values: [-bups.maxLoss] }, { label: 'Cash-secured 100 put', values: [10000] }], fmt: 'usd0' }
+{ caption: `Collateral for a bullish bet at the 100 strike: the 95/100 bull put spread ties up ${usd(-bups.maxLoss)}, its maximum loss; the 100 put sold cash-secured ties up ${usd(k100, 0)}.`, alt: 'Two bars of collateral: a small one for the 95/100 bull put spread and a much larger one for a cash-secured 100 put.', series: [{ name: 'Collateral', tone: 'accent' }], groups: [{ label: '95/100 bull put spread', values: [-bups.maxLoss] }, { label: 'Cash-secured 100 put', values: [k100] }], fmt: 'usd0' }
 ```
 
 
@@ -134,7 +135,7 @@ or an [[arbitrage]] exists. This is [[put-call parity]] applied to each strike a
 :::
 
 ```figure line
-{ caption: 'The identity drawn: at expiration the 100/105 call spread (long 100 call, short 105 call) is always worth exactly $500 more than the 100/105 put spread (long 100 put, short 105 put), wherever ACME ends.', alt: 'Two parallel lines of value at expiration, both flat, rising between $100 and $105, then flat; the call spread line sits $500 above the put spread line everywhere.', x: { min: 90, max: 115, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true, label: 'Value at expiration' }, series: [{ name: 'Call spread value, X', tone: 'call', points: gr(90, 115).map((S) => [S, valCS(S)]) }, { name: 'Put spread value, X − W', tone: 'put', points: gr(90, 115).map((S) => [S, valPS(S)]) }], dots: [{ x: 95, y: valCS(95), label: 'X = $0', tone: 'call', below: false, anchor: 'middle' }, { x: 95, y: valPS(95), label: 'X − W = −$500', tone: 'put', below: true, anchor: 'middle' }] }
+{ caption: `The identity drawn: at expiration the 100/105 call spread (long 100 call, short 105 call) is always worth exactly W = ${usd(W100, 0)} more than the 100/105 put spread (long 100 put, short 105 put), wherever ACME ends.`, alt: `Two parallel lines of value at expiration, both flat, rising between $100 and $105, then flat; the call spread line sits ${usd(W100, 0)} above the put spread line everywhere.`, x: { min: 90, max: 115, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true, label: 'Value at expiration' }, series: [{ name: 'Call spread value, X', tone: 'call', points: gr(90, 115).map((S) => [S, valCS(S)]) }, { name: 'Put spread value, X − W', tone: 'put', points: gr(90, 115).map((S) => [S, valPS(S)]) }], dots: [{ x: 95, y: valCS(95), label: `X = ${usd(valCS(95), 0)}`, tone: 'call', below: false, anchor: 'middle' }, { x: 95, y: valPS(95), label: `X − W = ${signedUsd(valPS(95), 0)}`, tone: 'put', below: false, anchor: 'middle' }] }
 ```
 
 
@@ -155,7 +156,7 @@ Same payoff, same Greeks. One collects cash and posts collateral equal to its ma
 :::
 
 ```figure stack
-{ caption: `Parity in one bar: the call spread's mid debit, ${usd(bullCallMid, 3)}, plus the put spread's mid credit, ${usd(bullPutMid, 3)}, add up to ${usd(bullCallMid + bullPutMid, 3)}, the $5 width discounted for 30 days (${usd(dfW, 3)}).`, alt: 'One bar split into the bull call spread debit and the bull put spread credit, totalling the discounted $5 width.', fmt: 'usd', labelWidth: 140, bars: [{ label: '100/105, at mids', parts: [{ label: 'Call spread debit', value: bullCallMid, tone: 'call' }, { label: 'Put spread credit', value: bullPutMid, tone: 'put' }], total: usd(dfW, 3) }] }
+{ caption: `Parity in one bar: the call spread's mid debit, ${usd(bullCallMid, 3)}, plus the put spread's mid credit, ${usd(bullPutMid, 3)}, add up to ${usd(bullCallMid + bullPutMid, 3)}, within a cent of the $5 width discounted for 30 days, ${usd(dfW, 3)}.`, alt: 'One bar split into the bull call spread debit and the bull put spread credit, totalling the discounted $5 width.', fmt: 'usd', labelWidth: 140, bars: [{ label: '100/105, at mids', parts: [{ label: 'Call spread debit', value: bullCallMid, tone: 'call' }, { label: 'Put spread credit', value: bullPutMid, tone: 'put' }], total: usd(bullCallMid + bullPutMid, 3) }] }
 ```
 
 
@@ -166,11 +167,6 @@ So "debit spread versus credit spread" is not a choice between strategies. It is
 - **Cash flow and interest.** The credit spread puts cash in your account, but the collateral is held against it, so there is little practical difference.
 
 That is why traders talk about "selling a put spread" when the strikes are below the market (a bull put spread made of out-of-the-money puts) and "buying a call spread" when the strikes are above it. The choice of strikes is the real decision, and it is the subject of the [next Lesson](#core-10-choosing-strikes).
-
-```figure ladder
-{ caption: 'The habit in one line: for strikes below the stock, build the spread from out-of-the-money puts ("sell a put spread"); for strikes above it, from out-of-the-money calls ("buy a call spread"). Either way the short leg starts out of the money.', alt: 'Price ladder with ACME at $100: the zone below is labelled put spreads from out-of-the-money puts, the zone above call spreads from out-of-the-money calls.', min: 85, max: 115, points: [{ x: 100, label: 'ACME', tone: 'ink' }], zones: [{ to: 100, label: 'Strikes below: use puts', tone: 'put' }, { from: 100, label: 'Strikes above: use calls', tone: 'call' }] }
-```
-
 
 ## Before expiration and the failure mode
 

@@ -35,7 +35,7 @@ const nByStress = Math.max(0, Math.floor(stressBudget / s30));
 const p90at70 = bs.price({ S: 70, K: 90, T: 57 / 365, r: RATE, q: ACME.q, sigma: p90.iv + 0.30, type: 'put' });
 const marginNew70 = Math.max((p90at70 + 0.20 * 70) * 100, (p90at70 + 0.10 * 90) * 100);
 // figures
-const fill = (n, risk, name) => Array.from({ length: n }, (_, i) => ({ label: `${name} ${i + 1}`, value: risk, tone: 'accent' })).concat(budget - n * risk > 0 ? [{ label: 'Unused', value: budget - n * risk, tone: 'muted' }] : []);
+const fill = (n, risk, name, tone) => Array.from({ length: n }, (_, i) => ({ label: `${name} ${i + 1}`, value: risk, tone })).concat(budget - n * risk > 0 ? [{ label: 'Unused', value: budget - n * risk, tone: 'muted' }] : []);
 const corrN = 5, corrPct = 0.02;
 const gapGrid = Array.from({ length: 36 }, (_, i) => 100 - i);
 const putAt = (S) => bs.price({ S, K: 90, T: 57 / 365, r: RATE, q: ACME.q, sigma: p90.iv + (100 - S) / 100, type: 'put' });
@@ -74,7 +74,7 @@ The long call's max loss is the premium. The spread's is the [[spread width]] mi
 :::
 
 ```figure stack
-{ caption: `How whole contracts fill the same ${usd(budget, 0)} budget: ${int(nCall)} calls use ${usd(callRisk * nCall)} and ${int(nSpread)} spreads use ${usd(spreadRisk * nSpread)}. Rounding down always leaves part of the budget unused.`, alt: 'Two stacked bars, each the size of the risk budget, filled by the max loss of each contract with the unused remainder in grey.', labelWidth: 130, bars: [{ label: 'Long 105 calls', parts: fill(nCall, callRisk, 'Call'), total: `of ${usd(budget, 0)}` }, { label: '95/90 spreads', parts: fill(nSpread, spreadRisk, 'Spread'), total: `of ${usd(budget, 0)}` }] }
+{ caption: `How whole contracts fill the same ${usd(budget, 0)} budget: ${int(nCall)} calls use ${usd(callRisk * nCall)} and ${int(nSpread)} spreads use ${usd(spreadRisk * nSpread)}. Rounding down always leaves part of the budget unused.`, alt: 'Two stacked bars, each the size of the risk budget, filled by the max loss of each contract with the unused remainder in grey.', labelWidth: 130, bars: [{ label: 'Long 105 calls', parts: fill(nCall, callRisk, 'Call', 'call'), total: `of ${usd(budget, 0)}` }, { label: '95/90 spreads', parts: fill(nSpread, spreadRisk, 'Spread', 'put'), total: `of ${usd(budget, 0)}` }] }
 ```
 
 
@@ -85,7 +85,7 @@ Two refinements matter as soon as you hold more than one position.
 **Correlation.** Five bullish put spreads on five technology stocks are not five independent trades. In a sell-off they lose together. Count positions that depend on the same move as one position when you check the limits.
 
 ```figure stack
-{ caption: `Five put spreads on one sector, each within the ${pct(corrPct, 0)} limit, add up to a single ${pct(corrN * corrPct, 0)} bet when the sector sells off.`, alt: 'Two bars: one spread risking 2 percent, and five spreads on the same sector stacking up to 10 percent.', fmt: 'pct', labelWidth: 150, bars: [{ label: 'One spread', parts: [{ label: '', value: corrPct, tone: 'accent' }], total: '' }, { label: 'Five, one sector', parts: Array.from({ length: corrN }, () => ({ label: '', value: corrPct, tone: 'loss' })) }] }
+{ caption: `Five put spreads on one sector, each within the ${pct(corrPct, 0)} limit, add up to a single ${pct(corrN * corrPct, 0)} bet when the sector sells off.`, alt: `Two bars: one spread risking ${pct(corrPct, 0)}, and ${corrN} spreads on the same sector stacking up to ${pct(corrN * corrPct, 0)}.`, fmt: 'pct', labelWidth: 150, bars: [{ label: 'One spread', parts: [{ label: '', value: corrPct, tone: 'accent' }], total: '' }, { label: 'Five, one sector', parts: Array.from({ length: corrN }, () => ({ label: '', value: corrPct, tone: 'warn' })) }] }
 ```
 
 

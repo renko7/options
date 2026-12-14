@@ -37,7 +37,7 @@ const decLegs = [{ kind: 'stock', qty: 500, price: 100 }, { kind: 'call', qty: -
 This Scenario Exercise follows one account through ACME's December ex-dividend date and the December expiration. Every decision uses something from this Module: dividend risk, pin risk, after-hours exercise and assignment.
 
 ```figure timeline
-{ caption: `The scenario's calendar: the dividend-risk decision on ${decDay}, the ex-date on ${exDate}, expiration on ${fri}, and the Monday, ${mon}, when assignments show up in the account.`, alt: 'Timeline from December 9 to December 21: the day before the ex-date, the ex-date, December expiration Friday, and the following Monday.', start: expiryDate(21), end: expiryDate(33), events: [{ date: expiryDate(21), label: 'Day before ex-date', tone: 'call' }, { date: ACME_EX_DIVIDEND, label: `Ex-dividend ${usd(D)}`, tone: 'accent' }, { date: expiryDate(30), label: 'December expiration', tone: 'put' }, { date: expiryDate(33), label: 'Monday: assignments', tone: 'loss' }] }
+{ caption: `The scenario's calendar: the dividend-risk decision on ${decDay}, the ex-date on ${exDate}, expiration on ${fri}, and the Monday, ${mon}, when assignments show up in the account.`, alt: 'Timeline from December 9 to December 21: the day before the ex-date, the ex-date, December expiration Friday, and the following Monday.', start: expiryDate(21), end: expiryDate(33), events: [{ date: expiryDate(21), label: 'Day before ex-date', tone: 'warn' }, { date: ACME_EX_DIVIDEND, label: `Ex-dividend ${usd(D)}`, tone: 'accent' }, { date: expiryDate(30), label: 'December expiration', tone: 'ink' }, { date: expiryDate(33), label: 'Monday: assignments', tone: 'warn' }] }
 ```
 
 

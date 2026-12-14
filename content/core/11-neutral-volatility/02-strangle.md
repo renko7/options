@@ -127,7 +127,7 @@ Professional premium sellers usually choose strikes by delta rather than by doll
 :::
 
 ```figure line
-{ caption: `Wider strikes trade credit for room. The 90/110 strangle collects ${usd(ssg90.fill * 100)} and keeps it across $20, winning about ${pct(ssg90.pProfit, 0)} of the time at the market's odds; the 95/105 collects ${usd(ssg.fill * 100)} across $10 and wins about ${pct(ssg.pProfit, 0)}.`, alt: 'Two short-strangle P&L lines: 95/105 with a higher, narrower plateau and 90/110 with a lower, wider one.', x: { min: 80, max: 120, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Short 95/105 strangle', tone: 'accent', points: legLine(ssg.legs, 80, 120) }, { name: 'Short 90/110 strangle', tone: 's4', points: legLine(ssg90.legs, 80, 120) }] }
+{ caption: `Wider strikes trade credit for room. The 90/110 strangle collects ${usd(ssg90.fill * 100)} and keeps it across $20, winning about ${pct(ssg90.pProfit, 0)} of the time at the market's odds; the 95/105 collects ${usd(ssg.fill * 100)} across $10 and wins about ${pct(ssg.pProfit, 0)}.`, alt: 'Two short-strangle P&L lines: 95/105 with a higher, narrower plateau and 90/110 with a lower, wider one.', x: { min: 80, max: 120, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Short 95/105 strangle', tone: 's4', points: legLine(ssg.legs, 80, 120) }, { name: 'Short 90/110 strangle', tone: 'accent', points: legLine(ssg90.legs, 80, 120) }] }
 ```
 
 

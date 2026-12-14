@@ -34,7 +34,7 @@ This Scenario Exercise follows a short-premium trade from a quiet start through 
 ```
 
 ```figure timeline
-{ caption: 'The trade\'s calendar: you sell the strangles today, face the sell-off ten days later, the rebound with six days to go, and expiration on December 18.', alt: 'Timeline from November 18 to December 18 with the entry, the sell-off decision, the rebound decision and expiration marked.', start: TODAY, end: expiryDate(30), events: [{ date: TODAY, label: 'Sell strangles' }, { date: expiryDate(10), label: 'Sell-off: decision 1', tone: 'put' }, { date: expiryDate(24), label: 'Rebound: decision 2', tone: 'call' }, { date: expiryDate(30), label: 'Expiration', tone: 'accent' }] }
+{ caption: 'The trade\'s calendar: you sell the strangles today, face the sell-off ten days later, the rebound with six days to go, and expiration on December 18.', alt: 'Timeline from November 18 to December 18 with the entry, the sell-off decision, the rebound decision and expiration marked.', start: TODAY, end: expiryDate(30), events: [{ date: TODAY, label: 'Sell strangles' }, { date: expiryDate(10), label: 'Sell-off: decision 1', tone: 'warn' }, { date: expiryDate(24), label: 'Rebound: decision 2', tone: 'accent' }, { date: expiryDate(30), label: 'Expiration', tone: 'muted' }] }
 ```
 
 

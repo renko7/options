@@ -31,7 +31,7 @@ Work through four questions, in this order.
 4. **How many?** Size by the number of shares you want exposure to, and make sure losing the whole premium is acceptable.
 
 ```figure flow
-{ caption: 'The four questions in order. A contract that fails the liquidity check sends you back a step, to a neighbouring strike or expiration, before you size anything.', alt: 'Flowchart: choose the expiration, then the strike, then check liquidity, then decide how many contracts.', steps: [{ label: 'Expiration', sub: 'more time than the view needs' }, { label: 'Strike', sub: 'near the money to start' }, { label: 'Liquid?', sub: 'spread %, open interest, volume', tone: 'accent' }, { label: 'How many', sub: 'shares of exposure; loss you can take' }], perRow: 4 }
+{ caption: 'The four questions in order. A contract that fails the liquidity check sends you back a step, to a neighboring strike or expiration, before you size anything.', alt: 'Flowchart: choose the expiration, then the strike, then check liquidity, then decide how many contracts.', steps: [{ label: 'Expiration', sub: 'more time than the view needs' }, { label: 'Strike', sub: 'near the money to start' }, { label: 'Liquid?', sub: 'spread %, open interest, volume', tone: 'accent' }, { label: 'How many', sub: 'shares of exposure; loss you can take' }], perRow: 4 }
 ```
 
 
@@ -58,7 +58,7 @@ The 100 call passes easily. The 120 call fails: the spread is larger than the op
 A market order to buy an option fills at the ask, or worse if the quote changes before your order arrives. On a stock with a one-cent spread that hardly matters; on an option with a spread of several percent, it hands that spread to the market maker every time. A [[limit order]] names the worst price you will accept and fills only at that price or better.
 
 ```figure ladder
-{ caption: `Buying the December 105 call. A market order pays the ${usd(c.ask)} ask, or more if the quote moves first. A limit at ${usd(start)} can fill only at ${usd(start)} or less.`, alt: `Price line from ${usd(c.bid)} to above ${usd(c.ask)}: a limit buy at ${usd(start)} fills at that price or lower; a market buy fills at the ask or higher.`, min: c.bid - 0.04, max: c.ask + 0.06, fmt: 'usd', points: [{ x: c.bid, label: 'Bid', tone: 'put' }, { x: start, label: 'Your limit', tone: 'accent' }, { x: c.ask, label: 'Ask', tone: 'call' }], zones: [{ to: start, label: 'Limit fills here', tone: 'accent' }, { from: c.ask, label: 'Market fills here', tone: 'warn' }] }
+{ caption: `Buying the December 105 call. A market order pays the ${usd(c.ask)} ask, or more if the quote moves first. A limit at ${usd(start)} can fill only at ${usd(start)} or less.`, alt: `Price line from ${usd(c.bid)} to above ${usd(c.ask)}: a limit buy at ${usd(start)} fills at that price or lower; a market buy fills at the ask or higher.`, min: c.bid - 0.04, max: c.ask + 0.06, fmt: 'usd', points: [{ x: c.bid, label: 'Bid', tone: 's4' }, { x: start, label: 'Your limit', tone: 'accent' }, { x: c.ask, label: 'Ask', tone: 'ink' }], zones: [{ to: start, label: 'Limit fills here', tone: 'accent' }, { from: c.ask, label: 'Market fills here', tone: 'warn' }] }
 ```
 
 
@@ -101,7 +101,7 @@ Now suppose instead that while you were waiting, ACME ticked up to $100.20. The 
 :::
 
 ```figure ladder
-{ caption: `Working the order up from just under the mid: ${usd(start)}, then ${usd(start + 0.01)}, then a fill at ${usd(fill)}, ${usd(c.ask - fill)} under the ask and ${usd(saved)} saved on ten contracts. Your ${usd(c.ask - 0.02)} maximum was never reached.`, alt: `Price line from the bid ${usd(c.bid)} to the ask ${usd(c.ask)} showing three limit prices stepping up to a fill at ${usd(fill)}, and the pre-set maximum ${usd(c.ask - 0.02)}.`, min: c.bid - 0.01, max: c.ask + 0.01, fmt: 'usd', points: [{ x: c.bid, label: 'Bid', tone: 'put' }, { x: start, label: '1st', tone: 'muted', hideValue: true }, { x: start + 0.01, label: '2nd', tone: 'muted', hideValue: true }, { x: fill, label: 'Filled', tone: 'accent' }, { x: c.ask - 0.02, label: 'Max', tone: 'warn' }, { x: c.ask, label: 'Ask', tone: 'call' }], zones: [{ from: fill, to: c.ask, label: `Saved ${usd(c.ask - fill)} a share`, tone: 'neutral' }] }
+{ caption: `Working the order up from just under the mid: ${usd(start)}, then ${usd(start + 0.01)}, then a fill at ${usd(fill)}, ${usd(c.ask - fill)} under the ask and ${usd(saved)} saved on ten contracts. Your ${usd(c.ask - 0.02)} maximum was never reached.`, alt: `Price line from the bid ${usd(c.bid)} to the ask ${usd(c.ask)} showing three limit prices stepping up to a fill at ${usd(fill)}, and the pre-set maximum ${usd(c.ask - 0.02)}.`, min: c.bid - 0.01, max: c.ask + 0.01, fmt: 'usd', points: [{ x: c.bid, label: 'Bid', tone: 's4' }, { x: start, label: '1st', tone: 'muted', hideValue: true }, { x: start + 0.01, label: '2nd', tone: 'muted', hideValue: true }, { x: fill, label: 'Filled', tone: 'accent' }, { x: c.ask - 0.02, label: 'Max', tone: 'warn' }, { x: c.ask, label: 'Ask', tone: 'ink' }], zones: [{ from: fill, to: c.ask, label: `Saved ${usd(c.ask - fill)} a share`, tone: 'neutral' }] }
 ```
 
 

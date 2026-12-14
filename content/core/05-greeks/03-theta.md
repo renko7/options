@@ -70,7 +70,7 @@ Away from the money the picture is different. Here is theta for an in-the-money,
 {{ dtes.map((d) => `| ${d} | ${usd(row(d, 90).call.theta, 4)} | ${usd(row(d, 100).call.theta, 4)} | ${usd(row(d, 110).call.theta, 4)} |`).join('\n') }}
 
 ```figure line
-{ caption: `Theta across strikes at three expirations. With 30 days left it is a broad, shallow dip; with 2 days left it is a deep spike at the 100 strike (${usd(row(2, 100).call.theta)} a day), while the 90 and 110 calls barely decay at all.`, alt: 'Three curves of call theta against strike: a shallow dip at 30 days, deeper at 9 days, and a sharp narrow spike at the 100 strike at 2 days.', x: { min: 85, max: 115, fmt: 'strike', label: 'Strike (ACME at $100)' }, y: { fmt: 'usd', label: 'Theta per share per day' }, series: [{ name: '30 days', tone: 'call', points: kG3.map((k) => [k, thK(k, 30)]) }, { name: '9 days', tone: 's3', points: kG3.map((k) => [k, thK(k, 9)]) }, { name: '2 days', tone: 'loss', points: kG3.map((k) => [k, thK(k, 2)]) }] }
+{ caption: `Theta across strikes at three expirations. With 30 days left it is a broad, shallow dip; with 2 days left it is a deep spike at the 100 strike (${usd(row(2, 100).call.theta)} a day), while the 90 and 110 calls barely decay at all.`, alt: 'Three curves of call theta against strike: a shallow dip at 30 days, deeper at 9 days, and a sharp narrow spike at the 100 strike at 2 days.', x: { min: 85, max: 115, fmt: 'strike', label: 'Strike (ACME at $100)' }, y: { fmt: 'usd', label: 'Theta per share per day' }, series: [{ name: '30 days', tone: 'call', points: kG3.map((k) => [k, thK(k, 30)]) }, { name: '9 days', tone: 's3', points: kG3.map((k) => [k, thK(k, 9)]) }, { name: '2 days', tone: 'ink', points: kG3.map((k) => [k, thK(k, 2)]) }] }
 ```
 
 

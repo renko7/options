@@ -25,12 +25,13 @@ const lc95 = [{ kind: 'call', qty: 1, strike: 95, premium: c95.ask }];
 const d10stock = payoff.pnlAt(stock, crash, 10, env);
 const d10pp = payoff.pnlAt(pp, crash, 10, env);
 const d10ppV = payoff.pnlAt(pp, crash, 10, { ...env, ivShift: 0.10 });
+const shPnl = (x) => payoff.pnlAtExpiry(stock, x);
 ```
 
 A stock position has no floor. If you own 100 ACME at $100, a bad quarter, a lawsuit or a market panic can take any amount off it, and a stop-loss order only sells at whatever price the market offers once it is triggered, which after an overnight gap may be far below your stop. A [[protective put]] gives you a floor that does not depend on the market being orderly: the right to sell at the strike, whatever happens.
 
 ```figure compare
-{ caption: `If ACME gaps overnight from $100 to $80, a stop-loss at $95 sells near $80 and loses ${usd(2000)}; the 95 put still sells at $95, for a loss of ${usd(-payoff.pnlAtExpiry(pp, 80))} including its premium. A gap to $70 widens the gap between them.`, alt: 'Grouped bars: after a gap to $80 and to $70, the stop-loss loses $2,000 and $3,000; the protective put loses the same smaller amount in both.', series: [{ name: 'Stop-loss at $95', tone: 'ink' }, { name: 'Shares + 95 put', tone: 'accent' }], groups: [{ label: 'Gap to $80', values: [-2000, payoff.pnlAtExpiry(pp, 80)] }, { label: 'Gap to $70', values: [-3000, payoff.pnlAtExpiry(pp, 70)] }], fmt: 'signed' }
+{ caption: `If ACME gaps overnight from $100 to $80, a stop-loss at $95 sells near $80 and loses ${usd(-shPnl(80))}; the 95 put still sells at $95, for a loss of ${usd(-payoff.pnlAtExpiry(pp, 80))} including its premium. A gap to $70 widens the gap between them.`, alt: `Grouped bars: after a gap to $80 and to $70, the stop-loss loses ${usd(-shPnl(80), 0)} and ${usd(-shPnl(70), 0)}; the protective put loses the same smaller amount in both, ${usd(-payoff.pnlAtExpiry(pp, 80), 0)}.`, series: [{ name: 'Stop-loss at $95', tone: 'ink' }, { name: 'Shares + 95 put', tone: 'accent' }], groups: [{ label: 'Gap to $80', values: [shPnl(80), payoff.pnlAtExpiry(pp, 80)] }, { label: 'Gap to $70', values: [shPnl(70), payoff.pnlAtExpiry(pp, 70)] }], fmt: 'signed' }
 ```
 
 
@@ -49,7 +50,7 @@ At expiration on {{ longDate(exp) }}:
 :::
 
 ```figure line
-{ caption: `The shares (dashed) and the put (orange) add up to the green line. Below $95 the put makes back every dollar the shares lose, so the total stops at ${usd(s.maxLoss)}; at $100 you are down the premium; at $120 you keep ${signedUsd(payoff.pnlAtExpiry(pp, 120))}.`, alt: 'Three lines: 100 shares, a long December 95 put, and their sum, flat below $95 and rising above.', x: { min: 75, max: 130, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Protective put', tone: 'accent', points: legLine(pp, 75, 130) }, { name: '100 shares', tone: 'ink', dash: true, points: legLine(stock, 75, 130) }, { name: 'Long 95 put', tone: 'put', points: legLine(putLeg, 75, 130) }], dots: [{ x: 80, y: payoff.pnlAtExpiry(pp, 80), label: `$80: ${signedUsd(payoff.pnlAtExpiry(pp, 80), 0)}`, tone: 'loss', below: false, anchor: 'start' }, { x: 100, y: payoff.pnlAtExpiry(pp, 100), label: `$100: ${signedUsd(payoff.pnlAtExpiry(pp, 100), 0)}`, tone: 'loss', below: true, anchor: 'start' }, { x: 120, y: payoff.pnlAtExpiry(pp, 120), label: `$120: ${signedUsd(payoff.pnlAtExpiry(pp, 120), 0)}`, tone: 'gain', below: true, anchor: 'start' }] }
+{ caption: `The shares (dashed) and the put (orange) add up to the green line. Below $95 the put makes back every dollar the shares lose, so the total stops at ${usd(s.maxLoss)}; at $100 you are down the premium; at $120 you keep ${signedUsd(payoff.pnlAtExpiry(pp, 120))}.`, alt: 'Three lines: 100 shares, a long December 95 put, and their sum, flat below $95 and rising above.', height: 300, x: { min: 75, max: 130, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Protective put', tone: 'accent', points: legLine(pp, 75, 130) }, { name: '100 shares', tone: 'ink', dash: true, points: legLine(stock, 75, 130) }, { name: 'Long 95 put', tone: 'put', points: legLine(putLeg, 75, 130) }], dots: [{ x: 80, y: payoff.pnlAtExpiry(pp, 80), label: `$80: ${signedUsd(payoff.pnlAtExpiry(pp, 80), 0)}`, tone: 'loss', below: false, anchor: 'start' }, { x: 100, y: payoff.pnlAtExpiry(pp, 100), label: `$100: ${signedUsd(payoff.pnlAtExpiry(pp, 100), 0)}`, tone: 'loss', below: true, anchor: 'start' }, { x: 120, y: payoff.pnlAtExpiry(pp, 120), label: `$120: ${signedUsd(payoff.pnlAtExpiry(pp, 120), 0)}`, tone: 'gain', below: true, anchor: 'start' }] }
 ```
 
 
@@ -119,7 +120,7 @@ A protective put pays off before expiration as well. If ACME falls to ${{ int(cr
 The failure mode is a slow drift down that never reaches the strike. If ACME ends December at $96, the put expires worthless and you lose {{ usd(-payoff.pnlAtExpiry(pp, 96)) }}: {{ usd(400) }} on the stock and the whole premium. Protection pays only below the strike.
 
 ```figure stack
-{ caption: `The loss at $96 is almost the maximum loss. Ending at $96 costs $400 on the shares plus the ${usd(cost * 100)} premium, ${usd(-payoff.pnlAtExpiry(pp, 96))}; a crash to $80 costs only ${usd(payoff.pnlAtExpiry(pp, 96) - payoff.pnlAtExpiry(pp, 80))} more.`, alt: 'Two bars of loss: at $96, a $400 stock loss plus the premium; at $80, a $500 stock loss to the strike plus the premium.', fmt: 'usd0', labelWidth: 140, bars: [{ label: 'ACME ends at $96', parts: [{ label: 'Shares', value: 400, tone: 'ink' }, { label: 'Premium', value: cost * 100, tone: 'put' }] }, { label: 'ACME ends at $80', parts: [{ label: 'Shares to $95', value: 500, tone: 'ink' }, { label: 'Premium', value: cost * 100, tone: 'put' }] }] }
+{ caption: `The loss at $96 is almost the maximum loss. Ending at $96 costs ${usd(-shPnl(96), 0)} on the shares plus the ${usd(cost * 100)} premium, ${usd(-payoff.pnlAtExpiry(pp, 96))}; a crash to $80 costs only ${usd(payoff.pnlAtExpiry(pp, 96) - payoff.pnlAtExpiry(pp, 80))} more.`, alt: `Two bars of loss: at $96, a ${usd(-shPnl(96), 0)} stock loss plus the premium; at $80, a ${usd(-shPnl(95), 0)} stock loss to the strike plus the premium.`, fmt: 'usd0', labelWidth: 140, bars: [{ label: 'ACME ends at $96', parts: [{ label: 'Shares', value: -shPnl(96), tone: 'ink' }, { label: 'Premium', value: cost * 100, tone: 'put' }] }, { label: 'ACME ends at $80', parts: [{ label: 'Shares to $95', value: -shPnl(95), tone: 'ink' }, { label: 'Premium', value: cost * 100, tone: 'put' }] }] }
 ```
 
 

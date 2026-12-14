@@ -54,7 +54,7 @@ If you hold a capital asset for more than 1 year, the gain or loss is long-term;
 :::
 
 ```figure timeline
-{ caption: `Counting the holding period for an option bought on ${longDate(TODAY)}: the count starts the next day, a sale on ${longDate('2027-11-18')} is exactly one year and still short-term, and ${longDate('2027-11-19')} is the first long-term day.`, alt: 'Timeline from November 18, 2026 to November 19, 2027: purchase, the day the count starts, the one-year mark that is still short-term, and the first long-term day.', start: TODAY, end: '2027-11-19', events: [{ date: TODAY, label: 'Buy (trade date)', tone: 'accent' }, { date: '2026-11-19', label: 'Count starts', tone: 'muted' }, { date: '2027-11-18', label: 'Exactly 1 year: short-term', tone: 'warn' }, { date: '2027-11-19', label: 'Long-term from here', tone: 'call' }], spans: [{ from: '2026-11-19', to: '2027-11-18', label: '1 year or less: short-term' }] }
+{ caption: `Counting the holding period for an option bought on ${longDate(TODAY)}: the count starts the next day, a sale on ${longDate('2027-11-18')} is exactly one year and still short-term, and ${longDate('2027-11-19')} is the first long-term day.`, alt: 'Timeline from November 18, 2026 to November 19, 2027: purchase, the day the count starts, the one-year mark that is still short-term, and the first long-term day.', start: TODAY, end: '2027-11-19', events: [{ date: TODAY, label: 'Buy (trade date)', tone: 'accent' }, { date: '2026-11-19', label: 'Count starts', tone: 'muted' }, { date: '2027-11-18', label: 'Exactly 1 year: short-term', tone: 'warn' }, { date: '2027-11-19', label: 'Long-term from here', tone: 'ink' }], spans: [{ from: '2026-11-19', to: '2027-11-18', label: '1 year or less: short-term' }] }
 ```
 
 

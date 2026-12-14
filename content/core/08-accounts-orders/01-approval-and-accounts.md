@@ -40,7 +40,7 @@ Most brokers use four or five tiers, built roughly like this:
 | Highest | Naked calls and puts; sometimes naked index options as a separate top tier | Large or unlimited risk |
 
 ```figure flow
-{ caption: 'Approval levels climb with the size of the possible loss: from positions no riskier than owning the stock, to a loss capped at the premium, to defined-risk spreads, to naked options with large or unlimited loss.', alt: 'Four boxes from lowest to highest approval tier: covered calls, long options, spreads, naked options, each with the risk it carries.', steps: [{ label: 'Lowest', sub: 'covered calls; often cash-secured puts' }, { label: 'Second', sub: 'buy calls and puts: lose at most the premium' }, { label: 'Third', sub: 'spreads: defined risk, usually margin' }, { label: 'Highest', sub: 'naked options: large or unlimited risk', tone: 'loss' }], edges: ['', '', ''] }
+{ caption: 'Approval levels climb with the size of the possible loss: from positions no riskier than owning the stock, to a loss capped at the premium, to defined-risk spreads, to naked options with large or unlimited loss.', alt: 'Four boxes from lowest to highest approval tier: covered calls, long options, spreads, naked options, each with the risk it carries.', steps: [{ label: 'Lowest', sub: 'covered calls; often cash-secured puts' }, { label: 'Second', sub: 'buy calls and puts: lose at most the premium' }, { label: 'Third', sub: 'spreads: defined risk, usually margin' }, { label: 'Highest', sub: 'naked options: large or unlimited risk', tone: 'warn' }], edges: ['', '', ''] }
 ```
 
 
@@ -76,7 +76,7 @@ Cash accounts have settlement rules. Option trades settle on T+1, so proceeds fr
 A [[margin account]] lets you borrow from your broker against the securities in the account, and, for options, lets you carry positions secured by a margin requirement rather than by the full cash amount at risk. You sign a margin agreement, which gives the broker the right to sell your positions without asking you if your equity falls below its requirements.
 
 ```figure flow
-{ caption: 'What the margin agreement lets the broker do. When your equity falls below the requirement you get a margin call; if you do not meet it, or if markets move fast, the broker sells positions without asking.', alt: 'Flowchart: positions move against you, equity falls below the requirement, the broker issues a margin call, and you either deposit cash or close positions, or the broker liquidates them.', steps: [{ label: 'Position moves against you' }, { label: 'Equity below requirement', tone: 'warn' }, { label: 'Margin call', sub: 'deposit or reduce' }, { label: 'Not met: broker sells', sub: 'at market prices, without asking', tone: 'loss' }] }
+{ caption: 'What the margin agreement lets the broker do. When your equity falls below the requirement you get a margin call; if you do not meet it, or if markets move fast, the broker sells positions without asking.', alt: 'Flowchart: positions move against you, equity falls below the requirement, the broker issues a margin call, and you either deposit cash or close positions, or the broker liquidates them.', steps: [{ label: 'Position moves against you' }, { label: 'Equity below requirement', tone: 'warn' }, { label: 'Margin call', sub: 'deposit or reduce' }, { label: 'Not met: broker sells', sub: 'at market prices, without asking', tone: 'warn' }] }
 ```
 
 
@@ -88,11 +88,6 @@ A [[margin account]] lets you borrow from your broker against the securities in 
 Margin accounts are needed for most spreads and for any naked short option. The detailed requirements are in [the next Lesson](#core-08-option-margin).
 
 [[Portfolio margin]] is a separate kind of margin account for experienced traders with large balances. Instead of a fixed formula for each position, the requirement is set by the worst loss across a range of price moves for the portfolio as a whole, which is often much lower for hedged positions and can be higher for concentrated ones. FINRA's minimum equity for a portfolio margin account is $100,000 where the broker monitors it in real time intraday, and brokers commonly require more, along with a higher options approval level.
-
-```figure compare
-{ caption: 'The regulatory minimum equity to open and borrow in a margin account is $2,000; for portfolio margin it is $100,000, fifty times as much, and brokers often ask more of both.', alt: 'Two bars: the $2,000 minimum for a margin account and the $100,000 minimum for portfolio margin.', fmt: 'usd0', series: [{ name: 'Regulatory minimum equity', tone: 'accent' }], groups: [{ label: 'Margin account', values: [2000] }, { label: 'Portfolio margin', values: [100000] }] }
-```
-
 
 :::example One ACME put, three ways to carry it
 You want to sell one ACME December 95 put at {{ usd(prem) }}, collecting {{ usd(prem * 100) }}. You are willing to own 100 ACME shares at $95.

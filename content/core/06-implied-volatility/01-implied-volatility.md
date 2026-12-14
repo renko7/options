@@ -59,7 +59,7 @@ Because a quote has a bid and an ask, an option really has three implied volatil
 So buying at the ask means paying about {{ num((ivAsk - ivMidC) * 100, 1) }} vol points more than the mid. Traders think of the [[bid-ask spread]] in exactly these terms: a spread of "a point wide" is a quote whose bid and ask are one vol point apart. When a platform shows a single implied volatility per option, it is usually computed from the mid.
 
 ```figure ladder
-{ caption: `The December 100 call's quote in vol points: ${pct(ivBid, 1)} at the bid, ${pct(ivMidC, 1)} at the mid, ${pct(ivAsk, 1)} at the ask. Buying at the ask pays about ${num((ivAsk - ivMidC) * 100, 1)} points over the mid.`, alt: 'Ladder of implied volatility with the bid, mid and ask marked, and the gap from mid to ask shaded.', min: ivBid - 0.005, max: ivAsk + 0.005, fmt: 'pct1', points: [{ x: ivBid, label: 'Bid', tone: 'muted' }, { x: ivMidC, label: 'Mid', tone: 'ink' }, { x: ivAsk, label: 'Ask', tone: 'call' }], zones: [{ from: ivMidC, to: ivAsk, label: 'Paid over mid', tone: 'loss' }] }
+{ caption: `The December 100 call's quote in vol points: ${pct(ivBid, 1)} at the bid, ${pct(ivMidC, 1)} at the mid, ${pct(ivAsk, 1)} at the ask. Buying at the ask pays about ${num((ivAsk - ivMidC) * 100, 1)} points over the mid.`, alt: 'Ladder of implied volatility with the bid, mid and ask marked, and the gap from mid to ask shaded.', min: ivBid - 0.005, max: ivAsk + 0.005, fmt: 'pct1', points: [{ x: ivBid, label: 'Bid', tone: 'muted' }, { x: ivMidC, label: 'Mid', tone: 'ink' }, { x: ivAsk, label: 'Ask', tone: 'accent' }], zones: [{ from: ivMidC, to: ivAsk, label: 'Paid over mid', tone: 'loss' }] }
 ```
 
 

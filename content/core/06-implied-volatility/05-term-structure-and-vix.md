@@ -14,7 +14,7 @@ const mv30 = vixLike * Math.sqrt(30 / 365);
 const mvDay = vixLike / Math.sqrt(252);
 const hbr30 = atmIv(HBR, 30);
 const dG5 = Array.from({ length: 79 }, (_, i) => 2 + i * 5).concat([394]);
-const stressed = (d) => atmIv(ACME, d) + 0.02 + 0.15 * Math.exp(-d / 45);
+const stressed = (d) => atmIv(ACME, 394) + 0.02 + 0.15 * Math.exp(-d / 60);
 ```
 
 The [previous Lesson](#core-06-skew-and-smile) looked at implied volatility across strikes for one expiration. This one looks across expirations for one strike, the at-the-money strike. That curve, implied volatility against time to expiration, is the [[term structure]] of volatility. Its shape tells you what the market thinks about the near future compared with the long run, and it is the shape behind the most watched number in options, the VIX.
@@ -46,7 +46,7 @@ The reason is that volatility tends to revert to a long-run average. When market
 In a sell-off the curve flips. Short-dated implied volatility jumps, often by many points in a day, while long-dated implied volatility rises only a little, because the market expects the turmoil to fade. The curve then slopes *down*: inverted, or in backwardation. An inverted term structure is one of the clearest signs of market stress, and it usually reverts to upward-sloping as the stress passes.
 
 ```figure line
-{ caption: `An illustration of inversion. Today's ACME curve (solid) slopes up. On a stress day short-dated implied volatility might jump ${num((stressed(9) - atmIv(ACME, 9)) * 100, 0)} points at 9 days while the one-year rises about ${num((stressed(394) - atmIv(ACME, 394)) * 100, 0)}, so the curve slopes down.`, alt: 'Two curves of implied volatility against days to expiration: today rising gently, and an illustrative stress curve starting much higher at short maturities and falling toward the long end.', x: { min: 0, max: 400, fmt: 'days', label: 'Days to expiration' }, y: { fmt: 'pct', label: 'At-the-money implied volatility' }, series: [{ name: 'Today (contango)', tone: 's4', points: dG5.map((d) => [d, atmIv(ACME, d)]) }, { name: 'Stress day, illustrative (inverted)', tone: 'loss', dash: true, points: dG5.map((d) => [d, stressed(d)]) }] }
+{ caption: `An illustration of inversion. Today's ACME curve (solid) slopes up. On a stress day short-dated implied volatility might jump ${num((stressed(9) - atmIv(ACME, 9)) * 100, 0)} points at 9 days while the one-year rises about ${num((stressed(394) - atmIv(ACME, 394)) * 100, 0)}, so the curve slopes down.`, alt: 'Two curves of implied volatility against days to expiration: today rising gently, and an illustrative stress curve starting much higher at short maturities and falling toward the long end.', x: { min: 0, max: 400, fmt: 'days', label: 'Days to expiration' }, y: { fmt: 'pct', label: 'At-the-money implied volatility' }, series: [{ name: 'Today (contango)', tone: 's4', points: dG5.map((d) => [d, atmIv(ACME, d)]) }, { name: 'Stress day, illustrative (inverted)', tone: 'warn', dash: true, points: dG5.map((d) => [d, stressed(d)]) }] }
 ```
 
 

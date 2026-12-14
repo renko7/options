@@ -69,7 +69,7 @@ If a call you wrote is exercised and you sell the stock, add the premium you rec
 :::
 
 ```figure exchange
-{ caption: `A covered call that is assigned, using the example below: the ${usd(ccPrem * 100)} premium received in 2026 and the $10,500 from the shares are one sale, for ${usd(ccRealized)} a share.`, alt: 'Exchange diagram between you and the call buyer: first you hand over the call and receive the premium; on assignment you deliver 100 shares and receive the strike.', left: 'You', right: 'Buyer', rows: [{ stages: [{ title: 'Write the call', flows: [{ dir: 'right', label: 'January 105 call', kind: 'option' }, { dir: 'left', label: `Premium ${usd(ccPrem * 100, 0)}`, kind: 'cash' }] }, { title: 'Assigned at $105', flows: [{ dir: 'right', label: '100 shares', kind: 'shares' }, { dir: 'left', label: 'Strike $10,500', kind: 'cash' }] }] }] }
+{ caption: `A covered call that is assigned, using the example below: the ${usd(ccPrem * 100)} premium received in 2026 and the $10,500 from the shares are one sale, for ${usd(ccRealized)} a share.`, alt: `Exchange diagram between you and the call holder: first you hand over the call and receive ${usd(ccPrem * 100, 0)}; on assignment you deliver 100 shares and receive $10,500, one sale at ${usd(ccRealized)} a share with a ${usd(ccGain)} long-term gain.`, left: 'You', right: 'Call holder', leftSub: ['writer', 'owns 100 shares'], rightSub: ['long the call'], rows: [{ stages: [{ title: 'Write the call', flows: [{ dir: 'right', label: 'January 105 call', kind: 'option' }, { dir: 'left', label: `Premium ${usd(ccPrem * 100, 0)}`, kind: 'cash' }], foot: ['Not income yet: the premium waits'] }, { title: 'Assigned at $105', flows: [{ dir: 'right', label: '100 shares', kind: 'shares' }, { dir: 'left', label: 'Strike $10,500', kind: 'cash' }], foot: [`One sale at ${usd(ccRealized)} a share: ${usd(ccGain)} long-term`], footTone: 'gain' }] }] }
 ```
 
 
@@ -82,7 +82,7 @@ Suppose instead you had bought the call back just before expiration at {{ usd(bt
 :::
 
 ```figure compare
-{ withTool: true, caption: `Same position, two endings. Assigned: a ${usd(ccGain)} long-term gain on the shares. Bought back at ${usd(btc)}: a ${usd(btcLoss)} short-term loss now, with the shares' gain left unrealized.`, alt: 'Two bars: a large long-term gain if the covered call is assigned, and a short-term loss if it is bought back.', fmt: 'signed', series: [{ name: 'Realized this year', tone: 'accent' }], groups: [{ label: 'Assigned: long-term', values: [ccGain] }, { label: 'Bought back: short-term', values: [-btcLoss] }] }
+{ withTool: true, caption: `Same position, two endings. Assigned: a ${usd(ccGain)} long-term gain on the shares. Bought back at ${usd(btc)}: a ${usd(btcLoss)} short-term loss now, with the shares' gain left unrealized.`, alt: 'Two bars: a large long-term gain if the covered call is assigned, and a short-term loss if it is bought back.', fmt: 'signed', series: [{ name: 'Realized gain or loss', tone: 'accent' }], groups: [{ label: 'Assigned: long-term', values: [ccGain] }, { label: 'Bought back: short-term', values: [-btcLoss] }] }
 ```
 
 

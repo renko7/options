@@ -37,7 +37,7 @@ Every row of a chain shows several prices for the same contract. They mean diffe
 - **[[Last price]]**: the price of the most recent trade, which may have happened seconds ago or yesterday.
 
 ```figure ladder
-{ caption: `The December 105 call's quote on one line. You sell at the bid, ${usd(c105.bid)}, buy at the ask, ${usd(c105.ask)}, and the mid, ${m(c105.mid)}, sits halfway across the ${usd(spr(c105))} spread.`, alt: `Price line for the December 105 call: bid ${usd(c105.bid)}, mid ${m(c105.mid)}, ask ${usd(c105.ask)}, with the spread shaded between bid and ask.`, min: c105.bid - 0.06, max: c105.ask + 0.06, fmt: 'usd', points: [{ x: c105.bid, label: 'Bid', tone: 's4' }, { x: c105.mid, label: 'Mid', tone: 'muted', hideValue: true }, { x: c105.ask, label: 'Ask', tone: 'accent' }], zones: [{ from: c105.bid, to: c105.ask, label: `Spread ${usd(spr(c105))}`, tone: 'neutral' }] }
+{ caption: `The December 105 call's quote on one line. You sell at the bid, ${usd(c105.bid)}, buy at the ask, ${usd(c105.ask)}, and the mid, ${m(c105.mid)}, sits halfway across the ${usd(spr(c105))} spread.`, alt: `Price line for the December 105 call: bid ${usd(c105.bid)}, mid ${m(c105.mid)}, ask ${usd(c105.ask)}, with the spread shaded between bid and ask.`, min: c105.bid - 0.06, max: c105.ask + 0.06, fmt: 'usd', points: [{ x: c105.bid, label: 'Bid', tone: 's4' }, { x: c105.mid, label: 'Mid', tone: 'muted', hideValue: true }, { x: c105.ask, label: 'Ask', tone: 'ink' }], zones: [{ from: c105.bid, to: c105.ask, label: `Spread ${usd(spr(c105))}`, tone: 'neutral' }] }
 ```
 
 
@@ -63,7 +63,7 @@ The live market is bid {{ usd(c110.bid) }}, ask {{ usd(c110.ask) }}. A seller wh
 :::
 
 ```figure ladder
-{ caption: `The December 110 call's stale last price, ${usd(lastPx)}, sits above the whole live market (${usd(c110.bid)} bid, ${usd(c110.ask)} ask). Nobody will pay it now.`, alt: `Price line: bid ${usd(c110.bid)} and ask ${usd(c110.ask)} with the live market shaded between them, and the last trade ${usd(lastPx)} well to the right.`, min: c110.bid - 0.08, max: lastPx + 0.08, fmt: 'usd', points: [{ x: c110.bid, label: 'Bid', tone: 's4' }, { x: c110.ask, label: 'Ask', tone: 'accent' }, { x: lastPx, label: 'Last (stale)', tone: 'warn' }], zones: [{ from: c110.bid, to: c110.ask, label: 'Live market', tone: 'neutral' }] }
+{ caption: `The December 110 call's stale last price, ${usd(lastPx)}, sits above the whole live market (${usd(c110.bid)} bid, ${usd(c110.ask)} ask). Nobody will pay it now.`, alt: `Price line: bid ${usd(c110.bid)} and ask ${usd(c110.ask)} with the live market shaded between them, and the last trade ${usd(lastPx)} well to the right.`, min: c110.bid - 0.08, max: lastPx + 0.08, fmt: 'usd', points: [{ x: c110.bid, label: 'Bid', tone: 's4' }, { x: c110.ask, label: 'Ask', tone: 'ink' }, { x: lastPx, label: 'Last (stale)', tone: 'warn' }], zones: [{ from: c110.bid, to: c110.ask, label: 'Live market', tone: 'neutral' }] }
 ```
 
 

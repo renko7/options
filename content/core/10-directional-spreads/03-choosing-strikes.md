@@ -36,6 +36,7 @@ const legLine = (legs, a, b) => gr(a, b).map((x) => [x, payoff.pnlAtExpiry(legs,
 const byP = rows.slice().sort((u, v) => u.pProfit - v.pProfit);
 const scale = (legs, n) => legs.map((l) => ({ ...l, qty: l.qty * n }));
 const two110 = scale(S['100/110'].legs, 2), three105 = scale(S['100/105'].legs, 3);
+const janLeft = 58 - 30;
 const decAt105 = payoff.pnlAt(decS.legs, 105, 30, env), janAt105 = payoff.pnlAt(janS.legs, 105, 30, env);
 ```
 
@@ -55,15 +56,15 @@ Read across the rows. The out-of-the-money 105/110 spread offers almost {{ num(S
 The last column is the point. At the market's own odds, every spread's expected P&L is a few dollars below zero: the slippage from the mid, and nothing else.
 :::
 
-```figure line
-{ caption: `The five spreads on one curve: the more often a spread makes money, the less it pays for the risk. The 105/110 pays ${num(S['105/110'].ratio, 1)} to 1 and wins ${pct(S['105/110'].pProfit, 0)} of the time; the 95/100 pays ${num(S['95/100'].ratio, 2)} to 1 and wins ${pct(S['95/100'].pProfit, 0)}.`, alt: 'A falling curve of reward-to-risk against chance of profit, through five dots for the December call spreads from 105/110 at the top left to 95/100 at the bottom right.', x: { min: 0.1, max: 0.8, fmt: 'pct', label: 'Chance of any profit (market odds)' }, y: { fmt: 'num', label: 'Reward : risk', zero: true }, series: [{ name: 'December call spreads', tone: 'accent', points: byP.map((x) => [x.pProfit, x.ratio]) }], dots: byP.map((x, i) => ({ x: x.pProfit, y: x.ratio, label: `${x.a}/${x.b}`, tone: 'call', below: i === 2 || i === 4, anchor: i === 2 || i === 4 ? 'end' : 'start' })) }
+```figure compare
+{ caption: `Expected P&L of each spread at the market's own odds, per spread: every bar sits a few dollars below zero, from ${signedUsd(Math.min(...rows.map((x) => x.ev)))} to ${signedUsd(Math.max(...rows.map((x) => x.ev)))}. That is the cost of filling a little worse than the mid.`, alt: 'Five small negative bars, one per December call spread, all within a few dollars of zero.', series: [{ name: 'Expected P&L at market odds', tone: 'accent' }], groups: rows.map((x) => ({ label: `${x.a}/${x.b}`, values: [x.ev] })), fmt: 'signed', axisFmt: 'usd0' }
 ```
 
 
 This is not a coincidence. A spread's price is, roughly, the width times the chance of finishing above the strikes, plus a share of the width for finishing between them. The market prices the trade so that high payoffs come with low probabilities. A trade that "wins 70% of the time" and a trade that "pays 4 to 1" are both fairly priced bets; neither is an edge.
 
-```figure compare
-{ caption: `Expected P&L of each spread at the market's own odds, per spread: every bar sits a few dollars below zero, from ${signedUsd(Math.min(...rows.map((x) => x.ev)))} to ${signedUsd(Math.max(...rows.map((x) => x.ev)))}. That is the cost of filling a little worse than the mid.`, alt: 'Five small negative bars, one per December call spread, all within a few dollars of zero.', series: [{ name: 'Expected P&L at market odds', tone: 'accent' }], groups: rows.map((x) => ({ label: `${x.a}/${x.b}`, values: [x.ev] })), fmt: 'signed', axisFmt: 'usd0' }
+```figure line
+{ caption: `The five spreads on one curve: the more often a spread makes money, the less it pays for the risk. The 105/110 pays ${num(S['105/110'].ratio, 1)} to 1 and wins ${pct(S['105/110'].pProfit, 0)} of the time; the 95/100 pays ${num(S['95/100'].ratio, 2)} to 1 and wins ${pct(S['95/100'].pProfit, 0)}.`, alt: 'A falling curve of reward-to-risk against chance of profit, through five dots for the December call spreads from 105/110 at the top left to 95/100 at the bottom right.', x: { min: 0.1, max: 0.8, fmt: 'pct', label: 'Chance of any profit (market odds)' }, y: { fmt: 'num', label: 'Reward : risk', zero: true }, series: [{ name: 'December call spreads', tone: 'accent', points: byP.map((x) => [x.pProfit, x.ratio]) }], dots: byP.map((x, i) => ({ x: x.pProfit, y: x.ratio, label: `${x.a}/${x.b}`, tone: 'call', below: i === 2 || i === 4, anchor: i === 2 || i === 4 ? 'end' : 'start' })) }
 ```
 
 
@@ -116,7 +117,7 @@ If ACME had instead dipped to $97 by mid-December and recovered to $105 by mid-J
 :::
 
 ```figure line
-{ caption: `P&L on December expiration day. The December spread has reached its final shape and shows ${usd(decAt105)} at $105; the January spread, with 28 days left, is still a gentle curve and shows ${usd(janAt105)} there.`, alt: 'Two P&L curves on December expiration day: the December spread, a sharp flat-rise-flat shape, and the January spread, a smooth S-curve below it at $105.', x: { min: 90, max: 115, fmt: 'strike', label: 'ACME price on December 18' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'December 100/105', tone: 'accent', points: gr(90, 115).map((x) => [x, payoff.pnlAt(decS.legs, x, 30, env)]) }, { name: 'January 100/105 (28 days left)', tone: 's4', points: gr(90, 115).map((x) => [x, payoff.pnlAt(janS.legs, x, 30, env)]) }], dots: [{ x: 105, y: decAt105, label: `December ${usd(decAt105, 0)}`, tone: 'accent', below: false, anchor: 'end' }, { x: 105, y: janAt105, label: `January ${usd(janAt105, 0)}`, tone: 's4', below: true, anchor: 'start' }] }
+{ caption: `P&L on December expiration day. The December spread has reached its final shape and shows ${usd(decAt105)} at $105; the January spread, with ${janLeft} days left, is still a gentle curve and shows ${usd(janAt105)} there.`, alt: 'Two P&L curves on December expiration day: the December spread, a sharp flat-rise-flat shape, and the January spread, a smooth S-curve below it at $105.', x: { min: 90, max: 115, fmt: 'strike', label: `ACME price on ${longDate(expiryDate(30))}` }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'December 100/105', tone: 'accent', points: gr(90, 115).map((x) => [x, payoff.pnlAt(decS.legs, x, 30, env)]) }, { name: `January 100/105 (${janLeft} days left)`, tone: 's4', points: gr(90, 115).map((x) => [x, payoff.pnlAt(janS.legs, x, 30, env)]) }], dots: [{ x: 105, y: decAt105, label: `December ${usd(decAt105, 0)}`, tone: 'accent', below: false, anchor: 'end' }, { x: 105, y: janAt105, label: `January ${usd(janAt105, 0)}`, tone: 's4', below: true, anchor: 'start' }] }
 ```
 
 

@@ -87,7 +87,7 @@ On a day when HBR falls 1.5% to 4,925, the put settles 50 points in the money. T
 :::
 
 ```figure payoff
-{ caption: `The short 4,975/5,025 strangle at the close: ${usd(strCredit * 100, 0)} kept anywhere between the strikes, losses of $100 a point beyond the break-evens. A 1.5% fall to 4,925 costs ${usd(strLoss, 0)}, about ${num(strMultiple, 0)} times the credit.`, alt: 'Expiration P&L of a short HBR strangle: a small flat gain between 4,975 and 5,025, falling steeply on both sides, with the 4,925 outcome marked.', underlying: 'HBR', legs: strangle, range: [4880, 5120], breakevens: false, dots: [{ x: payoff.breakevens(strangle)[0], y: 0, label: `Break-even ${num(payoff.breakevens(strangle)[0], 0)}`, tone: 'ink', anchor: 'end', below: true }, { x: payoff.breakevens(strangle)[1], y: 0, label: `Break-even ${num(payoff.breakevens(strangle)[1], 0)}`, tone: 'ink', anchor: 'start', below: true }, { x: 4925, y: -strLoss, label: `4,925: ${signedUsd(-strLoss, 0)}`, tone: 'loss', anchor: 'start', below: false }] }
+{ caption: `The short 4,975/5,025 strangle at the close: ${usd(strCredit * 100, 0)} kept anywhere between the strikes, losses of $100 a point beyond the break-evens. A 1.5% fall to 4,925 costs ${usd(strLoss, 0)}, about ${num(strMultiple, 0)} times the credit.`, alt: 'Expiration P&L of a short HBR strangle: a small flat gain between 4,975 and 5,025, falling steeply on both sides, with the 4,925 outcome marked.', underlying: 'HBR', legs: strangle, range: [4880, 5120], breakevens: false, dots: [{ x: payoff.breakevens(strangle)[0], y: 0, label: `Break-even ${num(payoff.breakevens(strangle)[0], 0)}`, tone: 'ink', anchor: 'end', below: false }, { x: payoff.breakevens(strangle)[1], y: 0, label: `Break-even ${num(payoff.breakevens(strangle)[1], 0)}`, tone: 'ink', anchor: 'start', below: false }, { x: 4925, y: -strLoss, label: `4,925: ${signedUsd(-strLoss, 0)}`, tone: 'loss', anchor: 'start', below: true }] }
 ```
 
 
@@ -132,7 +132,7 @@ If you trade several times a day, the budget is for the day, not for each trade.
 :::
 
 ```figure stack
-{ caption: `Against a ${usd(budget, 0)} daily loss budget, one HBR iron condor (max loss ${usd(icMaxLoss, 0)}) does not fit; ${int(nMini)} one-tenth-size condors, at ${usd(miniLoss, 0)} each, do.`, alt: 'Horizontal bars: the daily loss budget, the much longer maximum loss of one full-size condor, and several small one-tenth-size condors that together fit inside the budget.', fmt: 'usd0', labelWidth: 150, bars: [{ label: 'Daily loss budget', parts: [{ label: 'Budget', value: budget, tone: 'muted' }] }, { label: '1 HBR condor', parts: [{ label: 'Max loss', value: icMaxLoss, tone: 'loss' }] }, { label: `${int(nMini)} mini condors`, parts: Array.from({ length: nMini }, (_, i) => ({ value: miniLoss, tone: i % 2 ? 's3' : 'accent' })) }] }
+{ caption: `Against a ${usd(budget, 0)} daily loss budget, one HBR iron condor (max loss ${usd(icMaxLoss, 0)}) does not fit; ${int(nMini)} one-tenth-size condors, at ${usd(miniLoss, 0)} each, do.`, alt: 'Horizontal bars: the daily loss budget, the much longer maximum loss of one full-size condor, and several small one-tenth-size condors that together fit inside the budget.', fmt: 'usd0', labelWidth: 150, bars: [{ label: 'Daily loss budget', parts: [{ label: 'Budget', value: budget, tone: 'muted' }] }, { label: '1 HBR condor', parts: [{ label: 'Max loss', value: icMaxLoss, tone: 'loss' }] }, { label: `${int(nMini)} mini condors`, parts: Array.from({ length: nMini }, () => ({ value: miniLoss, tone: 'loss' })) }] }
 ```
 
 

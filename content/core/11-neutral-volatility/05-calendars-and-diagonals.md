@@ -45,13 +45,14 @@ const prices = [85, 90, 95, 100, 105, 110, 115];
 const gr = (a, b, st = 0.5) => Array.from({ length: Math.round((b - a) / st) + 1 }, (_, i) => a + i * st);
 const cv = (dteLeft, iv) => bs.price({ S: 100, K: 100, T: Math.max(dteLeft, 0.0001) / 365, r: RATE, q: ACME.q, sigma: iv, type: 'call' });
 const decV = (d) => cv(30 - d, D(100).call.iv), janV = (d) => cv(58 - d, J(100).call.iv);
-const ccCost = (100 - D(105).call.bid) * 100;
+const sharesCost = 100 * 100;
+const gapDays = Math.round((Date.parse(back) - Date.parse(front)) / 864e5);
 ```
 
 Every spread so far has used one expiration. A [[calendar spread]] uses two: it sells a near-term option and buys a longer-dated option at the same strike. Because the two legs decay at different speeds and respond differently to implied volatility, a calendar has a profile no single-expiration trade can produce: it earns time decay *and* gains when implied volatility rises.
 
 ```figure timeline
-{ caption: `Two expirations, one trade. The short December call expires on ${longDate(front)}; the long January call lives 28 days longer, to ${longDate(back)}, and its life spans ACME's earnings report on ${longDate(ACME_EARNINGS)}.`, alt: 'Timeline from November 18, 2026 to January 15, 2027: today, December expiration of the short call, ACME earnings on January 12, January expiration of the long call 28 days after the December one.', start: TODAY, end: back, events: [{ date: TODAY, label: 'Open the calendar', tone: 'ink' }, { date: front, label: 'Short Dec call expires', tone: 's4' }, { date: ACME_EARNINGS, label: 'Earnings', tone: 'warn' }, { date: back, label: 'Long Jan call expires', tone: 'call' }] }
+{ caption: `Two expirations, one trade. The short December call expires on ${longDate(front)}; the long January call lives ${gapDays} days longer, to ${longDate(back)}, and its life spans ACME's earnings report on ${longDate(ACME_EARNINGS)}.`, alt: `Timeline from ${longDate(TODAY)} to ${longDate(back)}: today, December expiration of the short call on ${longDate(front)}, ACME earnings on ${longDate(ACME_EARNINGS)}, January expiration of the long call ${gapDays} days after the December one.`, start: TODAY, end: back, events: [{ date: TODAY, label: 'Open the calendar', tone: 'ink' }, { date: front, label: 'Short Dec call expires', tone: 's4' }, { date: ACME_EARNINGS, label: 'Earnings', tone: 'warn' }, { date: back, label: 'Long Jan call expires', tone: 'call' }] }
 ```
 
 
@@ -72,7 +73,7 @@ The trade is judged at the front expiration, {{ longDate(front) }}. On that day 
 :::
 
 ```figure line
-{ caption: `The calendar on December expiration day under three volatility outcomes. With implied volatility unchanged it peaks near ${usd(at30(cal, 100))} at $100 and breaks even near ${usd(be[0])} and ${usd(be[1])}; 5 points higher lifts the whole tent to ${usd(at30(cal, 100, 0.05))} at the peak, 5 points lower drops it to ${usd(at30(cal, 100, -0.05))}.`, alt: 'Three rounded tent-shaped P&L curves on December expiration day, for implied volatility up 5 points, unchanged, and down 5 points; all peak at $100.', x: { min: 82, max: 118, fmt: 'strike', label: `ACME price on ${longDate(front)}` }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'IV +5', tone: 's3', points: gr(82, 118).map((S) => [S, at30(cal, S, 0.05)]) }, { name: 'IV unchanged', tone: 'accent', points: gr(82, 118).map((S) => [S, at30(cal, S)]) }, { name: 'IV −5', tone: 's4', points: gr(82, 118).map((S) => [S, at30(cal, S, -0.05)]) }] }
+{ caption: `The calendar on December expiration day under three volatility outcomes. With implied volatility unchanged it peaks near ${usd(at30(cal, 100))} at $100 and breaks even near ${usd(be[0])} and ${usd(be[1])}; 5 points higher lifts the whole tent to ${usd(at30(cal, 100, 0.05))} at the peak, 5 points lower drops it to ${usd(at30(cal, 100, -0.05))}.`, alt: 'Three rounded tent-shaped P&L curves on December expiration day, for implied volatility up 5 points, unchanged, and down 5 points; all peak at $100.', x: { min: 82, max: 118, fmt: 'strike', label: `ACME price on ${longDate(front)}` }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'IV +5', tone: 's3', points: gr(82, 118).map((S) => [S, at30(cal, S, 0.05)]) }, { name: 'IV unchanged', tone: 'accent', points: gr(82, 118).map((S) => [S, at30(cal, S)]) }, { name: 'IV −5', tone: 's4', points: gr(82, 118).map((S) => [S, at30(cal, S, -0.05)]) }], marks: [{ x: be[0], label: `Break-even ${usd(be[0])}` }, { x: be[1], label: `Break-even ${usd(be[1])}` }] }
 ```
 
 
@@ -141,7 +142,7 @@ The diagonal is mildly bullish: it does best if ACME rises to the short strike, 
 The best-known diagonal replaces the shares in a [covered call](#core-09-covered-call) with a deep in-the-money long-dated call, sometimes called a "poor man's covered call". For example, buy the March 85 call and sell the December 105 call, for a debit of about {{ usd(pmFill) }}, {{ usd(pmFill * 100) }}, instead of the $10,000 that 100 shares cost. Its delta is {{ num(pmG.delta, 0) }} shares against the covered call's {{ num(ccDelta, 0) }}, because even a deep in-the-money call does not move fully with the stock; it behaves like a smaller covered call. The trade-offs: no dividends, the long call's own time decay and vega, the risk that a large rally leaves the short call deep in the money (and exposed to early assignment before the ex-dividend date) while the long call has lost its time value, and the fact that a cheaper position makes it easy to take on far more exposure than 100 shares.
 
 ```figure compare
-{ caption: `Capital for the two ways to write the December 105 call: about ${usd(pmFill * 100)} for the March 85 call version against ${usd(ccCost)} for 100 shares less the call premium. The cheaper one carries ${num(pmG.delta, 0)} shares of delta against ${num(ccDelta, 0)}.`, alt: 'Two bars of capital: a small one for the poor man\'s covered call and a much larger one for the covered call on 100 shares.', series: [{ name: 'Capital', tone: 'accent' }], groups: [{ label: "Long Mar 85 call, short Dec 105", values: [pmFill * 100] }, { label: '100 shares, short Dec 105', values: [ccCost] }], fmt: 'usd0' }
+{ caption: `Capital for the two ways to write the December 105 call: about ${usd(pmFill * 100)} for the March 85 call version against ${usd(sharesCost, 0)} for 100 shares. The cheaper one carries ${num(pmG.delta, 0)} shares of delta against ${num(ccDelta, 0)}.`, alt: 'Two bars of capital: a small one for the poor man\'s covered call and a much larger one for the covered call on 100 shares.', series: [{ name: 'Capital', tone: 'accent' }], groups: [{ label: "Long Mar 85 call, short Dec 105", values: [pmFill * 100] }, { label: '100 shares, short Dec 105', values: [sharesCost] }], fmt: 'usd0' }
 ```
 
 

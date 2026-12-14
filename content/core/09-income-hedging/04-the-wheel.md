@@ -30,6 +30,7 @@ const cycLine = (legs) => gr(70, 105).map((x) => [x, payoff.pnlAtExpiry(legs, x)
 const quiet = Array.from({ length: 12 }, (_, m) => [m, m * prem1 * 100]);
 const months = quiet.concat([[12, 11 * prem1 * 100 + stockLoss80]]);
 const rallyLbl = usd(rally, 0);
+const sh100 = (x) => (x - 100) * 100;
 ```
 
 [[The wheel]] is one of the most popular option strategies among individual traders. It is easy to describe, it produces income most months, and it can be presented as "getting paid to buy stocks you like, then getting paid to sell them." All of that is true. What the description leaves out is the shape of the risk, and this Lesson is about that.
@@ -65,7 +66,7 @@ ACME is at $100. You sell the December 95 put at {{ usd(prem1) }} and set aside 
 :::
 
 ```figure line
-{ caption: `Month one's three paths on the short 95 put, against 100 shares bought at $100. Quiet ($98) and rally (${rallyLbl}) both earn ${usd(prem1 * 100)}; the fall to $80 loses ${usd(-stockLoss80)}, only ${usd(stockLoss80 + 2000)} better than the shares.`, alt: 'Two P&L lines: the short 95 put, flat above $95 and falling below, and 100 shares, a straight line; dots mark the quiet, rally and crash outcomes on the put line.', x: { min: 65, max: 120, fmt: 'strike', label: 'ACME price at December expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Wheel, month one (short 95 put)', tone: 'put', points: legLine(csp, 65, 120) }, { name: '100 shares bought at $100', tone: 'ink', dash: true, points: legLine(stock100, 65, 120) }], dots: [{ x: 98, y: prem1 * 100, label: `A, $98: ${signedUsd(prem1 * 100, 0)}`, tone: 'gain', below: false, anchor: 'end' }, { x: rally, y: prem1 * 100, label: `B, ${rallyLbl}: ${signedUsd(prem1 * 100, 0)}`, tone: 'gain', below: true, anchor: 'end' }, { x: 80, y: stockLoss80, label: `C, $80: ${signedUsd(stockLoss80, 0)}`, tone: 'loss', below: false, anchor: 'end' }] }
+{ caption: `Month one's three paths on the short 95 put, against 100 shares bought at $100. Quiet ($98) and rally (${rallyLbl}) both earn ${usd(prem1 * 100)}; the fall to $80 loses ${usd(-stockLoss80)}, only ${usd(stockLoss80 - sh100(80))} better than the shares.`, alt: 'Two P&L lines: the short 95 put, flat above $95 and falling below, and 100 shares, a straight line; dots mark the quiet, rally and crash outcomes on the put line.', x: { min: 65, max: 120, fmt: 'strike', label: 'ACME price at December expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'Wheel, month one (short 95 put)', tone: 'put', points: legLine(csp, 65, 120) }, { name: '100 shares bought at $100', tone: 'ink', dash: true, points: legLine(stock100, 65, 120) }], dots: [{ x: 98, y: prem1 * 100, label: `A, $98: ${signedUsd(prem1 * 100, 0)}`, tone: 'gain', below: false, anchor: 'end' }, { x: rally, y: prem1 * 100, label: `B, ${rallyLbl}: ${signedUsd(prem1 * 100, 0)}`, tone: 'gain', below: true, anchor: 'end' }, { x: 80, y: stockLoss80, label: `C, $80: ${signedUsd(stockLoss80, 0)}`, tone: 'loss', below: false, anchor: 'end' }] }
 ```
 
 
@@ -108,7 +109,7 @@ Line the three paths up against a plain stock position:
 The wheel wins small in quiet markets, gives up most of the upside in rallies, and keeps most of the downside in crashes. That is the payoff of a short put, repeated. Over time it does well when the stock moves less than the options' implied volatility predicted, and badly when the stock moves more. It is a bet on low realized volatility, not a bet on the stock going up.
 
 ```figure compare
-{ caption: `The table as bars. The wheel's three outcomes sit in a narrow band, from ${signedUsd(prem1 * 100)} to ${signedUsd(stockLoss80)}; the stock's run from ${signedUsd(-2000)} to ${signedUsd((rally - 100) * 100)}. The wheel gives up almost all of the rally and keeps most of the crash.`, alt: 'Grouped bars for quiet, rally and crash paths: the wheel earns a small premium in the first two and loses heavily in the crash; the stock loses a little, gains a lot, and loses more.', series: [{ name: 'Wheel', tone: 'accent' }, { name: 'Stock bought at $100', tone: 'ink' }], groups: [{ label: 'Quiet ($98)', values: [prem1 * 100, -200] }, { label: `Rally (${rallyLbl})`, values: [prem1 * 100, (rally - 100) * 100] }, { label: 'Crash ($80)', values: [stockLoss80, -2000] }], fmt: 'signed' }
+{ caption: `The table as bars. The wheel never makes more than ${signedUsd(prem1 * 100)} but loses ${signedUsd(stockLoss80)} in the crash; the stock runs from ${signedUsd(sh100(80))} to ${signedUsd(sh100(rally))}. The wheel gives up almost all of the rally and keeps most of the crash.`, alt: 'Grouped bars for quiet, rally and crash paths: the wheel earns a small premium in the first two and loses heavily in the crash; the stock loses a little, gains a lot, and loses more.', series: [{ name: 'Wheel', tone: 'accent' }, { name: 'Stock bought at $100', tone: 'ink' }], groups: [{ label: 'Quiet ($98)', values: [prem1 * 100, sh100(98)] }, { label: `Rally (${rallyLbl})`, values: [prem1 * 100, sh100(rally)] }, { label: 'Crash ($80)', values: [stockLoss80, sh100(80)] }], fmt: 'signed' }
 ```
 
 

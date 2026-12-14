@@ -45,7 +45,7 @@ At expiration there is no stock to deliver. The exchange publishes an official [
 \[ \text{Call pays} = \max(\text{settlement value} - K,\ 0) \times \$100 \qquad \text{Put pays} = \max(K - \text{settlement value},\ 0) \times \$100 \]
 
 ```figure exchange
-{ caption: `Cash settlement end to end, for the December 5,000 call in the example below: the holder pays ${usd(callCost, 0)} of premium today; at a 5,180 settlement the writer pays ${usd(callPay, 0)} in cash, and nothing else changes hands.`, alt: `Exchange diagram. Today the holder pays the writer ${usd(callCost, 0)} of premium. At expiration, with HBR settling at 5,180, the writer pays the holder ${usd(callPay, 0)} in cash; no shares move.`, left: 'Holder', right: 'Writer', rows: [{ label: 'Call', tone: 'call', stages: [{ title: 'Today: buy the call', flows: [{ dir: 'right', label: `premium ${usd(callCost, 0)}`, kind: 'cash' }] }, { title: 'Expiration: settles 5,180', flows: [{ dir: 'left', label: `${usd(callPay, 0)} cash`, kind: 'cash' }] }] }] }
+{ caption: `Cash settlement end to end, for the December 5,000 call in the example below: the holder pays ${usd(callCost, 0)} of premium today; at a 5,180 settlement the writer pays ${usd(callPay, 0)} in cash, and nothing else changes hands.`, alt: `Exchange diagram. Today the holder pays the writer ${usd(callCost, 0)} of premium. At expiration, with HBR settling at 5,180, the writer pays the holder ${usd(callPay, 0)} in cash; no shares move.`, left: 'Holder', right: 'Writer', leftSub: ['long the call'], rightSub: ['short the call'], rows: [{ label: 'Call', tone: 'call', stages: [{ title: 'Today: buy the call', flows: [{ dir: 'right', label: `premium ${usd(callCost, 0)}`, kind: 'cash' }] }, { title: 'Expiration: settles 5,180', flows: [{ dir: 'left', label: `${usd(callPay, 0)} cash`, kind: 'cash' }], foot: [`Holder: ${signedUsd(callPnl, 0)} after the premium`, `Writer: ${signedUsd(-callPnl, 0)}; no shares move`] }] }] }
 ```
 
 
@@ -90,11 +90,6 @@ Index options let you trade the market as a whole in one position. The main uses
 - **Volatility trading.** Index options are the main way to trade expectations of market-wide volatility, which [Implied volatility](#core-06) introduced and the Advanced Track develops.
 
 Because one index option covers hundreds of stocks, index implied volatility is usually lower than the implied volatility of most of the individual stocks in it: their separate moves partly cancel out. That is why HBR's options are priced at {{ pct(HBR.iv, 0) }} volatility while ACME's are at {{ pct(ACME.iv, 0) }}.
-
-```figure compare
-{ caption: `Diversification shows up in the price: the Harbor 100's options trade at ${pct(HBR.iv, 0)} implied volatility, against ${pct(ACME.iv, 0)} for ACME alone.`, alt: 'Two bars of at-the-money implied volatility: HBR lower than ACME.', fmt: 'pct', axisFmt: 'pct', series: [{ name: 'At-the-money implied volatility', tone: 's4' }], groups: [{ label: 'HBR index', values: [HBR.iv] }, { label: 'ACME stock', values: [ACME.iv] }] }
-```
-
 
 ## European style: no early assignment
 

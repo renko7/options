@@ -37,7 +37,7 @@ You have a {{ usd(account, 0) }} account and a written rule: no single trade may
 ```
 
 ```figure timeline
-{ caption: `The trade's calendar: you sell the spreads today, face a sell-off on day 9, check in on day 30 (${longDate(expiryDate(30)).replace(', 2026', '')}), and must be out before the ${longDate('2027-01-12').replace(', 2027', '')} earnings report, three days before the spreads expire.`, alt: 'Timeline from November 18, 2026 to January 15, 2027 with the entry, a sell-off on day 9, a check on day 30, the earnings report and January expiration.', start: TODAY, end: expiryDate(58), events: [{ date: TODAY, label: 'Sell the spreads', tone: 'accent' }, { date: expiryDate(9), label: 'Day 9: sell-off', tone: 'put' }, { date: expiryDate(30), label: 'Day 30: check-in', tone: 'call' }, { date: '2027-01-12', label: 'Earnings: be out', tone: 'warn' }, { date: expiryDate(58), label: 'Expiration', tone: 'muted' }] }
+{ caption: `The trade's calendar: you sell the spreads today, face a sell-off on day 9, check in on day 30 (${longDate(expiryDate(30)).replace(', 2026', '')}), and must be out before the ${longDate('2027-01-12').replace(', 2027', '')} earnings report, three days before the spreads expire.`, alt: 'Timeline from November 18, 2026 to January 15, 2027 with the entry, a sell-off on day 9, a check on day 30, the earnings report and January expiration.', start: TODAY, end: expiryDate(58), events: [{ date: TODAY, label: 'Sell the spreads', tone: 'accent' }, { date: expiryDate(9), label: 'Day 9: sell-off', tone: 'ink' }, { date: expiryDate(30), label: 'Day 30: check-in', tone: 's4' }, { date: '2027-01-12', label: 'Earnings: be out', tone: 'warn' }, { date: expiryDate(58), label: 'Expiration', tone: 'muted' }] }
 ```
 
 

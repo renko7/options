@@ -32,16 +32,18 @@ const v = (K) => bs.price({ S: S3, K, T: T3, r: RATE, q: ACME.q, sigma: smileIV(
 const sprd3 = v(100) - v(105);
 const close3 = fillC(sprd3);
 const short3 = Math.ceil((v(105) + 0.02) * 20) / 20;
+const launch = '2026-12-01';
+const afterLaunch = Math.round((Date.parse(expiryDate(30)) - Date.parse(launch)) / 864e5);
 ```
 
 This exercise puts the Module's spreads to work on one trade, from choosing the structure to expiration day.
 
 ```figure timeline
-{ caption: `The trade's calendar: you decide today, the product launches on December 1, and the December options expire 30 days from now, on ${longDate(expiryDate(30))}, about two and a half weeks after the catalyst.`, alt: 'Timeline from November 18 to December 18, 2026: today, the product launch on December 1, and December expiration on December 18.', start: TODAY, end: expiryDate(30), events: [{ date: TODAY, label: 'Today: ACME $100', tone: 'ink' }, { date: '2026-12-01', label: 'Product launch', tone: 'warn' }, { date: expiryDate(30), label: 'December expiration', tone: 'accent' }], spans: [{ from: '2026-12-01', to: expiryDate(30), label: 'After the catalyst' }] }
+{ caption: `The trade's calendar: you decide today, the product launches on ${longDate(launch)}, and the December options expire 30 days from now, on ${longDate(expiryDate(30))}, ${afterLaunch} days after the catalyst.`, alt: `Timeline from ${longDate(TODAY)} to ${longDate(expiryDate(30))}: today, the product launch on ${longDate(launch)}, and December expiration on ${longDate(expiryDate(30))}.`, start: TODAY, end: expiryDate(30), events: [{ date: TODAY, label: 'Today: ACME $100', tone: 'ink' }, { date: launch, label: 'Product launch', tone: 'warn' }, { date: expiryDate(30), label: 'December expiration', tone: 'accent' }], spans: [{ from: launch, to: expiryDate(30), label: `${afterLaunch} days after the catalyst` }] }
 ```
 
 ```figure ladder
-{ caption: 'The view in prices: ACME at $100 today, a target band of $105 to $108 by mid-December, and no expectation of anything far beyond it. A good structure pays most in the band and does not need the rest.', alt: 'Price ladder from $90 to $120: ACME at $100 and a shaded target band from $105 to $108.', min: 90, max: 120, points: [{ x: 100, label: 'ACME today', tone: 'ink' }], zones: [{ from: 105, to: 108, label: 'Target $105–$108', tone: 'gain' }, { from: 108, label: 'Not expected', tone: 'neutral' }] }
+{ caption: 'The view in prices: ACME at $100 today, a target band of $105 to $108 by mid-December, and no expectation of anything far beyond it.', alt: 'Price ladder from $90 to $120: ACME at $100 and a shaded target band from $105 to $108.', min: 90, max: 120, points: [{ x: 100, label: 'ACME today', tone: 'ink' }], zones: [{ from: 105, to: 108, label: 'Target $105–$108', tone: 'accent' }, { from: 108, label: 'Not expected', tone: 'neutral' }] }
 ```
 
 

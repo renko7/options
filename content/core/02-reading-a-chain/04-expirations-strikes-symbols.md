@@ -16,8 +16,6 @@ const symH = occSymbol('HBR', expiryDate(30), 'put', 4975);
 const vis = (s) => s.replace(/ /g, '·');
 const a2 = atm(2), a30 = atm(30), a121 = atm(121), a394 = atm(394);
 const md = (iso) => longDate(iso).replace(/, \d{4}$/, '');
-const famTone = (e) => (e.dte > 365 ? 's4' : isThirdFriday(e.date) ? 'accent' : 'ink');
-const famLabel = (e) => (e.dte > 365 ? 'LEAPS' : isThirdFriday(e.date) ? 'Monthly' : 'Weekly');
 const val = (dte, held) => bs.price({ S: 100, K: 100, T: Math.max(dte - held, 0.0001) / 365, r: RATE, q: ACME.q, sigma: smileIV(ACME, 100, dte / 365), type: 'call' });
 const keep = (dte, held) => val(dte, held) / val(dte, 0);
 const g = (a, b, st = 0.5) => Array.from({ length: Math.round((b - a) / st) + 1 }, (_, i) => a + i * st);
@@ -33,11 +31,6 @@ Every option on a chain is pinned down by three things besides its type: the und
 **[[Weekly options|Weekly option]]** ("weeklies") are short-dated series that expire on other days, most often the other Fridays of the month. They were introduced so traders could hold options for days instead of weeks. On the most heavily traded ETFs and indexes there is now an expiration every trading day.
 
 **[[LEAPS]]** (Long-term Equity AnticiPation Securities) are long-dated options, with more than a year and up to roughly three years to run. They are traditionally listed with January expirations, though many underlyings also carry long-dated June or December series. Traders loosely call any option more than a year out a LEAPS.
-
-```figure timeline
-{ caption: `ACME's expirations by family. Five monthlies (third Fridays), one weekly on ${md(EXPIRATIONS[1].date)}, and one LEAPS in December 2027, ${EXPIRATIONS[EXPIRATIONS.length - 1].dte} days out.`, alt: 'Timeline from November 2026 to December 2027 with the seven ACME expirations labelled monthly, weekly or LEAPS.', start: TODAY, end: EXPIRATIONS[EXPIRATIONS.length - 1].date, events: EXPIRATIONS.map((e) => ({ date: e.date, label: famLabel(e), tone: famTone(e) })) }
-```
-
 
 ACME's listed expirations as of {{ longDate(TODAY) }}, with the price of the at-the-money 100 call in each:
 

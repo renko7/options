@@ -118,7 +118,7 @@ At {{ pct(c.iv, 0) }} implied volatility on a $100 stock, one day's standard dev
 This is the most important idea in options trading, so state it plainly. **Buying options and hedging the delta is a bet that the stock will move more than its implied volatility says. Selling options and hedging is a bet that it will move less.** Theta is the price of gamma, and the implied volatility sets that price. Whether you profit depends on the volatility the stock actually delivers, which is called realized volatility and is the starting point of [Implied volatility](#core-06).
 
 ```figure ladder
-{ caption: `The whole trade on one line. If ACME's realized volatility comes in above the ${pct(c.iv, 0)} implied in the option prices, hedged option buyers win; below it, hedged option sellers win.`, alt: 'Volatility ladder with implied volatility marked at 30%: the zone below labelled short gamma wins and the zone above labelled long gamma wins.', min: 0.15, max: 0.45, fmt: 'pct', points: [{ x: c.iv, label: 'Implied', tone: 'ink' }], zones: [{ to: c.iv, label: 'Realized lower: short gamma wins', tone: 'put' }, { from: c.iv, label: 'Realized higher: long gamma wins', tone: 'call' }] }
+{ caption: `The whole trade on one line. If ACME's realized volatility comes in above the ${pct(c.iv, 0)} implied in the option prices, hedged option buyers win; below it, hedged option sellers win.`, alt: 'Volatility ladder with implied volatility marked at 30%: the zone below labelled short gamma wins and the zone above labelled long gamma wins.', min: 0.15, max: 0.45, fmt: 'pct', points: [{ x: c.iv, label: 'Implied', tone: 'ink' }], zones: [{ to: c.iv, label: 'Realized lower: short gamma wins', tone: 's4' }, { from: c.iv, label: 'Realized higher: long gamma wins', tone: 'accent' }] }
 ```
 
 
@@ -145,7 +145,7 @@ Traders who are long gamma lock in those gains by re-hedging: when the stock ris
 :::
 
 ```figure flow
-{ caption: 'The gamma scalper\'s loop. Each swing makes the hedge trade sell after a rise and buy after a fall, and the small profit from each round trip is what pays the daily theta.', alt: 'Flowchart loop: ACME rises, delta grows, sell shares; ACME falls, delta shrinks, buy shares back; the profit pays theta.', steps: [{ label: 'ACME rises', tone: 'call' }, { label: 'Delta grows', sub: 'long gamma' }, { label: 'Sell shares high', tone: 'gain' }, { label: 'ACME falls', tone: 'put' }, { label: 'Delta shrinks' }, { label: 'Buy shares back low', tone: 'gain' }], perRow: 3 }
+{ caption: 'The gamma scalper\'s loop. Each swing makes the hedge trade sell after a rise and buy after a fall, and the small profit from each round trip is what pays the daily theta.', alt: 'Flowchart loop: ACME rises, delta grows, sell shares; ACME falls, delta shrinks, buy shares back; the profit pays theta.', steps: [{ label: 'ACME rises', tone: 'accent' }, { label: 'Delta grows', sub: 'long gamma' }, { label: 'Sell shares high', tone: 'gain' }, { label: 'ACME falls', tone: 'warn' }, { label: 'Delta shrinks' }, { label: 'Buy shares back low', tone: 'gain' }], perRow: 3 }
 ```
 
 

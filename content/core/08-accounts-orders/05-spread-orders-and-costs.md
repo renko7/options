@@ -46,7 +46,7 @@ Enter one order: buy 1 December 100/105 call spread, limit {{ usd(limit) }} debi
 :::
 
 ```figure ladder
-{ caption: `The December 100/105 call spread as one order: mid ${usd(midDebit, 3)}, your limit ${usd(limit)}, natural ${usd(natural)}. Complex orders often fill in the zone between the mid and the natural.`, alt: 'A price line for the call spread debit with the mid, the limit and the natural price marked, and the zone between mid and natural shaded.', min: midDebit - 0.15, max: natural + 0.1, fmt: 'usd', points: [{ x: midDebit, label: `Mid ${usd(midDebit, 3)}`, tone: 'accent', hideValue: true }, { x: limit, label: 'Your limit', tone: 'call' }, { x: natural, label: 'Natural', tone: 'loss' }], zones: [{ from: midDebit, to: natural, label: 'Fills often land here', tone: 'accent' }] }
+{ caption: `The December 100/105 call spread as one order: mid ${usd(midDebit, 3)}, your limit ${usd(limit)}, natural ${usd(natural)}. Complex orders often fill in the zone between the mid and the natural.`, alt: 'A price line for the call spread debit with the mid, the limit and the natural price marked, and the zone between mid and natural shaded.', min: midDebit - 0.15, max: natural + 0.1, fmt: 'usd', points: [{ x: midDebit, label: `Mid ${usd(midDebit, 3)}`, tone: 'accent', hideValue: true }, { x: limit, label: 'Your limit', tone: 'call' }, { x: natural, label: 'Natural', tone: 'warn' }], zones: [{ from: midDebit, to: natural, label: 'Fills often land here', tone: 'accent' }] }
 ```
 
 
@@ -116,11 +116,6 @@ If both orders fill at the mid, the total falls to {{ usd(midRT) }}. The spread,
 
 
 A spread doubles the legs, so it doubles commissions and crosses two bid-ask spreads each way. An iron condor has four legs, so a round trip is eight option executions. This is why multi-leg strategies on illiquid options can cost more to trade than they can reasonably earn, and why traders prefer to let spreads expire worthless, when that is safe, rather than pay to close them.
-
-```figure compare
-{ caption: 'Option executions in one round trip: 2 for a single option, 4 for a vertical spread, 8 for an iron condor. Each one pays a commission and crosses a bid-ask spread.', alt: 'Bars of executions per round trip: two, four and eight.', fmt: 'int', axisFmt: 'int', series: [{ name: 'Executions per round trip', tone: 's4' }], groups: [{ label: 'Single option', values: [2] }, { label: 'Vertical spread', values: [4] }, { label: 'Iron condor', values: [8] }] }
-```
-
 
 The chain below highlights the two legs of the December 100/105 call spread. Read the bid and ask of each and work out the natural and mid prices yourself.
 

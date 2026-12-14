@@ -123,5 +123,5 @@ wrap: >-
 ```
 
 ```figure payoff
-{ caption: `The five December 105 calls bought at ${usd(fill)}. With ACME at $104 and 16 days left, selling near the mid at ${usd(exitPx)} makes ${signedUsd(pnl(exitPx), 0)}, close to the value the dashed curve gives. Dumping them at the ${usd(ex.bid)} bid would make ${usd(pnl(exitPx) - pnl(ex.bid), 0)} less.`, alt: `Payoff of five long December 105 calls at expiration and with 16 days left, with the two exits at ACME $104 marked.`, legs, range: [98, 110], today: 14, todayLabel: '16 days left', breakevens: false, dots: [{ x: 104, y: pnl(exitPx), label: `Sold at ${usd(exitPx)}: ${signedUsd(pnl(exitPx), 0)}`, tone: 'gain', below: false, anchor: 'end' }] }
+{ caption: `The five December 105 calls bought at ${usd(fill)}. With ACME at $104 and 16 days left, selling near the mid at ${usd(exitPx)} makes ${signedUsd(pnl(exitPx), 0)}, close to the value the dashed curve gives. Dumping them at the ${usd(ex.bid)} bid would make ${usd(pnl(exitPx) - pnl(ex.bid), 0)} less.`, alt: `Payoff of five long December 105 calls at expiration and with 16 days left, with the two exits at ACME $104 marked.`, legs, range: [98, 110], today: 14, todayLabel: '16 days left', spot: 104, breakevens: false, dots: [{ x: 104, y: pnl(exitPx), label: `Sold at ${usd(exitPx)}: ${signedUsd(pnl(exitPx), 0)}`, tone: 'gain', below: false, anchor: 'end' }] }
 ```

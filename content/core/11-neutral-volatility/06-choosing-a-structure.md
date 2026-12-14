@@ -67,7 +67,7 @@ Read the gamma and theta columns together. Wherever gamma is positive, theta is 
 :::
 
 ```figure compare
-{ caption: `Gamma and theta for the eight structures, side by side. In every pair the bars point opposite ways: the straddle has ${signed(book[3].g.gamma, 1)} shares per $1 of gamma and ${signedUsd(book[3].g.theta)} a day of theta, the strangle ${signed(book[4].g.gamma, 1)} and ${signedUsd(book[4].g.theta)}.`, alt: 'Grouped bars for eight structures: gamma in shares per dollar and theta in dollars per day; in each group one bar is positive and the other negative.', series: [{ name: 'Gamma (shares per $1)', tone: 'accent' }, { name: 'Theta ($ per day)', tone: 's4' }], groups: book.map((b, i) => ({ label: short[i], values: [b.g.gamma, b.g.theta] })), fmt: 'num', axisFmt: 'num0', height: 280 }
+{ caption: `Gamma and theta for the eight structures, side by side. In every pair the bars point opposite ways: the straddle has ${signed(book[3].g.gamma, 2)} shares per $1 of gamma and ${signedUsd(book[3].g.theta)} a day of theta, the short strangle ${signed(book[4].g.gamma, 2)} and ${signedUsd(book[4].g.theta)}.`, alt: 'Grouped bars for eight structures: gamma in shares per dollar and theta in dollars per day; in each group one bar is positive and the other negative.', series: [{ name: 'Gamma (shares per $1)', tone: 'accent' }, { name: 'Theta ($ per day)', tone: 's4' }], groups: book.map((b, i) => ({ label: short[i], values: [b.g.gamma, b.g.theta] })), fmt: 'num', axisFmt: 'num0', height: 280 }
 ```
 
 

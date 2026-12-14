@@ -50,6 +50,7 @@ const bcs = payoff.summary(bc);
 const pinClose = 105.05, monday = 101;
 const unassigned = (monday - 100) * 100 - bcFill * 100;
 const intrA = 100 - a.S;
+const k100 = 100 * 100, k95 = 95 * 100, ahPrice = 103;
 ```
 
 A vertical spread is defined-risk on paper: the long leg covers the short leg. But the two legs are separate contracts. The short leg can be assigned while the long one is still open, and at expiration one leg can end up exercised while the other is not. Neither changes the spread's theoretical max loss much, but both can leave you with a stock position you did not plan for, a margin call, or a weekend of unhedged risk. This Lesson covers the three situations that cause most of the trouble. The mechanics of exercise and assignment are in [Exercise, assignment and expiration](#core-07).
@@ -72,7 +73,7 @@ If you are, you buy 100 ACME at $100, paying $10,000, and you still hold the lon
 The trouble is practical. A trader running a {{ usd(-bups.maxLoss) }}-risk spread in a small account may not have $10,000. The broker then issues a margin call or sells the position for you, at its prices and its timing. The fix is simple: once your short put is deep in the money with little time value left, close the spread, or at least expect assignment. If you are assigned, sell the shares and the 95 put together the next morning (selling the put keeps any time value it has; exercising it throws that away).
 
 ```figure exchange
-{ caption: `What assignment does to your account. The put holder hands you 100 shares and you pay ${usd(10000, 0)} now, on a spread that risked ${usd(-bups.maxLoss)}. The 95 put still caps the loss: below $95 you can hand the shares on for ${usd(9500, 0)}.`, alt: 'Exchange diagram. On assignment: the put holder delivers 100 ACME shares and you pay $10,000. Later, if you exercise the 95 put: you deliver the shares and receive $9,500.', left: 'You', right: 'Market', rows: [{ stages: [{ title: `Assigned on the 100 put`, flows: [{ dir: 'right', label: '$10,000 cash', kind: 'cash' }, { dir: 'left', label: '100 ACME shares', kind: 'shares' }] }, { title: 'If you exercise the 95 put', flows: [{ dir: 'right', label: '100 ACME shares', kind: 'shares' }, { dir: 'left', label: '$9,500 cash', kind: 'cash' }] }] }] }
+{ caption: `What assignment does to your account. The put holder hands you 100 shares and you pay ${usd(k100, 0)} now, on a spread that risked ${usd(-bups.maxLoss)}. The 95 put still caps the loss: below $95 you can hand the shares on for ${usd(k95, 0)}.`, alt: `Exchange diagram. On assignment: the put holder delivers 100 ACME shares and you pay ${usd(k100, 0)}. Later, if you exercise the 95 put: you deliver the shares and receive ${usd(k95, 0)}.`, left: 'You', right: 'Market', rows: [{ stages: [{ title: `Assigned on the 100 put`, flows: [{ dir: 'right', label: `${usd(k100, 0)} cash`, kind: 'cash' }, { dir: 'left', label: '100 ACME shares', kind: 'shares' }] }, { title: 'If you exercise the 95 put', flows: [{ dir: 'right', label: '100 ACME shares', kind: 'shares' }, { dir: 'left', label: `${usd(k95, 0)} cash`, kind: 'cash' }] }] }] }
 ```
 
 
@@ -85,7 +86,7 @@ As in [the covered call Lesson](#core-09-choosing-the-call), compare the dividen
 :::
 
 ```figure exchange
-{ caption: `Assigned on the short call the night before the ex-date: you deliver 100 shares you do not own, so you are short 100 ACME and receive ${usd(10000, 0)}. On the ex-date you owe the ${usd(ACME.dividend * 100)} dividend to the lender of the shares.`, alt: 'Exchange diagram. Tonight: you deliver 100 ACME shares (borrowed, so you are short) and receive $10,000. Ex-date: you pay the $50 dividend.', left: 'You', right: 'Market', rows: [{ stages: [{ title: 'Assigned tonight', flows: [{ dir: 'right', label: '100 shares (short)', kind: 'shares' }, { dir: 'left', label: '$10,000 cash', kind: 'cash' }] }, { title: 'Ex-dividend date', flows: [{ dir: 'right', label: `dividend ${usd(ACME.dividend * 100, 0)}`, kind: 'cash' }] }] }] }
+{ caption: `Assigned on the short call the night before the ex-date: you deliver 100 shares you do not own, so you are short 100 ACME and receive ${usd(k100, 0)}. On the ex-date you owe the ${usd(ACME.dividend * 100)} dividend to the lender of the shares.`, alt: `Exchange diagram. Tonight: you deliver 100 ACME shares (borrowed, so you are short) and receive ${usd(k100, 0)}. Ex-date: you pay the ${usd(ACME.dividend * 100, 0)} dividend.`, left: 'You', right: 'Market', rows: [{ stages: [{ title: 'Assigned tonight', flows: [{ dir: 'right', label: '100 shares (short)', kind: 'shares' }, { dir: 'left', label: `${usd(k100, 0)} cash`, kind: 'cash' }] }, { title: 'Ex-dividend date', flows: [{ dir: 'right', label: `dividend ${usd(ACME.dividend * 100, 0)}`, kind: 'cash' }] }] }] }
 ```
 
 
@@ -103,7 +104,7 @@ At expiration the [[OCC|Options Clearing Corporation]] exercises every equity op
 **When the stock finishes between the strikes**, say ACME closes at $103 on your 100/105 bull call spread, the long 100 call is exercised and the short 105 call expires. On Monday you own 100 ACME at $100: a $10,000 position from a spread that risked {{ usd(-bcs.maxLoss) }}, now carrying the weekend's news with no hedge. If you did not want the shares, sell the spread, or at least the long call, before Friday's close.
 
 ```figure exchange
-{ caption: `ACME closes at $103 on expiration day. The long 100 call is exercised automatically: you pay ${usd(10000, 0)} and receive 100 shares. The short 105 call expires and nothing passes. A spread that risked ${usd(-bcs.maxLoss)} is now a ${usd(10000, 0)} stock position.`, alt: 'Exchange diagram for expiration with ACME at $103: on the long 100 call you pay $10,000 and receive 100 shares; on the short 105 call nothing happens.', left: 'You', right: 'Market', rows: [{ stages: [{ title: 'Long 100 call: exercised', flows: [{ dir: 'right', label: '$10,000 cash', kind: 'cash' }, { dir: 'left', label: '100 ACME shares', kind: 'shares' }] }, { title: 'Short 105 call: expires', flows: [], note: 'nothing changes hands' }] }] }
+{ caption: `ACME closes at $103 on expiration day. The long 100 call is exercised automatically: you pay ${usd(k100, 0)} and receive 100 shares. The short 105 call expires and nothing passes. A spread that risked ${usd(-bcs.maxLoss)} is now a ${usd(k100, 0)} stock position.`, alt: `Exchange diagram for expiration with ACME at $103: on the long 100 call you pay ${usd(k100, 0)} and receive 100 shares; on the short 105 call nothing happens.`, left: 'You', right: 'Market', rows: [{ stages: [{ title: 'Long 100 call: exercised', flows: [{ dir: 'right', label: `${usd(k100, 0)} cash`, kind: 'cash' }, { dir: 'left', label: '100 ACME shares', kind: 'shares' }] }, { title: 'Short 105 call: expires', flows: [], note: 'nothing changes hands' }] }] }
 ```
 
 
@@ -118,7 +119,7 @@ But holders have until the exercise cutoff on Friday evening to decide. Suppose 
 :::
 
 ```figure flow
-{ caption: `The pin, step by step. The spread looked like a ${usd(bcs.maxProfit)} winner at the close; after-hours news meant the 105 call was not exercised, and by Monday's open the result was ${usd(unassigned)}.`, alt: 'Flow: Friday close at $105.05; after-hours news, ACME $103; 105 call holders do not exercise by the cutoff; Monday you own 100 shares that open at $101.', steps: [{ label: `Friday close $${num(pinClose, 2)}`, sub: 'looks like max profit', tone: 'accent' }, { label: 'After hours: news, ACME $103', tone: 'warn' }, { label: '105 holders do not exercise', sub: 'by the evening cutoff', tone: 'warn' }, { label: `Monday: long 100 shares, open $${monday}`, sub: `result ${usd(unassigned)}`, tone: 'loss' }], perRow: 4 }
+{ caption: `The pin, step by step. The spread looked like a ${usd(bcs.maxProfit)} winner at the close; after-hours news meant the 105 call was not exercised, and by Monday's open the result was ${usd(unassigned)}.`, alt: `Flow: Friday close at ${usd(pinClose)}; after-hours news, ACME ${usd(ahPrice, 0)}; 105 call holders do not exercise by the cutoff; Monday you own 100 shares that open at ${usd(monday, 0)}.`, steps: [{ label: `Friday close $${num(pinClose, 2)}`, sub: 'looks like max profit', tone: 'accent' }, { label: `After hours: news, ACME $${ahPrice}`, sub: 'now below the 105 strike', tone: 'warn' }, { label: '105 holders do not exercise', sub: 'by the evening cutoff', tone: 'warn' }, { label: `Monday: long 100 shares, open $${monday}`, sub: `result ${usd(unassigned)}`, tone: 'loss' }], perRow: 4 }
 ```
 
 
@@ -129,7 +130,7 @@ Close spreads before the final day whenever the stock is near the short strike, 
 :::
 
 ```figure ladder
-{ caption: 'Where ACME closes on expiration day decides what a 100/105 bull call spread leaves you on Monday: nothing below $100, 100 shares between the strikes, an unknown position right around $105, and a clean exit above it.', alt: 'Price ladder from $95 to $110: below $100 nothing; $100 to $105 long 100 shares; a narrow zone around $105 marked pin risk; above $105 flat.', min: 95, max: 110, points: [{ x: 100, label: 'Long strike', tone: 'call' }, { x: 105, label: 'Short strike', tone: 'call' }], zones: [{ to: 100, label: 'Nothing', tone: 'neutral' }, { from: 100, to: 104.5, label: 'Own 100 shares', tone: 'warn' }, { from: 104.5, to: 105.5, label: 'Pin risk', tone: 'loss' }, { from: 105.5, label: 'Flat, full profit', tone: 'gain' }] }
+{ caption: 'Where ACME closes on expiration day decides what a 100/105 bull call spread leaves you on Monday: nothing below $100, 100 shares between the strikes, an unknown position right around $105, and a clean exit above it.', alt: 'Price ladder from $95 to $110: below $100 nothing; $100 to $105 long 100 shares; a narrow zone around $105 marked pin risk; above $105 flat.', min: 95, max: 110, points: [{ x: 100, label: 'Long strike', tone: 'call' }, { x: 105, label: 'Short strike', tone: 'call' }], zones: [{ to: 100, label: 'Nothing', tone: 'neutral' }, { from: 100, to: 104.5, label: 'Own 100 shares', tone: 's4' }, { from: 104.5, to: 105.5, label: 'Pin risk', tone: 'warn' }, { from: 105.5, label: 'Flat, full profit', tone: 'gain' }] }
 ```
 
 

@@ -84,7 +84,7 @@ The second way to make implied volatility concrete is to turn it into dollars. O
 For ACME, 30 days out at {{ pct(ivNow, 0) }}: \(100 \times 0.30 \times \sqrt{30/365}\) = **{{ usd(sd30) }}**. The options market is pricing a December range of roughly {{ usd(100 - sd30) }} to {{ usd(100 + sd30) }}. In the model's risk-neutral world, the chance that ACME finishes inside that range is {{ pct(inside, 0) }}, about two in three, as you would expect for one standard deviation.
 
 ```figure ladder
-{ caption: `The December range the market is pricing: ${usd(100 - sd30)} to ${usd(100 + sd30)}, one standard deviation either side of $100. The model gives about ${pct(inside, 0)} odds of finishing inside it.`, alt: 'Price ladder with ACME at $100 and the one standard deviation range either side shaded as the expected range.', min: 85, max: 115, fmt: 'usd', points: [{ x: 100 - sd30, label: '−1 SD', tone: 'put' }, { x: 100, label: 'ACME', tone: 'ink', hideValue: true }, { x: 100 + sd30, label: '+1 SD', tone: 'call' }], zones: [{ to: 100 - sd30, label: 'Below', tone: 'neutral' }, { from: 100 - sd30, to: 100 + sd30, label: `Inside: about ${pct(inside, 0)}`, tone: 'accent' }, { from: 100 + sd30, label: 'Above', tone: 'neutral' }] }
+{ caption: `The December range the market is pricing: ${usd(100 - sd30)} to ${usd(100 + sd30)}, one standard deviation either side of $100. The model gives about ${pct(inside, 0)} odds of finishing inside it.`, alt: 'Price ladder with ACME at $100 and the one standard deviation range either side shaded as the expected range.', min: 85, max: 115, fmt: 'usd', points: [{ x: 100 - sd30, label: '−1 SD', tone: 's4' }, { x: 100, label: 'ACME', tone: 'ink', hideValue: true }, { x: 100 + sd30, label: '+1 SD', tone: 's4' }], zones: [{ to: 100 - sd30, label: 'Below', tone: 'neutral' }, { from: 100 - sd30, to: 100 + sd30, label: `Inside: about ${pct(inside, 0)}`, tone: 'accent' }, { from: 100 + sd30, label: 'Above', tone: 'neutral' }] }
 ```
 
 
@@ -121,7 +121,7 @@ For the 9-day weekly, the straddle costs {{ usd(strad9) }} against a one-standar
 :::
 
 ```figure compare
-{ caption: `The straddle price against the one-standard-deviation move, for both expirations. December: ${usd(strad30)} against ${usd(sd30)}; the weekly: ${usd(strad9)} against ${usd(sd9)}. Each time the straddle is about 0.8 of the move.`, alt: 'Grouped bar chart of the at-the-money straddle price and the one standard deviation move for the December and the 9-day weekly expirations.', fmt: 'usd', axisFmt: 'usd0', series: [{ name: 'Straddle price (average move)', tone: 'accent' }, { name: 'One-SD move', tone: 's4' }], groups: [{ label: 'December (30 days)', values: [strad30, sd30] }, { label: 'Weekly (9 days)', values: [strad9, sd9] }] }
+{ caption: `The straddle price against the one-standard-deviation move, for both expirations. December: ${usd(strad30)} against ${usd(sd30)}; the weekly: ${usd(strad9)} against ${usd(sd9)}. December's ratio is ${num(strad30 / sd30, 2)} and the weekly's ${num(strad9 / sd9, 2)}: the straddle is about 0.8 of the move both times.`, alt: 'Grouped bar chart of the at-the-money straddle price and the one standard deviation move for the December and the 9-day weekly expirations.', fmt: 'usd', axisFmt: 'usd0', series: [{ name: 'Straddle price (average move)', tone: 'accent' }, { name: 'One-SD move', tone: 's4' }], groups: [{ label: 'December (30 days)', values: [strad30, sd30] }, { label: 'Weekly (9 days)', values: [strad9, sd9] }] }
 ```
 
 

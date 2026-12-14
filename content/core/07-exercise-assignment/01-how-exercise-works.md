@@ -29,7 +29,7 @@ A [[European-style option]] can be exercised only at expiration. Most cash-settl
 The difference matters mostly to the [[writer]]. If you are short an American option, you can be assigned on any business day, with no warning. If you are short a European option, nothing can happen until expiration. For the [[holder]], the extra right in an American option is rarely worth using early; the next Lesson shows why.
 
 ```figure timeline
-{ caption: `A short ACME option (American) can be assigned on any business day from the day you sell it to ${longDate(exp)}; a short HBR option (European) only at expiration.`, alt: 'Timeline from today to the December expiration. A bracket over the whole span reads that American options can be exercised and assigned any business day; a single dot at expiration marks the only day a European option can be.', start: TODAY, end: exp, events: [{ date: TODAY, label: 'You sell the option' }, { date: exp, label: 'European: only here', tone: 'put' }], spans: [{ from: TODAY, to: exp, label: 'American (ACME): exercise or assignment any business day' }] }
+{ caption: `A short ACME option (American) can be assigned on any business day from the day you sell it to ${longDate(exp)}; a short HBR option (European) only at expiration.`, alt: 'Timeline from today to the December expiration. A bracket over the whole span reads that American options can be exercised and assigned any business day; a single dot at expiration marks the only day a European option can be.', start: TODAY, end: exp, events: [{ date: TODAY, label: 'You sell the option' }, { date: exp, label: 'European: only here', tone: 'accent' }], spans: [{ from: TODAY, to: exp, label: 'American (ACME): exercise or assignment any business day' }] }
 ```
 
 
@@ -50,7 +50,7 @@ At $100, those shares are worth $10,000, so you have converted an option into st
 :::
 
 ```figure exchange
-{ caption: `Exercising one December 95 call: you pay ${usd(strikeCash, 0)} and an assigned writer delivers 100 ACME shares, settling on ${nextDay}. The premium you paid earlier does not come back.`, alt: `Exchange diagram. At settlement you pay ${usd(strikeCash, 0)} cash to the assigned writer and receive 100 ACME shares.`, left: 'You', right: 'Writer', rows: [{ label: 'Call', tone: 'call', stages: [{ title: `Exercise settles ${nextDay.replace(', 2026', '')} (T+1)`, flows: [{ dir: 'right', label: `${usd(strikeCash, 0)} cash`, kind: 'cash' }, { dir: 'left', label: '100 ACME shares', kind: 'shares' }] }] }] }
+{ caption: `Exercising one December 95 call: you pay ${usd(strikeCash, 0)} and an assigned writer delivers 100 ACME shares, settling on ${nextDay}. The premium you paid earlier does not come back.`, alt: `Exchange diagram. At settlement you pay ${usd(strikeCash, 0)} cash to the assigned writer and receive 100 ACME shares.`, left: 'You', right: 'Writer', leftSub: ['holder', 'exercises'], rightSub: ['short the call', 'assigned'], rows: [{ label: 'Call', tone: 'call', stages: [{ title: `Exercise settles ${nextDay.replace(', 2026', '')} (T+1)`, flows: [{ dir: 'right', label: `${usd(strikeCash, 0)} cash`, kind: 'cash' }, { dir: 'left', label: '100 ACME shares', kind: 'shares' }], foot: ['You: own 100 ACME shares at $95; the call is gone', `Writer: received ${usd(strikeCash, 0)} for 100 shares; the short call is gone`] }] }] }
 ```
 
 ```figure compare
@@ -67,7 +67,7 @@ On the same settlement value, a December 4,950 call is 12.4 points in the money 
 :::
 
 ```figure line
-{ caption: `Cash settlement pays the in-the-money amount × $100 and nothing else. At a settlement value of 4,962.40 the 5,000 put pays ${usd(hbrPut, 0)}, the 4,950 call ${usd(hbrCall, 0)}, and the 5,000 call nothing.`, alt: 'Cash paid at expiration against the HBR settlement value for the 5,000 put, the 4,950 call and the 5,000 call, with the 4,962.40 outcome marked on each.', x: { min: 4900, max: 5050, fmt: 'index', label: 'HBR settlement value' }, y: { fmt: 'usd0', label: 'Cash to the holder', zero: true }, series: [{ name: '5,000 put', tone: 'put', points: g(4900, 5050).map((x) => [x, hbrPay(5000, 'put', x)]) }, { name: '4,950 call', tone: 'call', points: g(4900, 5050).map((x) => [x, hbrPay(4950, 'call', x)]) }, { name: '5,000 call', tone: 's3', dash: true, points: g(4900, 5050).map((x) => [x, hbrPay(5000, 'call', x)]) }], marks: [{ x: hbrSettle, label: 'Settles 4,962.40' }], dots: [{ x: hbrSettle, y: hbrPut, label: `Put ${usd(hbrPut, 0)}`, tone: 'put', anchor: 'start', below: false }, { x: hbrSettle, y: hbrCall, label: `4,950 call ${usd(hbrCall, 0)}`, tone: 'call', anchor: 'start', below: false }] }
+{ caption: `Cash settlement pays the in-the-money amount × $100 and nothing else. At a settlement value of 4,962.40 the 5,000 put pays ${usd(hbrPut, 0)}, the 4,950 call ${usd(hbrCall, 0)}, and the 5,000 call nothing.`, alt: 'Cash paid at expiration against the HBR settlement value for the 5,000 put, the 4,950 call and the 5,000 call, with the 4,962.40 outcome marked on each.', x: { min: 4900, max: 5050, fmt: 'index', label: 'HBR settlement value' }, y: { fmt: 'usd0', label: 'Cash to the holder', zero: true }, series: [{ name: '5,000 put', tone: 'put', points: g(4900, 5050).map((x) => [x, hbrPay(5000, 'put', x)]) }, { name: '4,950 call', tone: 'call', points: g(4900, 5050).map((x) => [x, hbrPay(4950, 'call', x)]) }, { name: '5,000 call', tone: 'call', dash: true, points: g(4900, 5050).map((x) => [x, hbrPay(5000, 'call', x)]) }], marks: [{ x: hbrSettle, label: 'Settles 4,962.40' }], dots: [{ x: hbrSettle, y: hbrPut, label: `Put ${usd(hbrPut, 0)}`, tone: 'put', anchor: 'start', below: false }, { x: hbrSettle, y: hbrCall, label: `4,950 call ${usd(hbrCall, 0)}`, tone: 'call', anchor: 'end', below: false }] }
 ```
 
 
@@ -86,7 +86,7 @@ Behind a single click there is a chain of firms and deadlines. Here is what happ
 For a cash-settled index option the path is the same except that step 5 moves cash, not shares.
 
 ```figure flow
-{ caption: `One early exercise passes through five hands. Instruction and assignment happen overnight; the stock trade at the strike settles one business day later (T+1).`, alt: 'Flowchart: you instruct your broker, the clearing firm notifies the OCC, the OCC assigns at random to a clearing firm that is short the series, that firm allocates to a customer, and the stock settles T+1.', steps: [{ label: 'You instruct your broker', sub: 'before its cut-off' }, { label: 'Clearing firm notifies OCC', sub: 'by OCC deadline that evening' }, { label: 'OCC assigns at random', sub: 'to a firm short the series', tone: 'accent' }, { label: 'Firm allocates to a writer', sub: 'random or first-in-first-out' }, { label: 'Stock trade settles', sub: 'T+1, at the strike' }], perRow: 5 }
+{ caption: `One early exercise passes through five hands. The notice reaches the OCC that evening and is assigned overnight; the stock trade at the strike settles one business day later (T+1).`, alt: 'Flowchart: you instruct your broker, the clearing firm notifies the OCC, the OCC assigns at random to a clearing firm that is short the series, that firm allocates to a customer, and the stock settles T+1.', steps: [{ label: 'You instruct your broker', sub: 'before its cut-off' }, { label: 'Clearing firm notifies OCC', sub: 'by OCC deadline that evening' }, { label: 'OCC assigns at random', sub: 'to a firm short the series', tone: 'accent' }, { label: 'Firm allocates to a writer', sub: 'random or first-in-first-out' }, { label: 'Stock trade settles', sub: 'T+1, at the strike' }], perRow: 5 }
 ```
 
 
@@ -98,7 +98,7 @@ For a cash-settled index option the path is the same except that step 5 moves ca
 :::
 
 ```figure timeline
-{ caption: `For the December options: exercise instructions must be in by 5:30 p.m. ET on ${longDate(exp)} (earlier at many brokers), and the resulting stock trade settles one business day later, on ${longDate(settleDay)}.`, alt: 'Timeline from the December expiration Friday to the following Monday: the 5:30 p.m. exercise deadline on Friday, and T+1 settlement of the stock on Monday.', start: exp, end: settleDay, events: [{ date: exp, label: 'Expiration: decide by 5:30 p.m. ET', tone: 'put' }, { date: settleDay, label: 'Shares or cash settle (T+1)', tone: 'call' }] }
+{ caption: `For the December options: exercise instructions must be in by 5:30 p.m. ET on ${longDate(exp)} (earlier at many brokers), and the resulting stock trade settles one business day later, on ${longDate(settleDay)}.`, alt: 'Timeline from the December expiration Friday to the following Monday: the 5:30 p.m. exercise deadline on Friday, and T+1 settlement of the stock on Monday.', start: exp, end: settleDay, events: [{ date: exp, label: 'Expiration: decide by 5:30 p.m. ET', tone: 'warn' }, { date: settleDay, label: 'Shares or cash settle (T+1)', tone: 'accent' }] }
 ```
 
 

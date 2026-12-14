@@ -111,11 +111,6 @@ Skew in vol points is steepest for short-dated options and flattens for long one
 
 A $10 drop is a huge move in 9 days and a routine one over a year, so the extra charge for it is concentrated at short expirations. The full picture, implied volatility by strike *and* expiration, is the volatility surface, studied in depth in [The volatility surface](#advanced-04).
 
-```figure compare
-{ caption: `How much more the ACME 90 strike costs than the 100 strike, in vol points: ${num(skewPts(9), 1)} at 9 days, ${num(skewPts(30), 1)} at 30, ${num(skewPts(394), 1)} at 394.`, alt: 'Bar chart of the 90 strike minus 100 strike implied volatility at four expirations, largest for the shortest.', fmt: 'num', axisFmt: 'num', series: [{ name: '90 strike minus 100 strike, vol points', tone: 'put' }], groups: dtes.map((d) => ({ label: `${d} days`, values: [skewPts(d)] })) }
-```
-
-
 :::practice Quoting by delta
 Because skew is tied to how far out of the money an option is, desks compare skews in delta terms ("the 25-delta put is 3 points over at-the-money") rather than by strike. The ACME 90 put, 10% out of the money, has a delta of {{ num(d90(9), 2) }} in the 9-day series and {{ num(d90(394), 2) }} in the 394-day series: the same strike is a lottery ticket in one and a mainstream hedge in the other. Delta puts them on a common scale.
 :::

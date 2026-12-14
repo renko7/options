@@ -55,7 +55,7 @@ So over the last month ACME has moved like a stock with {{ pct(rv, 1) }} volatil
 :::
 
 ```figure line
-{ caption: `ACME's last 21 closes: a wander between ${usd(Math.min(...closes))} and ${usd(Math.max(...closes))} that starts and ends at $100. Measured day to day, those swings come to ${pct(rv, 1)} realized volatility, against ${pct(iv, 0)} implied.`, alt: 'Line chart of ACME closing prices over 21 trading days, moving between about $97 and $103 and ending at $100.', x: { min: 0, max: 20, fmt: 'num0', label: 'Trading day' }, y: { fmt: 'usd', label: 'ACME close' }, series: [{ name: 'ACME close', tone: 's4', points: closes.map((c, i) => [i, c]) }] }
+{ caption: `ACME's last 21 closes: a wander between ${usd(Math.min(...closes))} and ${usd(Math.max(...closes))} that starts and ends at $100. Measured day to day, those swings come to ${pct(rv, 1)} realized volatility, against ${pct(iv, 0)} implied.`, alt: 'Line chart of ACME closing prices over 21 trading days, moving between about $97 and $103 and ending at $100.', x: { min: 0, max: 20, fmt: 'num0', label: 'Trading day' }, y: { fmt: 'usd' }, series: [{ name: 'ACME close', tone: 's4', points: closes.map((c, i) => [i, c]) }] }
 ```
 
 ```figure line
@@ -79,7 +79,7 @@ Realized volatility is also called historical volatility, and broker platforms o
 If implied volatility were a fair forecast, it would be too high about half the time and too low about half the time. Decades of data on US index options say otherwise. Implied volatility has been, on average, a few points *above* the realized volatility that followed, most of the time. The gap is called the **volatility risk premium**.
 
 ```figure ladder
-{ caption: `ACME today, in volatility terms: options priced at ${pct(iv, 0)}, the last month delivered ${pct(rv, 1)}. The gap is what an option seller is being paid, if the next month looks like the last one.`, alt: 'Volatility ladder with realized volatility below implied volatility, the gap shaded as the premium.', min: 0.15, max: 0.40, fmt: 'pct1', points: [{ x: rv, label: 'Realized, last month', tone: 's4' }, { x: iv, label: 'Implied', tone: 'ink' }], zones: [{ from: rv, to: iv, label: 'Volatility premium', tone: 'gain' }] }
+{ caption: `ACME today, in volatility terms: options priced at ${pct(iv, 0)}, the last month delivered ${pct(rv, 1)}. The gap is what an option seller is being paid, if the next month looks like the last one.`, alt: 'Volatility ladder with realized volatility below implied volatility, the gap shaded as the premium.', min: 0.15, max: 0.40, fmt: 'pct1', points: [{ x: rv, label: 'Realized, last month', tone: 's4' }, { x: iv, label: 'Implied', tone: 'ink' }], zones: [{ from: rv, to: iv, label: 'Volatility premium', tone: 'accent' }] }
 ```
 
 
@@ -123,7 +123,7 @@ This is the shape of selling volatility: many small gains and occasional large l
 :::
 
 ```figure line
-{ caption: `The pattern in one picture, using the example's numbers: about ${usd(edge, 0)} of edge a day for 19 days adds up to ${usd(19 * edge, 0)}, and one ${usd(gap, 0)} gap on day 20 costs ${usd(gapLoss, 0)}.`, alt: 'Line of cumulative P&L for the hedged short straddles rising slowly for 19 days, then dropping sharply below zero on the gap day.', x: { min: 0, max: 30, fmt: 'num0', label: 'Day' }, y: { fmt: 'usd0', label: 'Cumulative P&L', zero: true, min: -2600 }, series: [{ name: 'Hedged short straddles', tone: 'accent', points: cum.map((v, d) => [d, v]) }], dots: [{ x: 19, y: 19 * edge, label: `Day 19: ${signedUsd(19 * edge, 0)}`, anchor: 'end', below: false }, { x: 20, y: cum[20], label: `Gap day: ${signedUsd(cum[20], 0)}`, anchor: 'start', below: true }] }
+{ caption: `The pattern in one picture, using the example's numbers: about ${usd(edge, 0)} of edge a day for 19 days adds up to ${usd(19 * edge, 0)}, and one ${usd(gap, 0)} gap, placed here on day 20, costs ${usd(gapLoss, 0)}.`, alt: 'Line of cumulative P&L for the hedged short straddles rising slowly for 19 days, then dropping sharply below zero on the gap day.', x: { min: 0, max: 30, fmt: 'num0', label: 'Day' }, y: { fmt: 'usd0', zero: true, min: -2600 }, series: [{ name: 'Hedged short straddles', tone: 'accent', points: cum.map((v, d) => [d, v]) }], dots: [{ x: 19, y: 19 * edge, label: `Day 19: ${signedUsd(19 * edge, 0)}`, anchor: 'end', below: false }, { x: 20, y: cum[20], label: `Gap day: ${signedUsd(cum[20], 0)}`, anchor: 'start', below: true }] }
 ```
 
 

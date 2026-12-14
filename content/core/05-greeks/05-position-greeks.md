@@ -97,7 +97,7 @@ Now ACME drops to $94, through the put strike. The position delta has become {{ 
 :::
 
 ```figure line
-{ caption: `The short strangle's delta in shares. Between the strikes it stays small (${signed(gStr.delta, 0)} at $100); through the put strike it swings to ${signed(gStr94.delta, 0)} at $94, and through the call strike it turns just as hard the other way.`, alt: 'Line of the short strangle position delta against ACME price: near zero between $95 and $110, rising steeply positive as ACME falls and steeply negative as it rises.', x: { min: 85, max: 120, fmt: 'strike', label: 'ACME price' }, y: { fmt: 'num0', label: 'Position delta, shares', zero: true }, series: [{ name: 'Short strangle delta', tone: 'put', points: sG5.concat([115.25, 116, 117, 118, 119, 120]).filter((s) => s <= 120).map((s) => [s, strD(s)]) }], marks: [{ x: 95, label: 'Put 95' }, { x: 110, label: 'Call 110' }], dots: [{ x: 100, y: gStr.delta, label: `$100: ${signed(gStr.delta, 0)}`, anchor: 'start', below: false }, { x: 94, y: gStr94.delta, label: `$94: ${signed(gStr94.delta, 0)}`, anchor: 'start', below: false }] }
+{ caption: `The short strangle's delta in shares. Between the strikes it stays small (${signed(gStr.delta, 0)} at $100); through the put strike it swings to ${signed(gStr94.delta, 0)} at $94, and through the call strike it turns just as hard the other way.`, alt: 'Line of the short strangle position delta against ACME price: near zero between $95 and $110, rising steeply positive as ACME falls and steeply negative as it rises.', x: { min: 85, max: 120, fmt: 'strike', label: 'ACME price' }, y: { fmt: 'num0', label: 'Position delta, shares', zero: true }, series: [{ name: 'Short strangle delta', tone: 's4', points: sG5.concat([115.25, 116, 117, 118, 119, 120]).filter((s) => s <= 120).map((s) => [s, strD(s)]) }], marks: [{ x: 95, label: 'Put 95' }, { x: 110, label: 'Call 110' }], dots: [{ x: 100, y: gStr.delta, label: `$100: ${signed(gStr.delta, 0)}`, anchor: 'start', below: false }, { x: 94, y: gStr94.delta, label: `$94: ${signed(gStr94.delta, 0)}`, anchor: 'start', below: false }] }
 ```
 
 
@@ -128,7 +128,7 @@ You can add ACME deltas to ACME deltas. You cannot add 100 shares of a $100 stoc
 :::
 
 ```figure compare
-{ caption: 'The same "100 deltas" on two underlyings. In dollar delta, 100 shares of a $100 stock is $10,000 of exposure; 100 share-equivalents of a 5,000-point index is $500,000.', alt: 'Bar chart of dollar delta: $10,000 for 100 shares of a $100 stock and $500,000 for 100 share-equivalents of a 5,000 index.', fmt: 'usd0', axisFmt: 'usd0', series: [{ name: 'Dollar delta', tone: 'accent' }], groups: [{ label: '100 shares of ACME at $100', values: [100 * 100] }, { label: '100 units of HBR at 5,000', values: [100 * 5000] }] }
+{ caption: `The same "100 deltas" on two underlyings. In dollar delta, 100 shares of a $100 stock is ${usd(100 * 100, 0)} of exposure; 100 share-equivalents of a 5,000-point index is ${usd(100 * HBR.spot, 0)}.`, alt: 'Bar chart of dollar delta: $10,000 for 100 shares of a $100 stock and $500,000 for 100 share-equivalents of a 5,000 index.', fmt: 'usd0', axisFmt: 'usd0', series: [{ name: 'Dollar delta', tone: 'accent' }], groups: [{ label: '100 shares of ACME at $100', values: [100 * 100] }, { label: '100 units of HBR at 5,000', values: [100 * HBR.spot] }] }
 ```
 
 

@@ -27,11 +27,6 @@ const janLoss = cPre - after(100, 'call');
 const legs = [{ kind: 'call', qty: 1, strike: 100, premium: cPre, dte: 3, iv: pre }, { kind: 'put', qty: 1, strike: 100, premium: pPre, dte: 3, iv: pre }];
 const ordVar = sb * sb * 57 / 365, totVar = sj * sj * 58 / 365;
 const dG6 = Array.from({ length: 56 }, (_, i) => 58 - i);
-const sG6 = Array.from({ length: 97 }, (_, i) => 88 + i * 0.25);
-const strAfter = (S, sig) => (bs.price({ ...o, S, T: 2 / 365, sigma: sig, type: 'call' }) + bs.price({ ...o, S, T: 2 / 365, sigma: sig, type: 'put' }) - strad) * 100;
-const strUnch = (after(100, 'call') + after(100, 'put') - strad) * 100;
-const beScan = (a, b) => { let lo = a, hi = b; for (let k = 0; k < 60; k++) { const mid = (lo + hi) / 2; if (Math.sign(strAfter(mid, sb)) === Math.sign(strAfter(lo, sb))) lo = mid; else hi = mid; } return (lo + hi) / 2; };
-const beLo = beScan(85, 100), beHi = beScan(100, 115);
 ```
 
 Most of the time a stock's volatility changes gradually. An [[earnings announcement]] is different: on one known night the company publishes results, and the next morning the stock can open several percent higher or lower. Options markets know the date in advance and price the jump into every expiration that includes it. Afterwards that extra value disappears all at once. Understanding that cycle is essential, because it is where many first-time option buyers lose money while being right about the stock.
@@ -41,7 +36,7 @@ Most of the time a stock's volatility changes gradually. An [[earnings announcem
 ACME reports after the close on {{ longDate(earn) }}. The December options (expiring {{ longDate(expiryDate(30)) }}) end before the report; the January options (expiring {{ longDate(expiryDate(58)) }}) end three days after it. Today the December at-the-money implied volatility is {{ pct(sb, 2) }} and the January is {{ pct(sj, 2) }}. In [Term structure and VIX](#core-06-term-structure-and-vix) the gap between them showed up as a high forward volatility. Treat the December number as ACME's ordinary volatility and the gap becomes a measurement of the earnings move.
 
 ```figure timeline
-{ caption: `Which expirations hold the report: the December options expire on ${longDate(expiryDate(30))}, before it; the January options expire on ${longDate(expiryDate(58))}, three days after the ${longDate(earn)} report, so only they carry the earnings night.`, alt: 'Timeline from November 18 to January 15 with the December expiration, the earnings report and the January expiration marked, the December options span ending before the report.', start: TODAY, end: expiryDate(58), events: [{ date: TODAY, label: 'Today' }, { date: expiryDate(30), label: 'December expiry', tone: 'call' }, { date: earn, label: 'Earnings', tone: 'warn' }, { date: expiryDate(58), label: 'January expiry', tone: 'call' }], spans: [{ from: TODAY, to: expiryDate(30), label: 'December options' }] }
+{ caption: `Which expirations hold the report: the December options expire on ${longDate(expiryDate(30))}, before it; the January options expire on ${longDate(expiryDate(58))}, three days after the ${longDate(earn)} report, so only they carry the earnings night.`, alt: 'Timeline from November 18 to January 15 with the December expiration, the earnings report and the January expiration marked, the December options span ending before the report.', start: TODAY, end: expiryDate(58), events: [{ date: TODAY, label: 'Today' }, { date: expiryDate(30), label: 'December expiry', tone: 'muted' }, { date: earn, label: 'Earnings', tone: 'warn' }, { date: expiryDate(58), label: 'January expiry', tone: 'muted' }], spans: [{ from: TODAY, to: expiryDate(30), label: 'December options' }] }
 ```
 
 
@@ -70,16 +65,16 @@ With \(\sigma_N\) = {{ pct(sj, 2) }}, \(N\) = 58 and \(\sigma_b\) = {{ pct(sb, 2
 
 The event move stays the same size as the date approaches, but it is spread over fewer and fewer days. So the January options' implied volatility rises as earnings get closer, even if nothing about ACME changes. Holding ACME at $100 and ordinary volatility at {{ pct(sb, 0) }}:
 
-```figure line
-{ caption: `January implied volatility as the report approaches, with nothing else changing: ${pct(ivWith(58), 1)} today, ${pct(ivWith(10), 1)} with 10 days left, ${pct(ivWith(3), 1)} on the afternoon of the report.`, alt: 'Curve of January implied volatility against days left, flat at first and rising steeply in the last days before the report.', x: { min: 58, max: 3, fmt: 'days', label: 'Days left in the January options' }, y: { fmt: 'pct', label: 'January implied volatility' }, series: [{ name: 'January implied volatility', tone: 'warn', points: dG6.map((d) => [d, ivWith(d)]) }], dots: steps.map((d) => ({ x: d, y: ivWith(d), label: pct(ivWith(d), 1), anchor: d === 3 ? 'end' : 'start', below: d === 10 || d === 30 })) }
-```
-
-
 | Date | Days left in the January options | January implied volatility |
 |---|---|---|
 {{ steps.map((d) => `| ${dateAt(d)} | ${d} | ${pct(ivWith(d), 1)} |`).join('\n') }}
 
 On the afternoon of the report, with three days left, {{ pct(m2 / (sb * sb * 2 / 365 + m2), 0) }} of the January options' remaining variance is the earnings night. This rise in front-month implied volatility before a known event is the **event bump**, and it is why IV rank is almost always high just before earnings. An expiration further out that also contains the report, such as March, carries the same event spread over many more days, so its bump is far smaller.
+
+```figure line
+{ caption: `January implied volatility as the report approaches, with nothing else changing: ${pct(ivWith(58), 1)} today, ${pct(ivWith(10), 1)} with 10 days left, ${pct(ivWith(3), 1)} on the afternoon of the report.`, alt: 'Curve of January implied volatility against days left, flat at first and rising steeply in the last days before the report.', x: { min: 58, max: 3, fmt: 'days', label: 'Days left in the January options' }, y: { fmt: 'pct', label: 'January implied volatility' }, series: [{ name: 'January implied volatility', tone: 'warn', points: dG6.map((d) => [d, ivWith(d)]) }], dots: steps.map((d) => ({ x: d, y: ivWith(d), label: pct(ivWith(d), 1), anchor: d === 3 ? 'end' : 'start', below: d === 10 || d === 30 })) }
+```
+
 
 ## The crush
 
@@ -98,11 +93,6 @@ If ACME does not move, the straddle loses most of its value overnight: the crush
 
 Look at the call alone. If ACME opens at $102, up 2%, the call is worth {{ usd(after(102, 'call')) }} against the {{ usd(cPre) }} you paid. A call buyer who was right about direction but not about size made only {{ usd((after(102, 'call') - cPre) * 100) }} per contract, and with ACME unchanged would have lost {{ usd(janLoss * 100) }}.
 :::
-
-```figure line
-{ caption: `The January straddle the morning after, per contract, with implied volatility crushed to ${pct(sb, 0)}. ACME unchanged means ${signedUsd(strUnch, 0)}; the straddle only breaks even if ACME opens below ${usd(beLo)} or above ${usd(beHi)}.`, alt: 'V-shaped curve of the straddle P&L the morning after against the ACME open, below zero in a band around $100 and positive outside it.', x: { min: 88, max: 112, fmt: 'strike', label: 'ACME opens at' }, y: { fmt: 'usd0', label: 'Straddle P&L per contract', zero: true, min: -400 }, series: [{ name: 'After the crush', tone: 'accent', points: sG6.map((s) => [s, strAfter(s, sb)]) }], marks: [{ x: beLo, label: `Break-even ${usd(beLo)}` }, { x: beHi, label: `Break-even ${usd(beHi)}` }], dots: [{ x: 100, y: strUnch, label: `Unchanged: ${signedUsd(strUnch, 0)}`, below: true }, { x: 106, y: (after(106, 'call') + after(106, 'put') - strad) * 100, label: `$106: ${signedUsd((after(106, 'call') + after(106, 'put') - strad) * 100, 0)}`, anchor: 'start', below: true }] }
-```
-
 
 The crush is a vega effect. Before the report the January 100 call had a vega of {{ usd(vegaPre, 3) }}; a drop of {{ num((pre - sb) * 100, 1) }} vol points times that vega accounts for most of the overnight loss with the stock unchanged. The March 100 call, with the same event spread over 66 days, trades at only {{ pct(marPre, 1) }} before the report and loses {{ usd(marLoss) }} a share overnight, against {{ usd(janLoss) }} for the January call. The closer the expiration to the event, the harder the crush.
 
@@ -127,7 +117,7 @@ The crush is not a trick that makes sellers rich. A seller of the straddle above
 - **Do not buy options for direction just before the report** unless you expect a move clearly larger than the implied one. Otherwise even a correct call on direction can lose to the crush, as the Worked Example shows.
 
 ```figure ladder
-{ caption: `The judgment in one line: the market charges a ${pct(m, 1)} move. A stock that usually moves 2% on earnings makes the straddle look expensive; one that usually moves 7% makes it look cheap.`, alt: 'Ladder of earnings moves from 0% to 9%, with the implied move marked and zones on either side labelled straddle looks expensive and straddle looks cheap.', min: 0, max: 0.09, fmt: 'pct1', points: [{ x: 0.02, label: 'History 2%', tone: 'muted', hideValue: true }, { x: m, label: 'Implied', tone: 'ink' }, { x: 0.07, label: 'History 7%', tone: 'muted', hideValue: true }], zones: [{ to: m, label: 'Straddle looks expensive', tone: 'put' }, { from: m, label: 'Straddle looks cheap', tone: 'call' }] }
+{ caption: `The judgment in one line: the market charges a ${pct(m, 1)} move. A stock that usually moves 2% on earnings makes the straddle look expensive; one that usually moves 7% makes it look cheap.`, alt: 'Ladder of earnings moves from 0% to 9%, with the implied move marked and zones on either side labelled straddle looks expensive and straddle looks cheap.', min: 0, max: 0.09, fmt: 'pct1', points: [{ x: 0.02, label: 'History 2%', tone: 'muted', hideValue: true }, { x: m, label: 'Implied', tone: 'ink' }, { x: 0.07, label: 'History 7%', tone: 'muted', hideValue: true }], zones: [{ to: m, label: 'Straddle looks expensive', tone: 's4' }, { from: m, label: 'Straddle looks cheap', tone: 'accent' }] }
 ```
 
 

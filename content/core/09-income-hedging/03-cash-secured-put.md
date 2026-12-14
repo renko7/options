@@ -29,6 +29,7 @@ const ivShifted = { ...env, ivShift: 0.05 };
 const at92d10 = payoff.pnlAt(csp, 92, 10, env);
 const at92d10v = payoff.pnlAt(csp, 92, 10, ivShifted);
 const at92exp = payoff.pnlAtExpiry(csp, 92);
+const limitRally = (110 - 95) * 100;
 ```
 
 Suppose you would happily buy ACME, but at $95, not at today's $100. You could leave a limit order to buy at $95 and wait. Or you could sell someone the right to sell you ACME at $95, and get paid for waiting. That second choice is a [[cash-secured put]].
@@ -77,7 +78,7 @@ A good-til-canceled limit order to buy at $95 and a short 95 put both say "I wil
 So the put pays you for accepting a worse outcome in a crash and giving up the rally after a brief dip. That trade-off is the premium.
 
 ```figure compare
-{ caption: `The three paths, measured with ACME ending where the path ends. After a dip to $94 and a rally to $110 the limit order makes ${usd(1500)} and the put only ${usd(prem * 100)}; after a drift to $96 only the put earns; after a gap to $80 the limit order buys at $80 and the put shows ${signedUsd(payoff.pnlAtExpiry(csp, 80))}.`, alt: 'Grouped bars for a limit buy at $95 and a short 95 put on three paths: dip then rally, drift to $96, and a gap to $80.', series: [{ name: 'Limit buy at $95', tone: 's4' }, { name: 'Short 95 put', tone: 'put' }], groups: [{ label: 'Dip to $94, end $110', values: [1500, prem * 100] }, { label: 'Drift to $96', values: [0, prem * 100] }, { label: 'Gap to $80', values: [0, payoff.pnlAtExpiry(csp, 80)] }], fmt: 'signed' }
+{ caption: `The three paths, measured with ACME ending where the path ends. After a dip to $94 and a rally to $110 the limit order makes ${usd(limitRally)} and the put only ${usd(prem * 100)}; after a drift to $96 only the put earns; after a gap to $80 the limit order buys at $80 and the put shows ${signedUsd(payoff.pnlAtExpiry(csp, 80))}.`, alt: 'Grouped bars for a limit buy at $95 and a short 95 put on three paths: dip then rally, drift to $96, and a gap to $80.', series: [{ name: 'Limit buy at $95', tone: 's4' }, { name: 'Short 95 put', tone: 'put' }], groups: [{ label: 'Dip to $94, end $110', values: [limitRally, prem * 100] }, { label: 'Drift to $96', values: [0, prem * 100] }, { label: 'Gap to $80', values: [0, payoff.pnlAtExpiry(csp, 80)] }], fmt: 'signed' }
 ```
 
 
@@ -130,7 +131,7 @@ A higher strike pays more and is more likely to be assigned; the at-the-money pu
 Like any short option, the short put gains from time passing (theta {{ signedUsd(g.theta) }} a day today) and loses if implied volatility rises (vega {{ signedUsd(g.vega) }} per point). A sharp fall hurts twice: the put moves into the money and its implied volatility usually jumps. Even with no change in implied volatility, ten days in with ACME at $92 the position shows {{ usd(payoff.pnlAt(csp, 92, 10, env)) }}; at the same price at expiration, {{ usd(payoff.pnlAtExpiry(csp, 92)) }}.
 
 ```figure line
-{ caption: `Ten days in with ACME at $92 the put shows ${signedUsd(at92d10)}; if implied volatility has also risen 5 points, ${signedUsd(at92d10v)}. At expiration at the same price it would be ${signedUsd(at92exp)}.`, alt: 'Three P&L curves for the short 95 put: at expiration, ten days in, and ten days in with implied volatility 5 points higher, which sits lowest; ACME $92 is marked on each.', x: { min: 85, max: 105, fmt: 'strike', label: 'ACME price' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'At expiration', tone: 'accent', points: legLine(csp, 85, 105) }, { name: 'Day 10', tone: 's4', dash: true, points: gr(85, 105).map((x) => [x, payoff.pnlAt(csp, x, 10, env)]) }, { name: 'Day 10, IV +5 points', tone: 'put', dash: true, points: gr(85, 105).map((x) => [x, payoff.pnlAt(csp, x, 10, ivShifted)]) }], dots: [{ x: 92, y: at92exp, label: `Expiry ${signedUsd(at92exp, 0)}`, tone: 'accent', below: false, anchor: 'end' }, { x: 92, y: at92d10v, label: `Day 10, IV +5: ${signedUsd(at92d10v, 0)}`, tone: 'put', below: true, anchor: 'start' }] }
+{ caption: `Ten days in with ACME at $92 the put shows ${signedUsd(at92d10)}; if implied volatility has also risen 5 points, ${signedUsd(at92d10v)}. At expiration at the same price it would be ${signedUsd(at92exp)}.`, alt: 'Three P&L curves for the short 95 put: at expiration, ten days in, and ten days in with implied volatility 5 points higher, which sits lowest; ACME $92 is marked on each.', x: { min: 85, max: 105, fmt: 'strike', label: 'ACME price' }, y: { fmt: 'usd0', zero: true }, series: [{ name: 'At expiration', tone: 'accent', points: legLine(csp, 85, 105) }, { name: 'Day 10', tone: 's4', dash: true, points: gr(85, 105).map((x) => [x, payoff.pnlAt(csp, x, 10, env)]) }, { name: 'Day 10, IV +5 points', tone: 'put', dash: true, points: gr(85, 105).map((x) => [x, payoff.pnlAt(csp, x, 10, ivShifted)]) }], dots: [{ x: 92, y: at92exp, label: `Expiry ${signedUsd(at92exp, 0)}`, tone: 'accent', below: false, anchor: 'end' }, { x: 92, y: at92d10, label: `Day 10: ${signedUsd(at92d10, 0)}`, tone: 's4', below: true, anchor: 'start' }, { x: 92, y: at92d10v, label: `Day 10, IV +5: ${signedUsd(at92d10v, 0)}`, tone: 'put', below: true, anchor: 'start' }] }
 ```
 
 

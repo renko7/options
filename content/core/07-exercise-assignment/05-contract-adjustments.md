@@ -56,7 +56,7 @@ The value of the position does not change: one 100 call on a $100 stock was wort
 :::
 
 ```figure stack
-{ caption: `A 2-for-1 split cuts the position in two without changing its size: one December 100 call worth ${usd(before, 0)} becomes two December 50 calls worth ${usd(after2for1, 0)} together.`, alt: 'Two horizontal bars of equal length: one December 100 call before the split, and two December 50 calls after it, each half the bar.', fmt: 'usd0', labelWidth: 170, bars: [{ label: 'Before: one 100 call', parts: [{ label: '100 call', value: before, tone: 'call' }] }, { label: 'After: two 50 calls', parts: [{ label: '50 call', value: after2for1 / 2, tone: 'call' }, { label: '50 call', value: after2for1 / 2, tone: 's3' }] }] }
+{ caption: `A 2-for-1 split cuts the position in two without changing its size: one December 100 call worth ${usd(before, 0)} becomes two December 50 calls worth ${usd(after2for1, 0)} together.`, alt: 'Two horizontal bars of equal length: one December 100 call before the split, and two December 50 calls after it, each half the bar.', fmt: 'usd0', labelWidth: 170, bars: [{ label: 'Before: one 100 call', parts: [{ label: '100 call', value: before, tone: 'call' }] }, { label: 'After: two 50 calls', parts: [{ label: '50 call', value: after2for1 / 2, tone: 'call' }, { label: '50 call', value: after2for1 / 2, tone: 'call' }] }] }
 ```
 
 
