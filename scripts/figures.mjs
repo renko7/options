@@ -23,6 +23,7 @@ const tone = (t, i = 0) => (TONES.includes(t) ? t : SERIES_ORDER[i % SERIES_ORDE
 const FMT = {
   usd: (v) => usd(v),
   usd0: (v) => usd(v, 0),
+  usd3: (v) => usd(v, 3),
   signed: (v) => signedUsd(v, 0),
   strike: (v) => '$' + num(v, v % 1 ? 2 : 0),
   pct: (v) => pct(v, 0),
@@ -178,8 +179,8 @@ function plot({ x, y, series, marks = [], dots = [], fill, height = 260, legendI
       const p = dotPos[i];
       const anchor = p.anchor;
       const dx = anchor === 'middle' ? 0 : anchor === 'start' ? 8 : -8;
-      const yy = below ? ys(d.y) + 20 + p.row * 15 : ys(d.y) - 10 - p.row * 15;
-      out += text(xs(d.x) + dx, yy, d.label, 'dl', anchor);
+      const yy = (below ? ys(d.y) + 20 + p.row * 15 : ys(d.y) - 10 - p.row * 15) + (d.dy || 0);
+      out += text(xs(d.x) + dx + (d.dx || 0), yy, d.label, 'dl', anchor);
     }
   });
   if (legendItems?.length) out += legend(legendItems, 16, m.l);
@@ -291,7 +292,7 @@ const KINDS = {
         else if (p.label) legendParts.set(p.label, t);
         x += w; total += p.value;
       });
-      out += text(x + 6, y + 20, b.total ?? f(total), 'tl');
+      if (c.showTotal !== false && b.total !== '') out += text(x + 6, y + 20, b.total ?? f(total), 'tl');
     });
     let h = top + c.bars.length * rowH + 6;
     if (legendParts.size) { out += legend([...legendParts].map(([label, t]) => ({ label, tone: t, box: true })), h + 12, labelW); h += 24; }
@@ -336,6 +337,7 @@ const KINDS = {
   },
 
   flow(c) {
+    if (c.branches?.length) return flowWithBranches(c);
     const steps = c.steps.map((s) => (typeof s === 'string' ? { label: s } : s));
     const n = steps.length;
     const gap = c.edges?.some(Boolean) ? Math.max(30, 16 + Math.max(...c.edges.filter(Boolean).map((e) => tw(e, 6.6)))) : 30;
@@ -413,6 +415,53 @@ const KINDS = {
     return { body: out, height: H };
   },
 };
+
+// Flow ending in a fork: a row of steps, then the last step splits into stacked branch boxes.
+function flowWithBranches(c) {
+  const steps = c.steps.map((s) => (typeof s === 'string' ? { label: s } : s));
+  const br = c.branches.map((s) => (typeof s === 'string' ? { label: s } : s));
+  const cols = steps.length + 1, gap = 34;
+  const forkGap = Math.max(gap, 18 + Math.max(0, ...br.map((b) => (b.edge ? tw(b.edge, 6.6) : 0))));
+  const bw = (W - 8 - (cols - 2) * gap - forkGap) / cols;
+  const wrap = (s, px) => {
+    const max = Math.max(6, Math.floor((bw - 16) / px));
+    const words = String(s).split(/\s+/); const lines = []; let cur = '';
+    for (const w of words) { if ((cur + ' ' + w).trim().length > max) { if (cur) lines.push(cur); cur = w; } else cur = (cur + ' ' + w).trim(); }
+    if (cur) lines.push(cur);
+    return lines;
+  };
+  const box = (s) => ({ l: wrap(s.label, 7.6), s: s.sub ? wrap(s.sub, 6.6) : [] });
+  const hOf = (b) => b.l.length * 17 + b.s.length * 15 + 20;
+  const sc = steps.map(box), bc = br.map(box);
+  const bh = Math.max(...sc.map(hOf), ...bc.map(hOf));
+  const bgap = 16;
+  const H = Math.max(bh, br.length * bh + (br.length - 1) * bgap) + 8;
+  const mid = `fb${++uid}`;
+  let out = `<defs><marker id="${mid}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>`;
+  const draw = (b, s, x, y) => {
+    const t = s.tone ? tone(s.tone) : 'ink';
+    out += `<rect x="${r2(x)}" y="${r2(y)}" width="${r2(bw)}" height="${r2(bh)}" rx="6" class="box box-${t}"/>`;
+    let ty = y + (bh - (b.l.length * 17 + b.s.length * 15)) / 2 + 13;
+    for (const line of b.l) { out += text(x + bw / 2, ty, line, 'bx', 'middle'); ty += 17; }
+    for (const line of b.s) { out += text(x + bw / 2, ty, line, 'bs', 'middle'); ty += 15; }
+  };
+  const cy = H / 2;
+  steps.forEach((s, i) => {
+    const x = 4 + i * (bw + gap);
+    draw(sc[i], s, x, cy - bh / 2);
+    if (i < steps.length - 1) out += `<line x1="${r2(x + bw + 2)}" x2="${r2(x + bw + gap - 3)}" y1="${r2(cy)}" y2="${r2(cy)}" class="arrow" marker-end="url(#${mid})"/>`;
+  });
+  const lx = 4 + (steps.length - 1) * (bw + gap) + bw, bx = lx + forkGap;
+  const total = br.length * bh + (br.length - 1) * bgap;
+  br.forEach((s, j) => {
+    const y = cy - total / 2 + j * (bh + bgap);
+    draw(bc[j], s, bx, y);
+    const k = Math.min(16, forkGap / 3);
+    out += `<path d="M${r2(lx + 2)},${r2(cy)} C${r2(lx + k)},${r2(cy)} ${r2(lx + k)},${r2(y + bh / 2)} ${r2(lx + 2 * k)},${r2(y + bh / 2)} L${r2(bx - 3)},${r2(y + bh / 2)}" class="arrow" marker-end="url(#${mid})"/>`;
+    if (s.edge) out += text((lx + 2 * k + bx) / 2, y + bh / 2 - 7, s.edge, 'el', 'middle');
+  });
+  return { body: out, height: H };
+}
 
 // Exchange: two parties and what passes between them, stage by stage.
 // cfg: { left, right, rows: [{ label, tone, stages: [{ title, flows: [{ dir: 'right'|'left', label, kind: 'cash'|'shares'|'option'|'other' }] }] }] }

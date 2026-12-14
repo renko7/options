@@ -185,16 +185,16 @@ The build refuses a Figure without either, and a Figure placed directly before a
 | `payoff` | P&L of a position across prices | `legs` (as for the position builder), `range: [lo, hi]`, optional `today: true` or a number of days passed (adds the before-expiration curve), `spot` (or `false`), `marks: [{x, label}]`, `dots: [{x, y, label, tone}]`, `underlying` |
 | `line` | anything plotted against price, time or strike | `x: {min, max, fmt, label}`, `y: {fmt, label, zero}`, `series: [{name, tone, dash, points: [[x, y]…]}]` (up to 4), `marks`, `dots` |
 | `ladder` | where prices sit on one line (spot, strikes, break-evens) and the zones between them | `min`, `max`, `fmt`, `points: [{x, label, tone, hideValue}]`, `zones: [{from, to, label, tone}]` |
-| `stack` | a whole split into parts (intrinsic and extrinsic, cost components, probabilities) | `bars: [{label, parts: [{label, value, tone}], total}]`, `fmt` |
+| `stack` | a whole split into parts (intrinsic and extrinsic, cost components, probabilities) | `bars: [{label, parts: [{label, value, tone}], total}]`, `fmt`, `showTotal: false` to hide the total |
 | `timeline` | dates and events | `start`, `end` (ISO dates), `events: [{date, label, tone}]`, `spans: [{from, to, label}]` |
-| `flow` | a process or a chain of cause and effect | `steps: [{label, sub, tone}]`, `perRow`, `edges` (labels between steps) |
+| `flow` | a process or a chain of cause and effect | `steps: [{label, sub, tone}]`, `perRow`, `edges` (labels between steps); `branches: [{label, sub, tone, edge}]` makes the last step fork into stacked outcomes (e.g. in the money → exercised / out of the money → expires) |
 | `compare` | a few alternatives side by side (signed values allowed) | `series: [{name, tone}]`, `groups: [{label, values: […]}]`, `fmt`, `axisFmt` |
 | `exchange` | who gives what to whom: two parties and the cash, shares or options that pass between them, stage by stage | `left`, `right` (party names), `leftSub`, `rightSub` (lines written in each party's box, e.g. `['long', 'owns the right']`), `rows: [{label, tone, stages: [{title, flows: [{dir: 'right'\|'left', label, kind: 'cash'\|'shares'\|'option'\|'other'}], foot: [lines], footTone}]}]`, `repeatTitles`, `boxWidth`. Use one stage per row when flow labels are long; `foot` lines state each side's result |
 | `payoffs` | small multiples: several positions side by side, each with its own mini payoff and key facts | `panels: [{title, tone, legs, range, notes: [lines], openTop, openBottom}]`, `cols` (default 2); extremes are labelled automatically, with "at $X" when read at the edge of the range |
 
 The build warns when a series spans under 6% of a chart's y-axis next to a larger one (it reads as flat, often as zero): narrow the range, label its level with a dot, or chart it separately. If flatness is the point (a hedged P&L, an at-the-money delta), set `flat: true` on that series.
 
-Formats (`fmt`, `axisFmt`, `x.fmt`, `y.fmt`): `usd`, `usd0`, `signed`, `strike`, `pct`, `pct1`, `num`, `num0`, `int`, `days`, `index`. Tones: `call` (always calls), `put` (always puts), `accent`, `gain`, `loss`, `ink`, `muted`, `s3`, `s4`, `warn`; ladder zones also accept `neutral` (grey). Use `gain`/`loss` only for profit and loss, never as a series colour.
+Dots accept `dx`/`dy` pixel nudges when a label must move off a line. Formats (`fmt`, `axisFmt`, `x.fmt`, `y.fmt`): `usd`, `usd0`, `usd3`, `signed`, `strike`, `pct`, `pct1`, `num`, `num0`, `int`, `days`, `index`. Tones: `call` (always calls), `put` (always puts), `accent`, `gain`, `loss`, `ink`, `muted`, `s3`, `s4`, `warn`; ladder zones also accept `neutral` (grey). Use `gain`/`loss` only for profit and loss, never as a series colour.
 
 ### Quiz
 
