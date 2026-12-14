@@ -119,7 +119,7 @@ The sum of squares closes in on 1 at the predicted rate, the sum of cubes on 0, 
 ```
 
 :::practice Realized variance is a sum of squared returns
-Traders measure realized volatility the same way: add up squared daily log returns and annualize. For a stock driven by Brownian motion with volatility \(\sigma\), the squared log returns add up to about \(\sigma^2 T\), just as the squared increments of \(W\) add up to \(T\). On a simulated year of ACME with \(\sigma = 30\%\), the square root of 252 times the average squared daily log return is {{ pct(rv, 1) }}, close to the 30% the path was built with; a single year of data cannot pin it down more tightly. [Delta hedging and gamma scalping](#advanced-05) shows why a hedged option's P&L depends on exactly this sum.
+Traders measure [[realized volatility]] the same way: add up squared daily log returns and annualize. For a stock driven by Brownian motion with volatility \(\sigma\), the squared log returns add up to about \(\sigma^2 T\), just as the squared increments of \(W\) add up to \(T\). On a simulated year of ACME with \(\sigma = 30\%\), the square root of 252 times the average squared daily log return is {{ pct(rv, 1) }}, close to the 30% the path was built with; a single year of data cannot pin it down more tightly. [Delta hedging and gamma scalping](#advanced-05) shows why a hedged option's P&L depends on exactly this sum, the [[realized variance]].
 :::
 
 ## Geometric Brownian motion

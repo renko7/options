@@ -36,7 +36,7 @@ const yL = cum(ylr), yS = cum(ysr);
 const ySq = ylr.reduce((a, x) => a + x * x, 0);
 ```
 
-The Black-Scholes formula is full of \(e\) and \(\ln\): \(K e^{-rT}\), \(S e^{-qT}\), \(\ln(S/K)\). These are the language of growth. Interest compounds, prices compound, and the exponential function is what compounding becomes when it happens continuously. The logarithm runs it backwards, turning growth back into a rate. This Lesson builds both from a savings account and ends with the log return, the way every volatility number in the Course is measured.
+The [[Black-Scholes formula|Black-Scholes model]] is full of \(e\) and \(\ln\): \(K e^{-rT}\), \(S e^{-qT}\), \(\ln(S/K)\). These are the language of growth. Interest compounds, prices compound, and the exponential function is what compounding becomes when it happens continuously. The logarithm runs it backwards, turning growth back into a rate. This Lesson builds both from a savings account and ends with the log return, the way every volatility number in the Course is measured.
 
 ## Compounding and the number e
 
@@ -51,7 +51,7 @@ More frequent compounding pays more, but the gains shrink fast and the total app
 
 \[ e^{r} = \lim_{n \to \infty} \left(1 + \frac{r}{n}\right)^n , \qquad e = e^1 \approx 2.71828 . \]
 
-Over \(T\) years at a continuously compounded rate \(r\), $1 grows to \(e^{rT}\). Rates in Black-Scholes, \(r\) and \(q\), are continuously compounded; this is why.
+Over \(T\) years at a continuously compounded rate \(r\), $1 grows to \(e^{rT}\). Rates in Black-Scholes, the [[risk-free rate]] \(r\) and the dividend yield \(q\), are continuously compounded; this is why.
 
 ```figure line
 { caption: `Interest on $10,000 at 4% rises with the number of payments a year but levels off: ${usd(comp(1) - 10000)} paid once, ${usd(comp(52) - 10000)} paid weekly, ${usd(cont - 10000)} paid continuously.`, alt: 'Interest earned in a year on 10,000 dollars at 4% against the number of compounding periods from 1 to 52, rising quickly then flattening just under a dashed line at the continuous limit.', x: { min: 1, max: 52, fmt: 'num0', label: 'Payments per year, n' }, y: { fmt: 'usd', label: 'Interest in one year' }, series: [{ name: 'Paid n times a year', tone: 'accent', points: grid(1, 52, 1).map((n) => [n, comp(n) - 10000]) }, { name: 'Continuous limit', tone: 'muted', dash: true, points: [[1, cont - 10000], [52, cont - 10000]] }] }
@@ -64,7 +64,7 @@ Run growth backwards and you get *discounting*: the amount you need today to hav
 :::example Discounting the December 105 strike
 With 30 days left and \(r = 4\%\), the discount factor is \(e^{-0.04 \times 30/365}\) = {{ num(df30, 6) }}. The $105 strike is worth {{ usd(pvK) }} today: put {{ usd(pvK) }} in the bank at 4% continuous and it grows to exactly $105 by December 18.
 
-Growth and discounting combine in the forward price, \(F = S e^{(r - q)T}\): money earns \(r\), the stock pays out \(q\). For ACME, \(F\) = {{ usd(f30) }} for the December expiration and {{ usd(f394) }} for the 394-day LEAPS.
+Growth and discounting combine in the [[forward price]], \(F = S e^{(r - q)T}\): money earns \(r\), the stock pays out \(q\). For ACME, \(F\) = {{ usd(f30) }} for the December expiration and {{ usd(f394) }} for the 394-day LEAPS.
 :::
 
 ```figure line
@@ -158,7 +158,7 @@ Over many days, the squares add up: a stock whose daily simple returns average z
 On a simulated year of ACME at 30% volatility, the 252 daily simple returns sum to {{ num(yS[252], 4) }} and the log returns to {{ num(yL[252], 4) }}. The gap, {{ num(yS[252] - yL[252], 4) }}, is half the sum of the squared daily returns, {{ num(ySq / 2, 4) }}, and close to \(\tfrac12 \times 0.30^2\) = {{ num(0.045, 3) }}.
 
 ```figure line
-{ caption: `Over a year at 30% volatility the sum of simple returns pulls steadily ahead of the sum of log returns, ending ${num(yS[252] - yL[252], 3)} higher, close to \\(\\tfrac12\\sigma^2\\) = ${num(0.045, 3)}.`, alt: 'Two running sums of daily returns over 252 trading days on one simulated path; the simple-return sum rises gradually above the log-return sum, with the gap widening at a steady pace.', x: { min: 0, max: 252, fmt: 'num0', label: 'Trading day' }, y: { fmt: 'num', label: 'Running sum of returns', zero: true }, series: [{ name: 'Sum of simple returns', tone: 's3', points: yS.map((v, i) => [i, v]) }, { name: 'Sum of log returns', tone: 'accent', points: yL.map((v, i) => [i, v]) }] }
+{ caption: `Over a simulated year at 30% volatility, the sum of daily simple returns minus the sum of daily log returns grows steadily, ending at ${num(yS[252] - yL[252], 3)}, along the line \\(\\tfrac12\\sigma^2 t\\) that ends at ${num(0.045, 3)}.`, alt: 'Over 252 trading days, the gap between the running sums of simple and log returns climbs almost in a straight line from 0 to about 0.045, close to a dashed straight line for half sigma squared times time.', x: { min: 0, max: 252, fmt: 'num0', label: 'Trading day' }, y: { fmt: 'num', label: 'Simple sum minus log sum', zero: true }, series: [{ name: 'Gap on the simulated path', tone: 'accent', points: yS.map((v, i) => [i, v - yL[i]]) }, { name: '½σ²t', tone: 'muted', dash: true, points: [[0, 0], [252, 0.045]] }] }
 ```
 
 ## Try it

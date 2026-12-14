@@ -40,7 +40,7 @@ A derivative takes a total and gives you its rate. An integral goes the other wa
 
 ## Adding up a rate
 
-Hold ACME at $100 and let the December 100 call age from 30 days left to 10. Its theta, the rate at which it loses value, is {{ usd(th1, 4) }} per day at the start and grows steadily larger as expiration approaches. How much does the call lose over the 20 days?
+Hold ACME at $100 and let the December 100 call age from 30 days left to 10. Its [[theta]], the rate at which it loses value, is {{ usd(th1, 4) }} per day at the start and grows steadily larger as expiration approaches. How much does the call lose over the 20 days?
 
 If theta were constant you would multiply: rate times time. It is not, so chop the 20 days into pieces short enough that theta is nearly constant on each one, multiply on each piece, and add:
 
@@ -78,7 +78,7 @@ The theta example is an instance of the most useful fact in calculus. If \(F'\) 
 
 This is the *fundamental theorem of calculus*. The reason is visible in the Riemann sum: on a thin piece from \(x\) to \(x + \Delta x\), the rectangle \(F'(x)\,\Delta x\) is, by the meaning of the derivative, almost exactly the change \(F(x + \Delta x) - F(x)\). Adding those changes piece by piece, every intermediate value cancels with the next (\([F(x_1) - F(a)] + [F(x_2) - F(x_1)] + \cdots\)), leaving \(F(b) - F(a)\).
 
-So adding up a Greek gives a price change. The area under the delta curve from $100 to $110 is the change in the call's value as ACME rises from $100 to $110: {{ usd(dArea(100), 4) }} by a 100-piece Riemann sum against {{ usd(C(110) - C(100), 4) }} by repricing. Delta at $100 times $10 would give only {{ usd(D(100) * 10, 2) }}, because delta keeps rising along the way.
+So adding up a Greek gives a price change. The area under the [[delta]] curve from $100 to $110 is the change in the call's value as ACME rises from $100 to $110: {{ usd(dArea(100), 4) }} by a 100-piece Riemann sum against {{ usd(C(110) - C(100), 4) }} by repricing. Delta at $100 times $10 would give only {{ usd(D(100) * 10, 2) }}, because delta keeps rising along the way.
 
 ```figure line
 { caption: `The area under the delta curve between $100 and $110 is the call's gain on that rally, ${usd(C(110) - C(100))}, more than delta at $100 times $10 (${usd(D(100) * 10)}) because delta rises from ${num(D(100), 2)} to ${num(D(110), 2)} on the way.`, alt: 'Delta of the December 100 call against ACME price from 90 to 120, with vertical marks at 100 and 110 bounding the area that equals the price change.', x: { min: 90, max: 120, fmt: 'strike', label: 'ACME price' }, y: { fmt: 'num', label: 'Delta', min: 0, max: 1 }, series: [{ name: 'Delta', tone: 'call', points: grid(90, 120, 0.5).map((s) => [s, D(s)]) }], marks: [{ x: 100, label: 'From $100' }, { x: 110, label: 'To $110' }] }
@@ -126,7 +126,7 @@ The expected payoff is the area under the curve "payoff times density". To turn 
 
 ## A first model: normally distributed prices
 
-Try the simplest density: \(S_T\) normal, centred on the forward \(F = S e^{(r-q)T}\), with standard deviation \(S\sigma\sqrt T\). For the December options, \(F\) = {{ usd(F) }} and \(S\sigma\sqrt T = 100 \times 0.30 \times \sqrt{30/365}\) = {{ usd(sdS) }}.
+Try the simplest density: \(S_T\) normal, centred on the [[forward|forward price]] \(F = S e^{(r-q)T}\), with standard deviation \(S\sigma\sqrt T\). For the December options, \(F\) = {{ usd(F) }} and \(S\sigma\sqrt T = 100 \times 0.30 \times \sqrt{30/365}\) = {{ usd(sdS) }}.
 
 :::derivation The at-the-forward call is worth about \(0.4\,S\sigma\sqrt T\)
 Set \(K = F\) and write \(s_d = S\sigma\sqrt T\). Measure prices from the forward, \(x = s - F\), so \(x\) is normal with mean 0 and standard deviation \(s_d\), with density \(\frac{1}{s_d\sqrt{2\pi} } e^{-x^2/(2s_d^2)}\). The payoff is \(x\) when \(x > 0\) and zero otherwise:
@@ -142,7 +142,7 @@ So \(E[\max(x, 0)] = s_d^2 / (s_d\sqrt{2\pi}) = s_d/\sqrt{2\pi}\). Since \(1/\sq
 \[ C_{\text{at the forward} } \approx e^{-rT} \times 0.4\,S\sigma\sqrt T . \]
 :::
 
-Check it against the Black-Scholes price of a call struck at the forward, {{ usd(F) }}: the rule gives {{ usd(atf, 3) }}, Black-Scholes gives {{ usd(bsF, 3) }}. Traders use \(0.4\,S\sigma\sqrt T\) to price at-the-money options in their heads, and to turn a straddle price into an implied volatility: a straddle is worth about twice the call, so \(\sigma \approx \text{straddle} / (0.8\,S\sqrt T)\).
+Check it against the Black-Scholes price of a call struck at the forward, {{ usd(F) }}: the rule gives {{ usd(atf, 3) }}, Black-Scholes gives {{ usd(bsF, 3) }}. Traders use \(0.4\,S\sigma\sqrt T\) to price at-the-money options in their heads, and to turn a [[straddle]] price into an [[implied volatility]]: a straddle is worth about twice the call, so \(\sigma \approx \text{straddle} / (0.8\,S\sqrt T)\).
 
 For other strikes there is no shortcut, so compute the area numerically. The figure shows the integrand for the 105 call: zero below the strike, then payoff times density, rising as the payoff grows and fading as the density thins out.
 

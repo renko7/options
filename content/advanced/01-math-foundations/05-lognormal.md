@@ -48,7 +48,7 @@ const nPrice105 = (() => { const h = 0.01; let a = 0; for (let v = 105; v < F30 
 
 Three facts rule out a normal distribution for a price.
 
-1. **Prices cannot go below zero.** A normal distribution has tails in both directions. For ACME over the 394-day LEAPS, a normal price with standard deviation \(S\sigma\sqrt T\) = {{ usd(sdN) }} gives a {{ pct(pNeg, 3) }} chance of a negative price: small, but impossible things should have probability zero, and for higher volatilities or longer horizons it is not small.
+1. **Prices cannot go below zero.** A normal distribution has tails in both directions. For ACME over the 394-day [[LEAPS]], a normal price with standard deviation \(S\sigma\sqrt T\) = {{ usd(sdN) }} gives a {{ pct(pNeg, 3) }} chance of a negative price: small, but impossible things should have probability zero, and for higher volatilities or longer horizons it is not small.
 2. **Moves scale with the price.** A $5 day is ordinary for a $100 stock and dramatic for a $20 stock. What has a stable distribution is the *percentage* move.
 3. **Returns compound.** Daily log returns add up to the log return over any horizon ([Exponentials, logarithms and log returns](#advanced-01-exp-and-log)), and by the central limit theorem ([the probability Lesson](#advanced-01-probability)) a sum of many independent daily log returns is approximately normal.
 
@@ -105,7 +105,7 @@ That is the \(-\tfrac12\sigma^2\) in \(d_1\) and \(d_2\). The *average* price gr
 :::example ACME in 394 days
 Use the risk-neutral growth rate of Black-Scholes, \(\mu = r - q = 2\%\), with \(\sigma = 30\%\) and \(T = 394/365\). Then \(s = \sigma\sqrt T\) = {{ num(sT, 4) }} and \(m = (0.02 - 0.045) \times 394/365\) = {{ num(mT, 4) }}.
 
-- **Mean:** \(100\,e^{0.02 \times 394/365}\) = {{ usd(mean) }}, the forward price.
+- **Mean:** \(100\,e^{0.02 \times 394/365}\) = {{ usd(mean) }}, the [[forward price]].
 - **Median:** \(100\,e^{ {{ num(mT, 4) }} }\) = {{ usd(med) }}.
 - **Mode** (the peak of the density, \(S_0 e^{m - s^2}\)): {{ usd(mode) }}.
 - **Chance of finishing above the mean:** \(P(X > m + s^2/2) = N(-s/2)\) = {{ pct(pAbove, 1) }}, not 50%.

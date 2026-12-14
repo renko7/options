@@ -132,7 +132,7 @@ The simulated average of \(\ln(S_T/S_0)\) is {{ num(avgLn, 4) }}, while the aver
 
 ## Application 2: an option's value
 
-Now let \(f\) be an option's value \(V(S, t)\), with \(t\) the current time, and apply the lemma with \(a = \mu S\), \(b = \sigma S\). The partial derivatives are the Greeks: \(V_t = \Theta\) (per year), \(V_S = \Delta\), \(V_{SS} = \Gamma\). So
+Now let \(f\) be an option's value \(V(S, t)\), with \(t\) the current time, and apply the lemma with \(a = \mu S\), \(b = \sigma S\). The partial derivatives are the [[Greeks]]: [[theta]] \(V_t = \Theta\) (per year), [[delta]] \(V_S = \Delta\) and [[gamma]] \(V_{SS} = \Gamma\). So
 
 \[ dV = \left(\Theta + \mu S\,\Delta + \tfrac12\,\sigma^2 S^2\,\Gamma\right)dt + \sigma S\,\Delta\,dW . \]
 
@@ -154,7 +154,7 @@ Itô's expected change is their sum, {{ usd(itoDrift, 4) }} per share. To check 
 
 ## The hedged option: randomness and drift both disappear
 
-Hold the option and sell \(\Delta\) shares against it. The portfolio \(\Pi = V - \Delta S\) changes by \(dV - \Delta\,dS\) (holding \(\Delta\) fixed over the instant, and leaving dividends aside for now). Substitute \(dS = \mu S\,dt + \sigma S\,dW\):
+Hold the option and sell \(\Delta\) shares against it, a [[delta hedge|delta hedging]]. The portfolio \(\Pi = V - \Delta S\) changes by \(dV - \Delta\,dS\) (holding \(\Delta\) fixed over the instant, and leaving dividends aside for now). Substitute \(dS = \mu S\,dt + \sigma S\,dW\):
 
 \[ d\Pi = \left(\Theta + \mu S\Delta + \tfrac12\sigma^2S^2\Gamma\right)dt + \sigma S\Delta\,dW - \Delta\left(\mu S\,dt + \sigma S\,dW\right) = \left(\Theta + \tfrac12\sigma^2S^2\Gamma\right)dt . \]
 
@@ -163,7 +163,7 @@ Two things cancel. The \(dW\) terms: the hedged position has no random term at a
 You can already check the numbers. For the December 100 call, \(\Theta + \tfrac12\sigma^2S^2\Gamma\) = {{ usd(thA, 4) }} + {{ usd(gamA, 4) }} = {{ usd(thA + gamA, 4) }} per year. The financing of the hedged position, interest \(r(V - \Delta S)\) on its value plus the dividend yield \(q\,S\Delta\) that the short shares owe, comes to {{ usd(pde, 4) }}. They match to the cent, as [Pricing from first principles](#advanced-02) proves they must.
 
 :::practice The break-even move
-Over one day, the hedged option's P&L is approximately \(\tfrac12\Gamma\,(dS)^2 + \Theta\,dt\). It is zero when \((dS)^2 = \sigma^2S^2\,dt\), that is, when the stock moves by \(\sigma S\sqrt{dt}\) = \(0.30 \times 100 \times \sqrt{1/365}\) = {{ usd(be) }}. Bigger moves pay the long-option holder; smaller ones pay the writer. Desks call this the break-even move, and [Delta hedging and gamma scalping](#advanced-05) builds the whole practice of trading volatility on it.
+Over one day, the hedged option's P&L is approximately \(\tfrac12\Gamma\,(dS)^2 + \Theta\,dt\). It is zero when \((dS)^2 = \sigma^2S^2\,dt\), that is, when the stock moves by \(\sigma S\sqrt{dt}\) = \(0.30 \times 100 \times \sqrt{1/365}\) = {{ usd(be) }}. Bigger moves pay the long-option holder; smaller ones pay the writer. Desks call this the [[break-even move]], and [Delta hedging and gamma scalping](#advanced-05) builds the whole practice of trading volatility on it.
 :::
 
 ```figure line

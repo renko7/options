@@ -58,7 +58,7 @@ The expected value says where the outcomes centre; the [[variance]] says how far
 
 For the three-outcome ACME, \(\operatorname{Var}(S) = 0.25 \times (88 - 100)^2 + 0.5 \times 0 + 0.25 \times (112 - 100)^2\) = {{ num(vr, 0) }} squared dollars. Squared dollars mean nothing to a trader, so take the square root: the [[standard deviation]] is {{ usd(sdv) }}, back in dollars. Given a sample of data rather than known probabilities, you average the squared deviations over \(n - 1\) instead of \(n\) (one degree of freedom is used up estimating the mean). The difference is negligible for a year of daily returns.
 
-Volatility is a standard deviation: \(\sigma\) is the standard deviation of a year's log return. ACME's 30% means a typical year's log return lies about 0.30 either side of its average.
+[[Volatility]] is a standard deviation: \(\sigma\) is the standard deviation of a year's log return. ACME's 30% means a typical year's log return lies about 0.30 either side of its average.
 
 ## Uncertainty grows with the square root of time
 
@@ -97,7 +97,7 @@ Take 5,040 daily closes (20 years) from a simulated ACME path with 30% volatilit
 
 Now add the daily returns into 240 non-overlapping 21-day months. Their standard deviation is {{ pct(sdM, 2) }}, against the \(\sqrt{n}\) prediction of {{ pct(sDay, 2) }} \(\times \sqrt{21}\) = {{ pct(sDay * Math.sqrt(21), 2) }}. The gap is sampling noise: 240 months do not pin a standard deviation down closer than a few tenths of a percent.
 
-Calendar-day option models use \(T\) in years of 365 days, so 30 days to expiration is \(T = 30/365\) and the 30-day standard deviation is \(0.30\sqrt{30/365}\) = {{ pct(0.30 * Math.sqrt(30 / 365), 2) }}, close to the trading-day figure. Be consistent within a calculation; the problems start when one is mixed with the other.
+Calendar-day option models, and the [[expected move]] traders quote from them, use \(T\) in years of 365 days, so 30 days to expiration is \(T = 30/365\) and the 30-day standard deviation is \(0.30\sqrt{30/365}\) = {{ pct(0.30 * Math.sqrt(30 / 365), 2) }}, close to the trading-day figure. Be consistent within a calculation; the problems start when one is mixed with the other.
 :::
 
 ## The normal distribution

@@ -37,13 +37,13 @@ You run a small options book in ACME on a trading desk. Before the morning meeti
 
 ```scenario
 setup: >-
-  ACME is at $100. The December 100 straddle (30 days) is quoted {{ usd(row30.call.bid + row30.put.bid) }} bid, {{ usd(strAsk) }} ask, and December at-the-money implied volatility is 30%. The analyst measured the standard deviation of ACME's last 60 daily log returns at {{ pct(sdD, 2) }}. The book is currently short 40 December 100 straddles, delta-hedged with stock, under a rule that the desk's 99% one-day stress loss must stay below $2,500.
+  ACME is at $100. The December 100 [[straddle]] (30 days) is quoted {{ usd(row30.call.bid + row30.put.bid) }} bid, {{ usd(strAsk) }} ask, and December at-the-money [[implied volatility]] is 30%. The analyst measured the standard deviation of ACME's last 60 daily log returns at {{ pct(sdD, 2) }}. The book is currently short 40 December 100 straddles, delta-hedged with stock, under a rule that the desk's 99% one-day stress loss must stay below $2,500.
 steps:
   - prompt: >-
-      **Memo item 1.** "Realized volatility is {{ pct(sdD, 2) }} × \(\sqrt{365}\) = {{ pct(v365, 1) }}, above the 30% implied. Options are cheap: buy 50 December 100 straddles at the ask, {{ usd(strAsk) }}, for {{ usd(strAsk * 5000, 0) }}." What do you do?
+      **Memo item 1.** "[[Realized volatility]] is {{ pct(sdD, 2) }} × \(\sqrt{365}\) = {{ pct(v365, 1) }}, above the 30% implied. Options are cheap: buy 50 December 100 straddles at the ask, {{ usd(strAsk) }}, for {{ usd(strAsk * 5000, 0) }}." What do you do?
     choices:
       - text: >-
-          Approve the trade: realized is {{ pct(v365 - 0.30, 1) }} above implied
+          Approve the trade: realized is {{ num((v365 - 0.30) * 100, 1) }} vol points above implied
         grade: poor
         feedback: >-
           The returns were measured over trading days, so they annualize with \(\sqrt{252}\), not \(\sqrt{365}\): {{ pct(sdD, 2) }} × {{ num(Math.sqrt(252), 2) }} = {{ pct(v252, 1) }}. Realized is *below* implied. If ACME keeps moving at about {{ pct(v252, 1) }}, the straddles are worth roughly {{ usd(fair252) }} each against the {{ usd(strAsk) }} you pay, an expected loss of about {{ usd(lossBuy, 0) }} on the 50 contracts. The same daily data annualized two ways differs by a factor of \(\sqrt{365/252}\) = {{ num(Math.sqrt(365 / 252), 3) }}, enough to flip the sign of the trade.
@@ -97,7 +97,7 @@ wrap: >-
   Each mistake in the memo came from one idea in this Module. Annualizing a daily standard deviation needs \(\sqrt{252}\): variances add over trading days, standard deviations do not, and using \(\sqrt{365}\) on trading-day returns turned a {{ pct(v252, 1) }} realized volatility into {{ pct(v365, 1) }} and a bad trade into an apparently good one. A stress test that divides by 252 understates the move by \(\sqrt{252}\) and the gamma loss, which Itô's lemma ties to \((dS)^2\), by 252. And a lognormal price has its mean above its median by \(e^{\sigma^2T/2}\): "expected" and "even odds" are different prices, and the gap grows with volatility and time. None of these errors shows up in a spreadsheet as an error. Each one simply produces a number that looks reasonable and points the desk the wrong way.
 ```
 
-Check the third decision in the pricer: set days to 394, implied volatility to {{ pct(sig100, 0) }} and move the strike between 95 and 105 to watch the probability of finishing in the money cross 50% below the forward.
+Check the third decision in the pricer. It starts at the 394-day 100 call at its {{ pct(sig100, 1) }} implied volatility; move the strike between 95 and 105 and watch the probability of finishing in the money cross 50% well below the {{ usd(fwd) }} forward.
 
 ```tool pricer
 { S: 100, K: 100, dte: 394, iv: sig100, r: RATE, q: ACME.q, type: 'call' }

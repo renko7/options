@@ -26,7 +26,7 @@ const v99 = V(99), v100 = V(100), v101 = V(101);
 const gam3 = Number(v101.toFixed(4)) - 2 * Number(v100.toFixed(4)) + Number(v99.toFixed(4));
 ```
 
-Every Greek you met in the Core Track is a slope. Delta is the slope of the option's value plotted against the stock price; gamma is how fast that slope changes; theta is the slope against time. Calculus calls a slope of this kind a *derivative*, and it is the first tool you need for everything in the Advanced Track. This Lesson starts from straight lines and ends with a way to compute any Greek for any model by bumping an input and repricing.
+Every [[Greek|Greeks]] you met in the Core Track is a slope. [[Delta]] is the slope of the option's value plotted against the stock price; [[gamma]] is how fast that slope changes; [[theta]] is the slope against time. Calculus calls a slope of this kind a *derivative*, and it is the first tool you need for everything in the Advanced Track. This Lesson starts from straight lines and ends with a way to compute any Greek for any model by bumping an input and repricing.
 
 ## Functions and straight lines
 
@@ -132,7 +132,7 @@ A positive second derivative means the slope is rising, so the curve bends upwar
 
 Freeze the stock price and let time move instead, and you get theta. With \(t\) the calendar time and \(T\) the years left to expiration, \(\partial V / \partial t\) is the change in value per year as time passes. The chain and the Greeks in this Course quote theta per calendar day, which is the annual rate divided by 365. Bumping time by one day, the call goes from {{ usd(V(100), 4) }} to {{ usd(V(100, T - 1 / 365), 4) }}, a change of {{ usd(thetaFd, 4) }}, against the formula's theta of {{ usd(g.theta, 4) }} per day. The two differ slightly because theta is an *instantaneous* rate and grows as expiration approaches; the one-day bump averages it over a day.
 
-Bump volatility from 29% to 31% and the central difference is {{ usd(vegaFd, 4) }} per vol point, matching vega, {{ usd(g.vega, 4) }}. Every first-order Greek is a partial derivative of \(V\) in one input's direction:
+Bump volatility from 29% to 31% and the central difference is {{ usd(vegaFd, 4) }} per vol point, matching [[vega]], {{ usd(g.vega, 4) }}. Every first-order Greek is a partial derivative of \(V\) in one input's direction:
 
 | Greek | Derivative | Input that moves |
 |---|---|---|

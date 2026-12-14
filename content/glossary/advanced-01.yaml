@@ -1,5 +1,5 @@
 - term: Rate of change
-  aka: [derivative, slope of a curve]
+  aka: [derivative (calculus), slope of a curve]
   def: >-
     How fast one quantity changes per unit change in another at a given point: the slope of the tangent line to a curve, written \(dV/dS\). Delta, gamma and theta are rates of change of an option's value.
   lesson: advanced-01-slopes-and-rates
