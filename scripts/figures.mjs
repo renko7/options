@@ -73,7 +73,7 @@ function rows(items, widthOf, minGap = 8) {
 // Place labels centred on x; when two collide, first try pushing them apart sideways
 // (left one ends at its x, right one starts at its x), then fall back to another row.
 function place(items, gap = 8, slide = true) {
-  const out = items.map(() => ({ row: 0, anchor: 'middle', dx: 0 }));
+  const out = items.map((it) => ({ row: 0, anchor: it.anchor || 'middle', dx: it.anchor === 'start' ? 8 : it.anchor === 'end' ? -8 : 0, fixed: !!it.anchor }));
   const order = items.map((it, i) => i).sort((a, b) => items[a].x - items[b].x);
   const span = (i) => {
     const { x, w } = items[i], o = out[i];
@@ -84,7 +84,7 @@ function place(items, gap = 8, slide = true) {
   for (const i of order) {
     if (clashes(i) && slide) {
       const prev = placed.filter((j) => out[j].row === 0).slice(-1)[0];
-      if (prev !== undefined && out[prev].anchor === 'middle') {
+      if (prev !== undefined && out[prev].anchor === 'middle' && !out[i].fixed && !out[prev].fixed) {
         const save = { ...out[prev] };
         out[prev].anchor = 'end'; out[prev].dx = -4;
         out[i].anchor = 'start'; out[i].dx = 4;
@@ -158,7 +158,7 @@ function plot({ x, y, series, marks = [], dots = [], fill, height = 260, legendI
   const dotPos = new Array(dots.length);
   for (const side of [true, false]) {
     const idx = dots.map((d, i) => i).filter((i) => isBelow(dots[i]) === side);
-    const pos = place(idx.map((i) => ({ x: xs(dots[i].x), w: dots[i].label ? tw(dots[i].label, 7.4) : 0 })), 8);
+    const pos = place(idx.map((i) => ({ x: xs(dots[i].x), w: dots[i].label ? tw(dots[i].label, 7.4) : 0, anchor: dots[i].anchor })), 8);
     idx.forEach((i, k) => { dotPos[i] = pos[k]; });
   }
   dots.forEach((d, i) => {
@@ -167,8 +167,8 @@ function plot({ x, y, series, marks = [], dots = [], fill, height = 260, legendI
     if (d.label) {
       const below = isBelow(d);
       const p = dotPos[i];
-      let anchor = d.anchor && p.anchor === 'middle' ? d.anchor : p.anchor;
-      let dx = anchor === 'middle' ? 0 : anchor === 'start' ? 8 : -8;
+      const anchor = p.anchor;
+      const dx = anchor === 'middle' ? 0 : anchor === 'start' ? 8 : -8;
       const yy = below ? ys(d.y) + 20 + p.row * 15 : ys(d.y) - 10 - p.row * 15;
       out += text(xs(d.x) + dx, yy, d.label, 'dl', anchor);
     }
