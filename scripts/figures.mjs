@@ -421,7 +421,7 @@ function flowWithBranches(c) {
   const steps = c.steps.map((s) => (typeof s === 'string' ? { label: s } : s));
   const br = c.branches.map((s) => (typeof s === 'string' ? { label: s } : s));
   const cols = steps.length + 1, gap = 34;
-  const forkGap = Math.max(gap, 18 + Math.max(0, ...br.map((b) => (b.edge ? tw(b.edge, 6.6) : 0))));
+  const forkGap = Math.max(gap, 46 + Math.max(0, ...br.map((b) => (b.edge ? tw(b.edge, 6.6) : 0))));
   const bw = (W - 8 - (cols - 2) * gap - forkGap) / cols;
   const wrap = (s, px) => {
     const max = Math.max(6, Math.floor((bw - 16) / px));
