@@ -38,6 +38,10 @@ const scale = (legs, n) => legs.map((l) => ({ ...l, qty: l.qty * n }));
 const two110 = scale(S['100/110'].legs, 2), three105 = scale(S['100/105'].legs, 3);
 const janLeft = 58 - 30;
 const decAt105 = payoff.pnlAt(decS.legs, 105, 30, env), janAt105 = payoff.pnlAt(janS.legs, 105, 30, env);
+// your view: the market's distribution for December expiration shifted by `sh` dollars
+const evAt = (sh) => { let e = 0; for (let x = 100.025; x < 105; x += 0.05) e += pAbove(x - sh) * 0.05; return (e - decS.fill) * 100; };
+const evZero = (() => { let lo = 0, hi = 5; for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; if (evAt(m) < 0) lo = m; else hi = m; } return (lo + hi) / 2; })();
+const ev3 = evAt(3), p105at3 = pAbove(105 - 3);
 ```
 
 A vertical spread has three settings: which strikes, how far apart, and which expiration. Each one changes what the trade pays, how likely it is to pay, and how it behaves along the way. There is no combination that is better on every count; the skill is matching the settings to your view.
@@ -57,7 +61,7 @@ The last column is the point. At the market's own odds, every spread's expected 
 :::
 
 ```figure payoffs
-{ caption: `The five December call spreads from the table, profit or loss at expiration from $86 to $119, ordered from in the money to out of the money. Each panel's first line is its reward-to-risk and chance of any profit; the second is its expected P&L at the market's own odds. Moving the strikes up raises the payoff and lowers the odds, and the expected P&L stays a few dollars below zero throughout, from ${signedUsd(Math.min(...rows.map((x) => x.ev)))} to ${signedUsd(Math.max(...rows.map((x) => x.ev)))}: the cost of filling a little worse than the mid.`, alt: 'Five small payoff charts of December bull call spreads: 95/100, 95/105, 100/105, 100/110 and 105/110, each flat at a loss below its lower strike, rising, and flat at a gain above its upper strike.', cols: 2, panels: rows.map((x, i) => ({ title: `${x.a}/${x.b} call spread`, tone: ['s4', 'accent', 'call', 'call', 'put'][i], legs: x.legs, range: [86, 119], notes: [`${num(x.ratio, 2)} : 1, wins ${pct(x.pProfit, 0)}`, `Expected ${signedUsd(x.ev)}`] })) }
+{ caption: `The five December call spreads from the table, profit or loss at expiration from $86 to $119, ordered from in the money to out of the money. Each panel's first line is its reward-to-risk and chance of any profit; the second is its expected P&L at the market's own odds. Moving the strikes up raises the payoff and lowers the odds, and the expected P&L stays a few dollars below zero throughout, from ${signedUsd(Math.min(...rows.map((x) => x.ev)))} to ${signedUsd(Math.max(...rows.map((x) => x.ev)))}: the cost of filling a little worse than the mid.`, alt: 'Five small payoff charts of December bull call spreads: 95/100, 95/105, 100/105, 100/110 and 105/110, each flat at a loss below its lower strike, rising, and flat at a gain above its upper strike.', cols: 2, panels: rows.map((x, i) => ({ title: `${x.a}/${x.b} call spread`, tone: ['s4', 'accent', 'call', 'ink', 's3'][i], legs: x.legs, range: [86, 119], notes: [`${num(x.ratio, 2)} : 1, wins ${pct(x.pProfit, 0)}`, `Expected ${signedUsd(x.ev)}`] })) }
 ```
 
 
@@ -70,6 +74,9 @@ This is not a coincidence. A spread's price is, roughly, the width times the cha
 
 So where does a spread make money? Only where your view differs from the market's. If you have a reason to believe ACME will be above $105 at December expiration with a probability well above the market's {{ pct(p105, 0) }}, the 100/105 spread, which pays {{ usd(decS.s.maxProfit) }} against {{ usd(-decS.s.maxLoss) }}, has a positive expected value *at your odds*. Choose the strikes that pay most where you think the market is most wrong.
 
+```figure line
+{ caption: `Green is the December 100/105 call spread's expected profit or loss at expiration, worked out at your odds instead of the market's: the market's own spread of outcomes, moved up or down by the dollars on the axis. At the market's odds (0 on the axis) it is ${signedUsd(decS.ev)}, the slippage. It turns positive once you expect ACME about ${usd(evZero)} higher than the market does; at +$3 your chance of ACME above $105 is ${pct(p105at3, 0)} against the market's ${pct(p105, 0)}, and the same spread is worth ${signedUsd(ev3)}.`, alt: 'A rising curve of the 100/105 spread\'s expected P&L against how far above the market your view of ACME is: slightly negative at zero, crossing zero a little to the right, clearly positive at plus three dollars.', x: { min: -3, max: 5, fmt: 'signed', label: 'Your view: dollars above the market\'s distribution of ACME' }, y: { fmt: 'usd0', zero: true, label: 'Expected P&L' }, series: [{ name: '100/105 call spread, expected P&L at your odds', tone: 'accent', points: gr(-3, 5).map((sh) => [sh, evAt(sh)]) }], marks: [{ x: 0, label: "Market's odds" }], dots: [{ x: 0, y: decS.ev, label: `Market's odds: ${signedUsd(decS.ev)}`, tone: 'ink', below: true, anchor: 'start' }, { x: 3, y: ev3, label: `+$3: ${pct(p105at3, 0)} above $105, ${signedUsd(ev3, 0)}`, tone: 'gain', below: false, anchor: 'end' }] }
+```
 
 :::warning Probability of profit is not a reason to trade
 Platforms show "probability of profit" prominently, and high numbers feel safe. A spread with a high probability of profit simply has a small win and a large loss. Without a view that differs from the market's, a higher probability is bought with a worse payoff, one for one, minus costs.

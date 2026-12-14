@@ -96,6 +96,10 @@ Compare the 100 call's open interest across expirations: {{ int(atmOI(9)) }} for
 
 **Fresh activity.** When today's volume is large relative to open interest, something new is happening in that contract. Some traders watch for it as "unusual options activity".
 
+```figure compare
+{ caption: `Today's trading against the contracts already open, for the December calls near the money. Blue bars are today's volume, grey bars open interest, both in contracts; under each strike is volume as a share of open interest. On an ordinary day like this one volume is a fraction of open interest, ${pct(row(100).call.volume / row(100).call.oi, 0)} at the 100 strike and ${pct(c105.volume / c105.oi, 0)} at 105. "Unusual activity" is a blue bar that approaches or passes its grey bar.`, alt: `Paired bars of today's volume and open interest for the December 95, 100, 105 and 110 calls; volume is well below open interest at every strike, for example ${int(row(100).call.volume)} against ${int(row(100).call.oi)} at 100.`, fmt: 'int', axisFmt: 'int', series: [{ name: 'Volume today', tone: 'call' }, { name: 'Open interest', tone: 'muted' }], groups: [95, 100, 105, 110].map((k) => ({ label: `${k} call · ${pct(row(k).call.volume / row(k).call.oi, 0)}`, values: [row(k).call.volume, row(k).call.oi] })), xLabel: 'December call · volume as a share of open interest' }
+```
+
 **Positioning, loosely.** Across the December expiration, calls have total open interest of {{ int(callOI) }} and puts {{ int(putOI) }}, a put-to-call ratio of {{ num(putOI / callOI) }}. Ratios like this are quoted as sentiment gauges, but they are crude: many puts are bought as insurance by people who own the stock and are not bearish at all.
 
 ```figure compare

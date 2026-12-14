@@ -115,6 +115,10 @@ Now suppose instead that while you were waiting, ACME ticked up to $100.20. The 
 
 Selling works the same way in reverse: start at or just above the mid and step down toward the bid, with a minimum you will accept.
 
+```figure ladder
+{ caption: `Selling ten December 105 calls is the same walk in reverse. The line is the call's price per share: you start with a limit at ${usd(start + 0.01)}, the tick just above the ${m(c.mid)} mid, and step down a cent at a time toward the ${usd(c.bid)} bid, never below the ${usd(c.bid + 0.02)} minimum you set first. A market order would sell at the bid, ${usd((c.mid - c.bid) * 100 * n)} less than a fill at the mid on ten contracts.`, alt: `Price line from the bid ${usd(c.bid)} to the ask ${usd(c.ask)}: a first sell limit at ${usd(start + 0.01)} just above the mid, stepping down toward a pre-set minimum of ${usd(c.bid + 0.02)}; below the minimum, where a market order would fill, is marked as not for sale.`, min: c.bid - 0.04, max: c.ask + 0.02, fmt: 'usd', points: [{ x: c.bid, label: 'Bid: a market order', tone: 's4' }, { x: c.bid + 0.02, label: 'Min', tone: 'warn' }, { x: start + 0.01, label: '1st offer', tone: 'accent' }, { x: c.ask, label: 'Ask', tone: 'ink' }], zones: [{ from: c.bid + 0.02, to: start + 0.01, label: 'Step down a cent at a time', tone: 'neutral' }] }
+```
+
 How fast to step, and how far, depends on the contract. In a liquid near-the-money option, fills at the mid or a tick from it are common. In a thin contract, you may have to give up most of the spread to trade at all, which is the strongest argument for choosing a liquid contract in the first place.
 
 :::practice Habits that save money
