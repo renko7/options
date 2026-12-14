@@ -1,0 +1,68 @@
+- term: Rate of change
+  aka: [derivative, slope of a curve]
+  def: >-
+    How fast one quantity changes per unit change in another at a given point: the slope of the tangent line to a curve, written \(dV/dS\). Delta, gamma and theta are rates of change of an option's value.
+  lesson: advanced-01-slopes-and-rates
+- term: Log return
+  aka: [continuously compounded return, logarithmic return]
+  def: >-
+    The natural logarithm of the ratio of two prices, \(\ln(P_1/P_0)\). Log returns over consecutive periods add up to the log return over the whole period, which is why volatility is measured on them.
+  lesson: advanced-01-exp-and-log
+- term: Random variable
+  def: >-
+    A number whose value is uncertain until something happens, described by the possible values and their probabilities, such as ACME's return tomorrow or an option's payoff at expiration.
+  lesson: advanced-01-probability
+- term: Expected value
+  aka: [expectation, mean of a distribution]
+  def: >-
+    The probability-weighted average of a random variable's possible values, written \(E[X]\). For a continuous variable it is the integral of each value times its density.
+  lesson: advanced-01-probability
+- term: Variance
+  def: >-
+    The expected squared distance of a random variable from its mean, \(E[(X - \mu)^2]\). Variances of independent returns add, so variance grows in proportion to time.
+  lesson: advanced-01-probability
+- term: Standard deviation
+  aka: [SD]
+  def: >-
+    The square root of the variance, in the same units as the variable itself. Volatility is the standard deviation of annual log returns, and it grows with the square root of time.
+  lesson: advanced-01-probability
+- term: Normal distribution
+  aka: [bell curve, Gaussian distribution]
+  def: >-
+    The symmetric bell-shaped distribution fixed by its mean and standard deviation. About 68% of outcomes fall within one standard deviation of the mean and 95% within two; \(N(x)\) gives the probability of a standard normal value below \(x\).
+  lesson: advanced-01-probability
+- term: Central limit theorem
+  aka: [CLT]
+  def: >-
+    The result that a sum of many independent random effects, each small, is approximately normally distributed whatever the shape of the individual effects. It is why log returns over weeks and months look roughly normal.
+  lesson: advanced-01-probability
+- term: Integral
+  aka: [area under a curve]
+  def: >-
+    The accumulated total of a rate over an interval, equal to the area under its curve, written \(\int_a^b f(x)\,dx\). Present values of cash streams and expected payoffs are integrals.
+  lesson: advanced-01-integrals
+- term: Lognormal distribution
+  aka: [lognormal]
+  def: >-
+    The distribution of a variable whose logarithm is normally distributed. It never goes below zero and is skewed to the right, so its mean sits above its median; Black-Scholes assumes the stock price at expiration is lognormal.
+  lesson: advanced-01-lognormal
+- term: Stochastic process
+  aka: [random process]
+  def: >-
+    A random quantity that evolves over time, such as a stock price path: a whole collection of random variables, one for each moment.
+  lesson: advanced-01-brownian-motion
+- term: Brownian motion
+  aka: [Wiener process]
+  def: >-
+    The continuous random path \(W_t\) that starts at zero and has independent, normally distributed increments with variance equal to the elapsed time. It is the limit of a random walk with steps of size \(\sqrt{dt}\), and the source of randomness in Black-Scholes.
+  lesson: advanced-01-brownian-motion
+- term: Geometric Brownian motion
+  aka: [GBM]
+  def: >-
+    The model \(dS = \mu S\,dt + \sigma S\,dW\), in which a price's percentage changes are driven by Brownian motion. Its log price is normal, so its price is lognormal; it is the stock model behind Black-Scholes.
+  lesson: advanced-01-brownian-motion
+- term: Itô's lemma
+  aka: [Ito's lemma, Itô formula]
+  def: >-
+    The chain rule for functions of a random process: a second-order expansion in which \((dW)^2\) is replaced by \(dt\). It gives \(dV = (\Theta + \mu S\Delta + \tfrac12\sigma^2S^2\Gamma)\,dt + \sigma S\Delta\,dW\) for an option and the \(-\tfrac12\sigma^2\) drift in a log price.
+  lesson: advanced-01-ito

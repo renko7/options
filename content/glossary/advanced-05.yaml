@@ -1,0 +1,40 @@
+- term: Delta hedging
+  aka: [delta hedge, dynamic hedging]
+  def: >-
+    Holding an option together with an opposite position in the underlying equal to its delta, and trading the underlying as delta changes so that the combined position stays close to delta-neutral. What is left is a bet on how much the underlying moves, not on its direction.
+  lesson: advanced-05-hedging-mechanics
+- term: Realized variance
+  aka: [realised variance]
+  def: >-
+    The square of realized volatility: the sum of squared log returns over a period, scaled to an annual rate. A delta-hedged option position earns or loses according to how realized variance compares with implied variance.
+  lesson: advanced-05-hedged-pnl
+- term: Implied variance
+  aka: [implied variance rate]
+  def: >-
+    The square of implied volatility. Over a short step of length dt, the option price charges for a squared return of implied variance times dt; a delta-hedged long option profits when squared returns come in above that.
+  lesson: advanced-05-hedged-pnl
+- term: Gamma rent
+  aka: [cost of gamma]
+  def: >-
+    Theta seen as the daily price of owning gamma: for an option priced at implied volatility σ, the part of theta equal to ½σ²S²Γ per year, paid every day whether or not the underlying moves.
+  lesson: advanced-05-gamma-rent
+- term: Break-even move
+  aka: [break-even daily move, breakeven move]
+  def: >-
+    The move in the underlying over one period that makes a delta-hedged option position's gamma profit exactly pay its theta. For a day it is about σS/√365 per calendar day, or σS/√252 per trading day, with σ the implied volatility.
+  lesson: advanced-05-gamma-rent
+- term: Hedging error
+  aka: [discrete hedging error, replication error]
+  def: >-
+    The difference between the P&L of a position hedged at intervals and the P&L it would have with continuous hedging. It averages zero but adds dispersion, with a standard deviation that shrinks roughly with the square root of the number of rebalances.
+  lesson: advanced-05-discrete-hedging
+- term: Hedge frequency
+  aka: [rebalancing frequency, hedging frequency]
+  def: >-
+    How often a delta hedge is rebalanced, on a clock (daily, hourly) or when the position's delta or the stock price moves past a set band. More frequent hedging lowers hedging error and raises transaction costs.
+  lesson: advanced-05-discrete-hedging
+- term: Gamma scalping
+  aka: [scalping gamma, gamma trading]
+  def: >-
+    Running a delta-hedged long-gamma position and re-hedging as the underlying moves, which sells shares after rises and buys them after falls. The trading profits pay the option's theta, and the trade wins when the underlying moves more than its implied volatility.
+  lesson: advanced-05-gamma-scalping

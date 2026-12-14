@@ -1,0 +1,50 @@
+- term: Replication
+  aka: [replicating portfolio, replicate]
+  def: >-
+    Building a position from other instruments, usually shares and cash, that pays the same as an option in every outcome. If an option can be replicated, no arbitrage forces its price to equal the cost of the replicating portfolio.
+  lesson: advanced-02-one-step-replication
+- term: No-arbitrage pricing
+  aka: [arbitrage-free pricing, pricing by no-arbitrage]
+  def: >-
+    Pricing an instrument as the cost of the portfolio that replicates it, on the grounds that any other price would let someone lock in a riskless profit. It needs no view on where the underlying is going.
+  lesson: advanced-02-one-step-replication
+- term: Risk-neutral probability
+  aka: [risk-neutral probabilities, pricing probability]
+  def: >-
+    The probability weights under which every asset is expected to grow at the risk-free rate (counting dividends), so that discounting expected payoffs at that rate gives arbitrage-free prices. In a one-step model it is \(p = (S e^{r\Delta t} - S_d)/(S_u - S_d)\). It is a pricing device, not a forecast.
+  lesson: advanced-02-one-step-replication
+- term: Binomial tree
+  aka: [binomial model, Cox-Ross-Rubinstein tree, CRR tree]
+  def: >-
+    A model in which the underlying moves up by a factor \(u\) or down by a factor \(d\) at each of many small time steps, and an option is priced by working backwards from expiration, discounting the risk-neutral average of the two values one step ahead. It handles American exercise and discrete dividends, and its price converges to Black-Scholes as the steps shrink.
+  lesson: advanced-02-binomial-trees
+- term: Self-financing portfolio
+  aka: [self-financing strategy, self-financing]
+  def: >-
+    A trading strategy that adds no money and takes none out after it is set up: every rebalance is paid for by selling something else in the portfolio, and its value changes only through price moves, dividends and interest. Replicating an option over many steps requires a self-financing hedge.
+  lesson: advanced-02-binomial-trees
+- term: Risk-neutral pricing
+  aka: [risk-neutral valuation]
+  def: >-
+    Valuing a derivative as its expected payoff, computed with risk-neutral probabilities, discounted at the risk-free rate: \(V_0 = e^{-rT}\,E^{Q}[\text{payoff}]\). It gives the same answer as replication, and it is how trees, Monte Carlo simulations and the Black-Scholes formula all price options.
+  lesson: advanced-02-risk-neutral-pricing
+- term: Martingale
+  aka: [martingales]
+  def: >-
+    A random process whose expected future value, given everything known today, equals its value today: a fair game with no drift. Under risk-neutral probabilities, the discounted value of any traded asset with its dividends reinvested is a martingale.
+  lesson: advanced-02-risk-neutral-pricing
+- term: Black-Scholes PDE
+  aka: [Black-Scholes equation, Black-Scholes partial differential equation]
+  def: >-
+    The equation \(\partial V/\partial t + \tfrac12\sigma^2 S^2\,\partial^2 V/\partial S^2 + (r - q) S\,\partial V/\partial S - rV = 0\) that every European option's value must satisfy if it can be replicated by a self-financing delta hedge. In Greek terms it says theta pays for gamma, after carry; the payoff at expiration picks out which option is being priced.
+  lesson: advanced-02-black-scholes-pde
+- term: Escrowed dividend model
+  aka: [escrowed dividend, escrowed dividends]
+  def: >-
+    A way to price options on a stock that pays known cash dividends: subtract the present value of the dividends due before expiration from the stock price, treat the remainder as a non-dividend stock with constant volatility, and price the option on that. For European options it equals Black-Scholes with the stock price lowered by the dividends' present value.
+  lesson: advanced-02-discrete-dividends
+- term: Early exercise boundary
+  aka: [exercise boundary, critical stock price]
+  def: >-
+    For an American option, the stock price at each date beyond which exercising immediately is worth more than holding: below it for a put, above it for a call. It moves toward the strike as expiration approaches; for calls on dividend-paying stocks it matters only just before an ex-dividend date.
+  lesson: advanced-02-american-exercise
