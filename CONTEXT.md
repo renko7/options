@@ -82,6 +82,32 @@ _Avoid_: Case study, quiz, challenge
 The record of which Lessons a Learner has completed. It is stored only in that Learner's browser.
 _Avoid_: Score, account, profile
 
+### Practice
+
+**Trading Floor**:
+The Course's simulated market, where the Learner trades the Fictional Underlying's options through time and lives with the consequences. It holds the Missions and, once the Core Missions are done, the Sandbox.
+_Avoid_: Game, simulator (as a name), paper trading
+
+**Mission**:
+One graded situation on the Trading Floor: a starting position or cash, a goal, a risk limit and a time span, tied to the Module it practises.
+_Avoid_: Level, challenge, quest, Scenario Exercise (those are fixed choices inside a Lesson)
+
+**Sandbox**:
+The open-ended Trading Floor with no goal or grade, unlocked after the Core Missions.
+_Avoid_: Free play, open market
+
+**Market Path**:
+One simulated history of the Fictional Underlying over a Mission's time span, including its events (gaps, earnings, ex-dividend dates, volatility shifts). The same seed always produces the same path.
+_Avoid_: Run, simulation, scenario
+
+**Decision Score**:
+A Mission's grade, based on how the Learner traded (prices paid against fair value, risk taken against the limit, sizing) rather than on how the one Market Path happened to turn out.
+_Avoid_: P&L score, points
+
+**Replay**:
+Playing the Learner's own decisions forward across many Market Paths after a Mission, to show the range of outcomes those decisions produced.
+_Avoid_: Backtest, Monte Carlo (as the Learner-facing name)
+
 ### Scope
 
 **In-scope Instrument**:
