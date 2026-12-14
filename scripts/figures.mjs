@@ -153,13 +153,19 @@ function plot({ x, y, series, marks = [], dots = [], fill, height = 260, legendI
       out += text(xx + dx, m.t - 8 - p.row * 15, mk.label, 'ml', anchor);
     }
   });
-  const dotLab = dots.map((d) => ({ x: xs(d.x), w: d.label ? tw(d.label, 7.4) : 0 }));
-  const dotPos = place(dotLab, 8);
+  // labels above and below their dots cannot collide with each other, so place each side separately
+  const isBelow = (d) => d.below ?? (ys(d.y) < m.t + 30);
+  const dotPos = new Array(dots.length);
+  for (const side of [true, false]) {
+    const idx = dots.map((d, i) => i).filter((i) => isBelow(dots[i]) === side);
+    const pos = place(idx.map((i) => ({ x: xs(dots[i].x), w: dots[i].label ? tw(dots[i].label, 7.4) : 0 })), 8);
+    idx.forEach((i, k) => { dotPos[i] = pos[k]; });
+  }
   dots.forEach((d, i) => {
     if (!inX(d.x)) return;
     out += `<circle cx="${r2(xs(d.x))}" cy="${r2(ys(d.y))}" r="5" class="dot fi-${tone(d.tone || 'ink')}"/>`;
     if (d.label) {
-      const below = d.below ?? (ys(d.y) < m.t + 30);
+      const below = isBelow(d);
       const p = dotPos[i];
       let anchor = d.anchor && p.anchor === 'middle' ? d.anchor : p.anchor;
       let dx = anchor === 'middle' ? 0 : anchor === 'start' ? 8 : -8;

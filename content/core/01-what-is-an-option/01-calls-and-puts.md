@@ -13,6 +13,11 @@ const callPrem = c105.ask;
 const putPrem = p95.ask;
 const callLegs = [{ kind: 'call', qty: 1, strike: 105, premium: callPrem }];
 const putLegs = [{ kind: 'put', qty: 1, strike: 95, premium: putPrem }];
+const callBE = payoff.breakevens(callLegs)[0];
+const putBE = payoff.breakevens(putLegs)[0];
+const shortCall = [{ kind: 'call', qty: -1, strike: 105, premium: callPrem }];
+const g = (a, b, st = 0.5) => Array.from({ length: Math.round((b - a) / st) + 1 }, (_, i) => a + i * st);
+const sharesLegs = [{ kind: 'stock', qty: 100, price: 100 }];
 ```
 
 When you buy 100 shares of ACME at $100, you have committed $10,000 and you own the stock. Every dollar it moves is a dollar per share to you, in either direction, for as long as you hold it.
@@ -44,7 +49,17 @@ For that, you have the right to buy 100 ACME shares at $105 each, any time until
 - If ACME is at $105 or below at expiration, nobody would pay $105 for shares they can buy for that or less on the open market. The call expires worthless and you lose the {{ usd(callPrem * 100) }} you paid, and no more.
 :::
 
+```figure payoff
+{ caption: `The December 105 call, drawn out. Anywhere at or below $105 you lose the ${usd(callPrem * 100)} you paid, no more. Above $105 the call gains $100 for every $1, passes zero at ${usd(callBE)}, and at $120 shows ${signedUsd(payoff.pnlAtExpiry(callLegs, 120))}.`, alt: `Profit and loss of one ACME December 105 call at expiration: flat at a loss of ${usd(callPrem * 100)} up to $105, rising after, with the $120 outcome marked at ${signedUsd(payoff.pnlAtExpiry(callLegs, 120))}.`, legs: callLegs, range: [85, 125], dots: [{ x: 120, y: payoff.pnlAtExpiry(callLegs, 120), label: `ACME $120: ${signedUsd(payoff.pnlAtExpiry(callLegs, 120), 0)}`, tone: 'gain', anchor: 'end', below: false }, { x: 88, y: -callPrem * 100, label: `At or below $105: ${signedUsd(-callPrem * 100, 0)}`, tone: 'loss', below: false, anchor: 'start' }] }
+```
+
+
 The call buyer is betting on a rise, but with a twist. Owning the shares would have made money from $100 up. The call only starts paying at $105, and only covers its own cost above {{ usd(payoff.breakevens(callLegs)[0]) }}. In exchange, the most you can lose is {{ usd(callPrem * 100) }}, against $10,000 committed to the shares.
+
+```figure line
+{ caption: `The call against 100 shares bought at $100. The shares gain from the first dollar up, but can lose thousands; the call starts paying only above $105, and can never lose more than ${usd(callPrem * 100)}.`, alt: 'Two P&L lines: 100 shares, a straight line through $100, and the 105 call, flat at a small loss then rising above $105.', x: { min: 80, max: 125, fmt: 'strike', label: 'ACME price at expiration' }, y: { fmt: 'usd0', zero: true }, series: [{ name: '100 shares bought at $100', tone: 'ink', dash: true, points: g(80, 125).map((x) => [x, payoff.pnlAtExpiry(sharesLegs, x)]) }, { name: 'One December 105 call', tone: 'call', points: g(80, 125).map((x) => [x, payoff.pnlAtExpiry(callLegs, x)]) }] }
+```
+
 
 :::example A put on ACME
 The ACME December 95 put is offered at {{ usd(putPrem) }}, or {{ usd(putPrem * 100) }} per contract. It gives you the right to sell 100 ACME shares at $95 until {{ longDate(exp) }}.
@@ -52,6 +67,11 @@ The ACME December 95 put is offered at {{ usd(putPrem) }}, or {{ usd(putPrem * 1
 - If ACME falls to $80, the right to sell at $95 is worth $15 per share. Your profit is {{ usd(payoff.pnlAtExpiry(putLegs, 80)) }}.
 - If ACME stays at or above $95, selling at $95 is pointless; the put expires worthless and you lose {{ usd(putPrem * 100) }}.
 :::
+
+```figure payoff
+{ caption: `The December 95 put is the call turned around: it loses ${usd(putPrem * 100)} anywhere at or above $95, passes zero at ${usd(putBE)}, and gains $100 for every $1 ACME falls below that. At $80 it shows ${signedUsd(payoff.pnlAtExpiry(putLegs, 80))}.`, alt: `Profit and loss of one ACME December 95 put at expiration: rising as ACME falls below $95, flat at a loss of ${usd(putPrem * 100)} above.`, legs: putLegs, range: [75, 115], dots: [{ x: 80, y: payoff.pnlAtExpiry(putLegs, 80), label: `ACME $80: ${signedUsd(payoff.pnlAtExpiry(putLegs, 80), 0)}`, tone: 'gain', anchor: 'start', below: false }] }
+```
+
 
 A put pays when the stock falls. You can use one to profit from a decline, or, if you already own the shares, as insurance: whatever happens, you can sell at $95. Both uses get full Lessons in [Income and hedging strategies](#core-09).
 
@@ -79,9 +99,19 @@ The holder's risk is limited to the premium. The writer's reward is limited to t
 Collecting a premium feels like getting paid. It is payment for accepting a risk. A writer who sells the ACME December 105 call for {{ usd(callPrem) }} keeps {{ usd(callPrem * 100) }} if ACME stays below $105, and owes the difference above $105 if it does not. At $150, that obligation costs $4,500 minus the premium received.
 :::
 
+```figure payoff
+{ caption: `The writer's side of the December 105 call. The best case is keeping ${usd(callPrem * 100)}; above ${usd(callBE)} every $1 ACME rises costs $100, with no floor. At $150 the writer is down ${usd(-payoff.pnlAtExpiry(shortCall, 150))}.`, alt: 'Profit and loss of a short December 105 call: a small flat gain up to $105, then falling without limit.', legs: shortCall, range: [90, 155], dots: [{ x: 150, y: payoff.pnlAtExpiry(shortCall, 150), label: `ACME $150: ${signedUsd(payoff.pnlAtExpiry(shortCall, 150), 0)}`, tone: 'loss', anchor: 'end', below: true }] }
+```
+
+
 ## Who you are really trading with
 
 You will never know the person on the other side of your trade, and you do not need to. Every listed US option is cleared by the [[Options Clearing Corporation]] (OCC), which steps between buyer and seller and guarantees both sides. If the writer of your call disappears, the OCC still delivers. This is why listed options are standardized: every ACME December 105 call is identical and interchangeable, so you can sell yours to anyone, at any time the market is open, instead of waiting for the original writer.
+
+```figure flow
+{ caption: 'You never deal with the writer directly. Each side trades through a broker, and the OCC stands in the middle as buyer to every seller and seller to every buyer, guaranteeing both.', alt: 'Flowchart: holder, holder\'s broker, the OCC in the middle, writer\'s broker, writer.', steps: [{ label: 'You, the holder' }, { label: 'Your broker' }, { label: 'OCC', sub: 'guarantees both sides', tone: 'accent' }, { label: "Writer's broker" }, { label: 'The writer' }], perRow: 5 }
+```
+
 
 :::rule Who guarantees listed options (as of 2026)
 All US exchange-listed equity and index options are issued and cleared by the OCC. Brokers must give new options customers the OCC disclosure document *Characteristics and Risks of Standardized Options* before approving them to trade.
