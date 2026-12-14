@@ -1,0 +1,3 @@
+# Missions are graded on decisions, not on profit
+
+A Mission's grade (the Decision Score) comes from how the Learner traded: prices paid against fair value, risk taken against the Mission's limit, sizing, and the Mission's own objective. It does not come from the profit or loss on the one Market Path the Learner played, which is shown but not graded. Scoring on P&L would reward reckless trades that happened to work and teach the Learner to gamble. After each Mission, a Replay plays the same decisions forward over many Market Paths so the Learner sees the range of outcomes their decisions produced, of which the one they played was a single draw.
