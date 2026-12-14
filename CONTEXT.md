@@ -66,6 +66,10 @@ _Avoid_: Proof sketch, math box
 An interactive calculator or visualizer built into the Course (for example the position builder or the Black-Scholes pricer), embedded in Lessons and also available on its own.
 _Avoid_: Widget, calculator, simulator (as a general term)
 
+**Figure**:
+A static diagram placed after the paragraph whose idea it shows, drawn from the same computed numbers as the text and always carrying a caption and alt text. A Figure is read; a Tool is used.
+_Avoid_: Image, picture, chart (as a general term), illustration
+
 **Quiz**:
 The 3–5 questions at the end of a Lesson, each with its answer explained.
 _Avoid_: Test, check, exercise
