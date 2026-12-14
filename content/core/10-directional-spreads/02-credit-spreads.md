@@ -18,6 +18,7 @@ const bup = [
   { kind: 'put', qty: 1, strike: 95, premium: p95.mid, dte: 30, iv: p95.iv },
 ];
 const bups = payoff.summary(bup);
+const beWin = -bups.maxLoss / (bups.maxProfit - bups.maxLoss); // win rate at which wins and full losses cancel
 const gup = payoff.positionGreeks(bup, 100, 0, env);
 // bear call 100/105: sell 100 call, buy 105 call
 const c100 = R(100).call, c105 = R(105).call;
