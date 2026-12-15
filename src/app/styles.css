@@ -630,6 +630,9 @@ a.mission-card:hover { border-color: var(--accent); }
 .fl-impact { margin-top: 10px; }
 .fl-impact-h { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-family: var(--font-mono); }
 .fl-impact .fl-alarm { margin: 8px 0 0; font-weight: 600; }
+.fl-mode button { padding: 9px 16px; font-size: 14px; }
+.fl-ticket .ctl[hidden] { display: none; }
+.fl-ticket .btn:disabled { opacity: .55; cursor: not-allowed; }
 .fl-rowbtns { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
 .slap-toast { cursor: pointer; }
 .fl-resting { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }

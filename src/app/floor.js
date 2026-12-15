@@ -170,7 +170,12 @@ function ticketView(t, { quoteFn, nameFn, onSubmit, onChange, idp, impact }) {
   const single = t.legs.length === 1;
   const isStock = single && t.legs[0].ins.type === 'stock';
   const nIn = h('input', { type: 'number', id: `${idp}-n`, min: 1, step: 1, value: t.n, inputmode: 'numeric' });
-  const limIn = h('input', { type: 'number', id: `${idp}-limit`, step: 0.01, min: 0, placeholder: 'market', value: t.limit, inputmode: 'decimal' });
+  const limIn = h('input', { type: 'number', id: `${idp}-limit`, step: 0.01, min: 0, placeholder: 'price', value: t.limit, inputmode: 'decimal' });
+  // order type: an explicit choice, not a blank field that means "market"
+  if (t.mode !== 'limit') t.mode = 'market';
+  const modeBtn = (m, label) => h('button', { type: 'button', 'aria-pressed': String(t.mode === m), onclick: () => setMode(m) }, label);
+  const modeSeg = h('div', { class: 'seg fl-mode', role: 'group', 'aria-label': 'Order type' }, modeBtn('market', 'Market'), modeBtn('limit', 'Limit'));
+  const limCtl = h('div', { class: 'ctl' });
   const preview = h('p', { class: 'fl-small' });
   const cell = () => { const b = h('b', {}); const sm = h('small', {}); return { b, sm }; };
   const cPrice = cell(), cPrem = cell(), cFees = cell(), cTotal = cell();
@@ -186,11 +191,31 @@ function ticketView(t, { quoteFn, nameFn, onSubmit, onChange, idp, impact }) {
     const q = quoteFn(l.ins); const m = l.ins.type === 'stock' ? 0.01 : 1;
     return { mid: a.mid + l.qty * q.mid * m, nat: a.nat + l.qty * (l.qty > 0 ? q.ask : q.bid) * m };
   }, { mid: 0, nat: 0 });
+  // the mid in whole cents, rounded toward the natural price (up for a debit, down for a credit)
+  // so the starting limit is never on the far side of the mid
+  const midPrice = () => { const m = net().mid, c = Math.abs(m) * 100; return (m >= 0 ? Math.ceil(c - 1e-9) : Math.floor(c + 1e-9)) / 100; };
+  function setMode(m) {
+    t.mode = m;
+    for (const b of modeSeg.children) b.setAttribute('aria-pressed', String(b.textContent.toLowerCase() === m));
+    limCtl.hidden = m !== 'limit';
+    if (m === 'limit' && (limIn.value === '' || !(+limIn.value > 0))) limIn.value = midPrice().toFixed(2);
+    refresh();
+    if (m === 'limit') { limIn.focus(); limIn.select(); }
+  }
   const refresh = () => {
     t.n = Math.max(1, Math.round(+nIn.value || 1)); t.limit = limIn.value;
     const { mid, nat } = net();
     const debit = mid >= 0;
-    const market = limIn.value === '';
+    const market = t.mode !== 'limit';
+    const badLimit = !market && !(+limIn.value > 0);
+    sendBtn.disabled = badLimit;
+    if (badLimit) {
+      for (const c of [cPrice, cPrem, cFees, cTotal]) { c.b.textContent = '—'; c.sm.textContent = ''; }
+      cTotal.b.className = '';
+      preview.textContent = 'Enter a limit price above zero, or switch to a market order.';
+      sendBtn.textContent = 'Enter a limit price';
+      return;
+    }
     const contracts = t.legs.filter((l) => l.ins.type !== 'stock').reduce((a, l) => a + Math.abs(l.qty), 0) * t.n;
     const per = market ? Math.abs(nat) : +limIn.value;
     const premium = per * 100 * t.n, fees = contracts * F.PER_CONTRACT_FEE;
@@ -236,17 +261,23 @@ function ticketView(t, { quoteFn, nameFn, onSubmit, onChange, idp, impact }) {
     refresh();
     const { mid } = net();
     const legs = t.legs.map((l) => ({ ins: l.ins, qty: l.qty * t.n }));
-    const typed = t.limit === '' ? undefined : +t.limit;
+    if (t.mode === 'limit' && !(+t.limit > 0)) return;
+    const typed = t.mode === 'limit' ? +t.limit : undefined;
     onSubmit(legs, { perUnit: typed, net: typed === undefined ? undefined : (mid >= 0 ? 1 : -1) * typed * t.n });
   };
   sendBtn.addEventListener('click', submit);
+  limCtl.append(h('label', { for: `${idp}-limit` }, single ? `Limit price${isStock ? ' per share' : ''}` : 'Net limit per spread'), limIn);
+  limCtl.hidden = t.mode !== 'limit';
+  // a changed leg set clears the limit; refill it at the new mid so limit mode stays usable
+  if (t.mode === 'limit' && !(+t.limit > 0)) { limIn.value = midPrice().toFixed(2); t.limit = limIn.value; }
   node = h('div', { class: 'tool fl-ticket' },
     h('div', { class: 'tool-head' }, h('span', { class: 'tool-title' }, single ? 'Order ticket' : `Spread ticket · ${t.legs.length} legs`),
       h('span', { class: 'tool-kind' }, single ? 'click more quotes to build a spread' : 'all legs fill together')),
     h('div', { class: 'legs-wrap' }, h('table', { class: 'legs' }, h('tbody', {}, rows))),
     h('div', { class: 'controls row' },
       h('div', { class: 'ctl' }, h('label', { for: `${idp}-n` }, single ? (isStock ? 'Lots of 100 shares' : 'Contracts') : 'Spreads'), nIn),
-      h('div', { class: 'ctl' }, h('label', { for: `${idp}-limit` }, single ? `Limit price${isStock ? ' per share' : ''} (blank = market)` : 'Net limit per spread (blank = market)'), limIn)),
+      h('div', { class: 'ctl' }, h('span', { class: 'lbl' }, 'Order type'), modeSeg),
+      limCtl),
     summary,
     impBox,
     preview,
